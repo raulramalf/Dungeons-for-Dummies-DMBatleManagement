@@ -300,3 +300,14 @@ textarea { padding: .6rem .7rem; resize: vertical; }
   background: rgba(0, 0, 0, .55); color: var(--t-secundario); border: 1px solid var(--c-superficie-3); font: inherit; cursor: pointer; opacity: .55;
 }
 .present-exit:hover, .present-exit:focus-visible { opacity: 1; color: var(--t-principal); }
+
+/* Escenas de narración */
+.narr-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.narr-head .panel-title { margin: 0 auto 0 0; }
+.scene-nav { display: flex; align-items: center; gap: .4rem; }
+.scene-nav-label { color: var(--t-secundario); font-size: .9rem; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scene-row.current { outline: 2px solid var(--c-oro); }
+.scene-row .pick-main em { color: var(--c-oro-claro); font-style: normal; }
+.narr-tools { align-items: center; }
+.present-nav { position: fixed; bottom: .8rem; right: .8rem; z-index: 60; opacity: .45; transition: opacity .15s; }
+.present-nav:hover, .present-nav:focus-within { opacity: 1; }

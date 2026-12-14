@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildExport, ImportError, parseImport, remapImageKeys, type ExportSource } from "./transfer";
-import type { Encounter } from "./types";
+import type { Encounter, Scene } from "./types";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -17,12 +17,12 @@ const src = (): ExportSource => ({
   templates: [{ id: "p1", mapId: "m1", shape: "cone", name: "Cono de frío", size: 18, width: 1.5, x: 0.5, y: 0.5, angle: 45, color: "#7fc8ff" }],
 });
 const imgs = { "portrait-a": PNG, "map-a": PNG, "huerfana": PNG, "map-enc": PNG, "portrait-enc": PNG };
-const roundtrip = (scope: "all" | "maps" | "battle" | "encounters", s: ExportSource = src()) => parseImport(JSON.stringify(buildExport(s, scope, imgs)));
+const roundtrip = (scope: "all" | "maps" | "battle" | "encounters" | "scenes", s: ExportSource = src()) => parseImport(JSON.stringify(buildExport(s, scope, imgs)));
 
 describe("exportar / importar", () => {
   it("ida y vuelta completa conserva combatientes, mapas, fichas y plantillas", () => {
     const { data, summary } = roundtrip("all");
-    expect(summary).toEqual({ combatants: 2, maps: 1, tokens: 1, templates: 1, images: 2, encounters: 0 });
+    expect(summary).toEqual({ combatants: 2, maps: 1, tokens: 1, templates: 1, images: 2, encounters: 0, scenes: 0 });
     expect(data.battle!.combatants.map((c) => c.name)).toEqual(["Thordak", "Goblin"]);
     expect(data.battle!.turnIndex).toBe(1);               // el turno sigue siendo del goblin
     expect(data.battle!.combatants[1].revealed).toBe(false);
@@ -44,7 +44,7 @@ describe("exportar / importar", () => {
     expect(() => parseImport("no es json")).toThrow(ImportError);
     expect(() => parseImport(JSON.stringify({ app: "otra", version: 1, maps: [] }))).toThrow(/No es un archivo/);
     expect(() => parseImport(JSON.stringify({ app: "dfd-battle", version: 99, maps: [] }))).toThrow(/versión más nueva/);
-    expect(() => parseImport(JSON.stringify({ app: "dfd-battle", version: 1 }))).toThrow(/ni encuentros/);
+    expect(() => parseImport(JSON.stringify({ app: "dfd-battle", version: 1 }))).toThrow(/ni escenas/);
   });
 
   it("sanea datos hostiles: rangos, tipos, SVG y referencias inexistentes", () => {
@@ -193,5 +193,52 @@ describe("encuentros en el archivo", () => {
   it("limita a 100 encuentros por archivo", () => {
     const many = Array.from({ length: 150 }, (_, i) => ({ ...enc(), id: `e${i}`, name: `E${i}` }));
     expect(parseImport(JSON.stringify(buildExport({ ...src(), encounters: many }, "encounters", imgs))).data.encounters).toHaveLength(100);
+  });
+});
+
+describe("escenas en el archivo", () => {
+  const scenes = (): Scene[] => [
+    { id: "s1", name: "La cripta", title: "La cripta olvidada", text: "Huele a humedad.\nUna puerta cruje." },
+    { id: "s2", name: "El dragón", title: "", text: "Un rugido." },
+  ];
+  const withScenes = (): ExportSource => ({ ...src(), scenes: scenes() });
+
+  it("«Todo» y «Solo escenas» las incluyen; el resto de ámbitos no", () => {
+    expect(roundtrip("all", withScenes()).data.scenes).toHaveLength(2);
+    expect(roundtrip("scenes", withScenes()).data.scenes).toHaveLength(2);
+    for (const sc of ["maps", "battle", "encounters"] as const) expect(buildExport(withScenes(), sc, imgs).scenes).toBeUndefined();
+    expect("scenes" in buildExport(src(), "all", imgs)).toBe(false);
+  });
+
+  it("«Solo escenas» no arrastra batalla, mapas ni imágenes, y conserva el texto con sus saltos de línea", () => {
+    const r = roundtrip("scenes", withScenes());
+    expect(r.data.battle).toBeUndefined();
+    expect(r.data.maps).toBeUndefined();
+    expect(Object.keys(buildExport(withScenes(), "scenes", imgs).images)).toEqual([]);
+    expect(r.data.scenes!.map((x) => [x.name, x.title, x.text])).toEqual([
+      ["La cripta", "La cripta olvidada", "Huele a humedad.\nUna puerta cruje."], ["El dragón", "", "Un rugido."],
+    ]);
+    expect(r.summary).toMatchObject({ scenes: 2, encounters: 0, combatants: 0 });
+  });
+
+  it("un archivo solo con escenas es válido", () => {
+    expect(() => parseImport(JSON.stringify({ app: "dfd-battle", version: 1, scenes: scenes() }))).not.toThrow();
+  });
+
+  it("un archivo hostil se sanea: longitudes, vacías, no-objetos, ids y tope", () => {
+    const evil = { app: "dfd-battle", version: 1, scenes: [
+      7, null, "x", { name: "vacía", title: "  ", text: "" },
+      { id: "../../x", name: "", title: "T".repeat(999), text: "y".repeat(99999) },
+      { name: "N".repeat(999), title: "ok", text: 123 },
+      ...Array.from({ length: 200 }, (_, i) => ({ name: `s${i}`, title: `t${i}`, text: "" })),
+    ] };
+    const sc = parseImport(JSON.stringify(evil)).data.scenes!;
+    expect(sc).toHaveLength(96);                                // se examinan 100 entradas como máximo; 4 son basura o vacías
+    expect(sc[0].id).not.toContain("..");
+    expect(sc[0].name).toBe("T".repeat(80));                    // sin nombre: se usa el título, recortado
+    expect([sc[0].title.length, sc[0].text.length]).toEqual([200, 5000]);
+    expect(sc[1].name.length).toBe(80);
+    expect(sc[1].text).toBe("");                                // un texto que no es string se ignora
+    expect(new Set(sc.map((x) => x.id)).size).toBe(sc.length);
   });
 });

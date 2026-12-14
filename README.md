@@ -44,6 +44,11 @@ npm run build      # typecheck + build de producción
   escritura. **A− / A+** cambian el tamaño (se recuerda), **✎ Editar** abre el editor y **✔ Listo** vuelve a la lectura.
   **🎬 Presentar** oculta la barra y los ajustes para enseñar la pantalla; se sale con `Esc` o con el botón discreto de la
   esquina. El mapa y sus herramientas siguen visibles (el DM puede seguir moviendo fichas).
+- **Escenas de narración («🎞 Escenas»):** guarda la narración actual como escena (hasta 100), y luego *Mostrar*, reordenar (↑ ↓),
+  renombrar y borrar. Mostrar **copia** la escena a la narración actual; si la editas después aparece «modificada» y puedes
+  «Actualizar» la escena o guardarla como otra. **◀ n/N ▶** pasa de una escena a otra desde el panel o la vista de lectura, y en
+  **Presentar** también con `←` `→` (o `RePág` `AvPág`). Se guardan en el dispositivo y viajan en «💾 Datos» (*Todo* o
+  *Solo escenas*); al importar se **suman** a las que ya tienes.
 - **⤢ Pantalla completa** (Esc para salir). No aparece donde el navegador no la ofrece (p. ej. iPhone); instalada como PWA ya
   se abre sin barra del navegador.
 
@@ -94,6 +99,7 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
    ✅ PWA instalable y sin conexión.
    ✅ Exportar/importar la batalla y los mapas (archivo `.dfd.json` con las imágenes incrustadas).
    ✅ Los encuentros guardados viajan en el archivo de exportación.
+   ✅ Escenas de narración guardadas (con navegación y exportación).
    ✅ Conexión con la web: importar bestiario y campañas (personajes y enemigos) y devolver la crónica a `sesiones`.
 5. ✅ Plantillas de combate guardadas («📚 Encuentros»).
    ✅ Devolver los PG finales de los personajes a la ficha de la web.

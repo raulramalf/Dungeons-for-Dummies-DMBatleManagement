@@ -1,6 +1,7 @@
 import { get } from "idb-keyval";
 import { useBattle } from "./store";
 import { useEncounters } from "./encounters";
+import { useScenes } from "./scenes";
 import { saveImage } from "./images";
 import { buildExport, referencedImageKeys, remapImageKeys, type ImportData, type Parsed, type Scope } from "./transfer";
 
@@ -23,7 +24,7 @@ function dataUrlToBlob(url: string): Blob {
 }
 
 export async function exportToFile(scope: Scope): Promise<{ name: string; bytes: number }> {
-  const state = { ...useBattle.getState(), encounters: useEncounters.getState().encounters };
+  const state = { ...useBattle.getState(), encounters: useEncounters.getState().encounters, scenes: useScenes.getState().scenes };
   const images: Record<string, string> = {};
   for (const key of referencedImageKeys(state, scope)) {
     const blob = await get<Blob>(key);
@@ -44,16 +45,18 @@ export type ImportMode = "replace-all" | "replace-battle" | "add-maps" | "none";
 
 /**
  * Guarda las imágenes del archivo en IndexedDB con claves nuevas y aplica los datos al estado.
- * `mode` «none» es para archivos que solo traen encuentros. Los encuentros siempre se añaden a los guardados.
+ * `mode` «none» es para archivos que solo traen encuentros o escenas. Los encuentros y las escenas siempre se añaden a los guardados.
  */
-export async function applyImport(parsed: Parsed, mode: ImportMode, withEncounters = false): Promise<{ added: number; skipped: number }> {
+export interface LibraryResult { encounters: { added: number; skipped: number }; scenes: { added: number; skipped: number } }
+
+export async function applyImport(parsed: Parsed, mode: ImportMode, withLibrary = false): Promise<LibraryResult> {
   const data: ImportData = parsed.data;
   // Solo se guardan las imágenes que algo de lo elegido va a usar.
   const mapKeys = new Set<string>();
   const portraitKeys = new Set<string>();
   if (mode === "replace-all" || mode === "add-maps") for (const m of data.maps ?? []) if (m.imageKey) mapKeys.add(m.imageKey);
   if (mode === "replace-all" || mode === "replace-battle") for (const c of data.battle?.combatants ?? []) if (c.imageKey) portraitKeys.add(c.imageKey);
-  if (withEncounters) {
+  if (withLibrary) {
     for (const e of data.encounters ?? []) {
       for (const c of e.combatants) if (c.imageKey) portraitKeys.add(c.imageKey);
       if (e.map?.imageKey) mapKeys.add(e.map.imageKey);
@@ -67,5 +70,9 @@ export async function applyImport(parsed: Parsed, mode: ImportMode, withEncounte
   }
   const remapped = remapImageKeys(data, keyMap);
   if (mode !== "none") useBattle.getState().importData(remapped, mode);
-  return withEncounters && remapped.encounters ? useEncounters.getState().addMany(remapped.encounters) : { added: 0, skipped: 0 };
+  const none = { added: 0, skipped: 0 };
+  return {
+    encounters: withLibrary && remapped.encounters ? useEncounters.getState().addMany(remapped.encounters) : none,
+    scenes: withLibrary && remapped.scenes ? useScenes.getState().addMany(remapped.scenes) : none,
+  };
 }

@@ -3,14 +3,16 @@ import { useBattle } from "../state/store";
 import { ImportError, MAX_FILE_BYTES, parseImport, type Parsed, type Scope } from "../state/transfer";
 import { applyImport, exportToFile, type ImportMode } from "../state/transferIO";
 import { useEncounters } from "../state/encounters";
+import { useScenes } from "../state/scenes";
 
 type Mode = ImportMode;
 
 const SCOPES: { id: Scope; label: string; help: string }[] = [
-  { id: "all", label: "Todo", help: "Batalla, mapas, fichas, niebla, plantillas, encuentros guardados e imágenes." },
+  { id: "all", label: "Todo", help: "Batalla, mapas, fichas, niebla, plantillas, encuentros y escenas guardados e imágenes." },
   { id: "maps", label: "Solo mapas", help: "Mapas con su niebla y escala, para reutilizarlos en otra batalla." },
   { id: "battle", label: "Solo batalla", help: "Combatientes, turno, narración y registro (sin mapas)." },
   { id: "encounters", label: "Solo encuentros", help: "Tus encuentros guardados (📚), con sus mapas e imágenes, para llevarlos a otro dispositivo." },
+  { id: "scenes", label: "Solo escenas", help: "Tus escenas de narración guardadas (🎞)." },
 ];
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
@@ -20,6 +22,7 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const state = useBattle();
   const savedEncounters = useEncounters((s) => s.encounters.length);
+  const savedScenes = useScenes((s) => s.scenes.length);
   const [withEnc, setWithEnc] = useState(true);
   const [scope, setScope] = useState<Scope>("all");
   const [busy, setBusy] = useState(false);
@@ -63,10 +66,10 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
     if (replaces && !confirm("Esto sustituye la batalla actual y no se puede deshacer. ¿Continuar?")) return;
     setBusy(true);
     try {
-      const enc = await applyImport(parsed.value, mode, withEnc);
-      const extra = enc.added > 0 || enc.skipped > 0
-        ? ` ${enc.added} ${enc.added === 1 ? "encuentro añadido" : "encuentros añadidos"}${enc.skipped > 0 ? ` (${enc.skipped} no caben: el límite es 100)` : ""}.`
-        : "";
+      const r = await applyImport(parsed.value, mode, withEnc);
+      const part = (x: { added: number; skipped: number }, one: string, many: string) =>
+        x.added > 0 || x.skipped > 0 ? ` ${x.added} ${x.added === 1 ? one : many}${x.skipped > 0 ? ` (${x.skipped} no caben: el límite es 100)` : ""}.` : "";
+      const extra = part(r.encounters, "encuentro añadido", "encuentros añadidos") + part(r.scenes, "escena añadida", "escenas añadidas");
       setMessage({ kind: "ok", text: `Importación completada.${extra}` });
       setParsed(null);
     } catch {
@@ -77,9 +80,10 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
   const sum = parsed?.value.summary;
   const hasBattle = !!parsed?.value.data.battle;
   const hasMaps = !!parsed?.value.data.maps;
-  const hasEnc = (sum?.encounters ?? 0) > 0;
-  const empty = state.combatants.length === 0 && state.maps.length === 0 && savedEncounters === 0;
-  const scopeEmpty = scope === "encounters" ? savedEncounters === 0 : scope === "all" ? empty : scope === "maps" ? state.maps.length === 0 : state.combatants.length === 0;
+  const nEnc = sum?.encounters ?? 0, nScn = sum?.scenes ?? 0;
+  const hasEnc = nEnc + nScn > 0;
+  const empty = state.combatants.length === 0 && state.maps.length === 0 && savedEncounters === 0 && savedScenes === 0;
+  const scopeEmpty = scope === "scenes" ? savedScenes === 0 : scope === "encounters" ? savedEncounters === 0 : scope === "all" ? empty : scope === "maps" ? state.maps.length === 0 : state.combatants.length === 0;
 
   return (
     <dialog ref={dlg} className="data-dialog" onClose={onClose} onClick={(e) => { if (e.target === dlg.current) dlg.current?.close(); }}>
@@ -117,7 +121,8 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
                 {hasMaps && <li>{sum.maps} mapa{sum.maps === 1 ? "" : "s"}</li>}
                 {sum.tokens > 0 && <li>{sum.tokens} ficha{sum.tokens === 1 ? "" : "s"}</li>}
                 {sum.templates > 0 && <li>{sum.templates} plantilla{sum.templates === 1 ? "" : "s"}</li>}
-                {hasEnc && <li>{sum.encounters} encuentro{sum.encounters === 1 ? "" : "s"} guardado{sum.encounters === 1 ? "" : "s"}</li>}
+                {nEnc > 0 && <li>{nEnc} encuentro{nEnc === 1 ? "" : "s"} guardado{nEnc === 1 ? "" : "s"}</li>}
+                {nScn > 0 && <li>{nScn} escena{nScn === 1 ? "" : "s"} de narración</li>}
                 {sum.images > 0 && <li>{sum.images} {sum.images === 1 ? "imagen" : "imágenes"}</li>}
               </ul>
               <div className="radio-list" role="radiogroup" aria-label="Cómo importar">
@@ -148,16 +153,16 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
                 {mode === "none" && (
                   <label className="radio on">
                     <input type="radio" name="mode" checked readOnly />
-                    <span><strong>Añadir los encuentros</strong><small>Se suman a tus encuentros guardados; no cambia nada más.</small></span>
+                    <span><strong>Añadir lo guardado</strong><small>Se suma a tus encuentros y escenas guardados; no cambia nada más.</small></span>
                   </label>
                 )}
               </div>
               {hasEnc && mode !== "none" && (
                 <label className="toggle"><input type="checkbox" checked={withEnc} onChange={(e) => setWithEnc(e.target.checked)} />
-                  Añadir también {sum!.encounters === 1 ? "el encuentro guardado" : `los ${sum!.encounters} encuentros guardados`} (se suma a los tuyos, no los sustituye)</label>
+                  Añadir también {[nEnc > 0 && `${nEnc} ${nEnc === 1 ? "encuentro" : "encuentros"}`, nScn > 0 && `${nScn} ${nScn === 1 ? "escena" : "escenas"}`].filter(Boolean).join(" y ")} guardados (se suman a los tuyos, no los sustituyen)</label>
               )}
               <button className={`btn ${mode === "add-maps" || mode === "none" ? "btn-primary" : "btn-danger"}`} onClick={doImport} disabled={busy}>
-                {mode === "add-maps" ? "Añadir" : mode === "none" ? "Añadir encuentros" : "Reemplazar e importar"}
+                {mode === "add-maps" ? "Añadir" : mode === "none" ? "Añadir" : "Reemplazar e importar"}
               </button>
             </div>
           )}

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useBattle } from "./state/store";
+import { useScenes } from "./state/scenes";
+import { SceneNav } from "./components/SceneDialog";
 import { VIEW_PRESETS, activePreset, isCinematic, visibleColumns } from "./state/presets";
 import { useFullscreen } from "./fullscreen";
 import type { ModuleId } from "./state/types";
@@ -32,7 +34,15 @@ export function App() {
   const presentingNow = presenting && cinematic;
   useEffect(() => {
     if (!presentingNow) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPresenting(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setPresenting(false); return; }
+      // Flechas / AvPág / RePág pasan de escena sin tocar el ratón (no si se está escribiendo en algún campo).
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      const next = e.key === "ArrowRight" || e.key === "PageDown";
+      const prev = e.key === "ArrowLeft" || e.key === "PageUp";
+      if ((next || prev) && useScenes.getState().step(next ? 1 : -1)) e.preventDefault();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [presentingNow]);
@@ -107,6 +117,7 @@ export function App() {
       {showData && <DataDialog onClose={() => setShowData(false)} />}
       {showWeb && <WebDialog onClose={() => setShowWeb(false)} />}
       {showEnc && <EncounterDialog onClose={() => setShowEnc(false)} />}
+      {presentingNow && <div className="present-nav"><SceneNav compact /></div>}
       {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}>✕ Salir de la presentación</button>}
       <PwaToasts />
     </div>

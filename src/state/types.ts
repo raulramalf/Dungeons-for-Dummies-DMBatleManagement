@@ -103,3 +103,6 @@ export interface Encounter {
   id: string; name: string; savedAt: string; combatants: EncounterCombatant[]; map?: EncounterMap;
 }
 
+
+/** Escena de narración guardada: se muestra copiándola a la narración actual. */
+export interface Scene { id: string; name: string; title: string; text: string }

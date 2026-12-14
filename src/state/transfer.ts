@@ -1,5 +1,5 @@
 import { CONDITIONS } from "./types";
-import type { Combatant, Encounter, EncounterCombatant, EncounterMap, Kind, LogEntry, MapDef, Narration, Shape, Template, Token } from "./types";
+import type { Combatant, Encounter, EncounterCombatant, EncounterMap, Kind, LogEntry, MapDef, Narration, Scene, Shape, Template, Token } from "./types";
 
 /**
  * Formato de intercambio (un único archivo .json con las imágenes incrustadas en base64).
@@ -10,7 +10,7 @@ export const FILE_VERSION = 1;
 export const MAX_FILE_BYTES = 150 * 1024 * 1024;
 const MAX_IMAGE_CHARS = 40 * 1024 * 1024;
 
-export type Scope = "all" | "maps" | "battle" | "encounters";
+export type Scope = "all" | "maps" | "battle" | "encounters" | "scenes";
 export const MAX_ENCOUNTERS_IN_FILE = 100;
 
 export interface BattleData {
@@ -25,6 +25,8 @@ export interface BattleData {
 }
 
 export interface ImportData {
+  /** Escenas de narración guardadas: siempre se añaden a las que ya hay. */
+  scenes?: Scene[];
   /** Encuentros guardados: siempre se añaden a los que ya hay, nunca los sustituyen. */
   encounters?: Encounter[];
   battle?: BattleData;
@@ -37,6 +39,7 @@ export interface ExportSource {
   log: LogEntry[]; narration: Narration;
   maps: MapDef[]; activeMapId: string | null; tokens: Token[]; templates: Template[];
   encounters?: Encounter[];
+  scenes?: Scene[];
 }
 
 export interface ExportFile extends ImportData {
@@ -84,6 +87,7 @@ export function buildExport(src: ExportSource, scope: Scope, images: Record<stri
   }
   if (withMaps) { file.maps = src.maps; file.activeMapId = src.activeMapId; }
   if (withEncounters) file.encounters = src.encounters;
+  if ((scope === "all" || scope === "scenes") && (src.scenes?.length ?? 0) > 0) file.scenes = src.scenes;
   return file;
 }
 
@@ -175,6 +179,17 @@ function parseMaps(raw: unknown, imageKeys: Set<string>): MapDef[] {
   return out;
 }
 
+function parseScenes(raw: unknown): Scene[] {
+  const out: Scene[] = [];
+  for (const r of arr(raw, MAX_ENCOUNTERS_IN_FILE)) {
+    if (!isObj(r)) continue;
+    const title = str(r.title, 200), text = str(r.text, 5000);
+    if (!title.trim() && !text.trim()) continue; // una escena vacía no sirve para nada
+    out.push({ id: fresh(), name: str(r.name, 80).trim() || title.trim().slice(0, 80) || "Escena", title, text });
+  }
+  return out;
+}
+
 function parseEncounters(raw: unknown, imageKeys: Set<string>): Encounter[] {
   const out: Encounter[] = [];
   for (const r of arr(raw, MAX_ENCOUNTERS_IN_FILE)) {
@@ -255,7 +270,7 @@ export interface Parsed {
   data: ImportData;
   /** Imágenes ya validadas (data URL), por su clave original. */
   images: Record<string, string>;
-  summary: { combatants: number; maps: number; tokens: number; templates: number; images: number; encounters: number };
+  summary: { combatants: number; maps: number; tokens: number; templates: number; images: number; encounters: number; scenes: number };
 }
 
 export function parseImport(text: string): Parsed {
@@ -265,7 +280,7 @@ export function parseImport(text: string): Parsed {
   if (!isObj(raw) || raw.app !== FILE_APP) throw new ImportError("No es un archivo de este gestor de batalla.");
   if (typeof raw.version !== "number" || raw.version < 1) throw new ImportError("El archivo no tiene versión.");
   if (raw.version > FILE_VERSION) throw new ImportError("El archivo es de una versión más nueva: actualiza la app.");
-  if (raw.battle === undefined && raw.maps === undefined && raw.encounters === undefined) throw new ImportError("El archivo no contiene batalla, mapas ni encuentros.");
+  if (raw.battle === undefined && raw.maps === undefined && raw.encounters === undefined && raw.scenes === undefined) throw new ImportError("El archivo no contiene batalla, mapas, encuentros ni escenas.");
 
   // Solo se aceptan imágenes PNG/JPEG/WebP/GIF en base64 (nunca SVG) y de tamaño razonable.
   const images: Record<string, string> = {};
@@ -284,6 +299,7 @@ export function parseImport(text: string): Parsed {
   const mapIds = new Set((data.maps ?? []).map((m) => m.id));
   if (raw.battle !== undefined) data.battle = parseBattle(raw.battle, mapIds, keys);
   if (raw.encounters !== undefined) data.encounters = parseEncounters(raw.encounters, keys);
+  if (raw.scenes !== undefined) data.scenes = parseScenes(raw.scenes);
 
   // Solo se conservan las imágenes que algo usa.
   const used = new Set<string>();
@@ -304,6 +320,7 @@ export function parseImport(text: string): Parsed {
       templates: data.battle?.templates.length ?? 0,
       images: Object.keys(kept).length,
       encounters: data.encounters?.length ?? 0,
+      scenes: data.scenes?.length ?? 0,
     },
   };
 }
