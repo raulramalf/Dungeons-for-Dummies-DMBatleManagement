@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useBattle } from "./state/store";
+import { VIEW_PRESETS, activePreset, isCinematic, visibleColumns } from "./state/presets";
+import { useFullscreen } from "./fullscreen";
 import type { ModuleId } from "./state/types";
 import { InitiativeList } from "./components/InitiativeList";
 import { ActiveCombatant } from "./components/ActiveCombatant";
@@ -20,7 +22,9 @@ const MODULE_LABELS: Record<ModuleId, string> = {
 };
 
 export function App() {
-  const { round, started, modules, past, nextTurn, prevTurn, undo, toggleModule, resetBattle } = useBattle();
+  const { round, started, modules, past, nextTurn, prevTurn, undo, toggleModule, setModules, resetBattle } = useBattle();
+  const fs = useFullscreen();
+  const preset = activePreset(modules);
   const [showLayout, setShowLayout] = useState(false);
   const [showData, setShowData] = useState(false);
   const [showWeb, setShowWeb] = useState(false);
@@ -30,6 +34,11 @@ export function App() {
       <header className="topbar">
         <h1 className="brand">Gestor de batalla</h1>
         <div className="round" aria-live="polite">Ronda <strong>{round}</strong></div>
+        <div className="presets" role="group" aria-label="Vista">
+          {VIEW_PRESETS.map((p) => (
+            <button key={p.id} className="chip" aria-pressed={preset === p.id} title={p.hint} onClick={() => setModules(p.modules)}>{p.label}</button>
+          ))}
+        </div>
         <div className="topbar-actions">
           <button className="btn" onClick={prevTurn} aria-label="Turno anterior">◀</button>
           <button className="btn btn-primary btn-lg" onClick={nextTurn}>{started ? "Siguiente turno ▶" : "Empezar combate ▶"}</button>
@@ -37,6 +46,11 @@ export function App() {
           <InstallButton />
           <button className="btn" onClick={() => setShowWeb(true)}>🔗 Web</button>
           <button className="btn" onClick={() => setShowData(true)}>💾 Datos</button>
+          {fs.supported && (
+            <button className="btn" onClick={fs.toggle} aria-pressed={fs.active} title={fs.active ? "Salir de pantalla completa" : "Pantalla completa"}>
+              {fs.active ? "⤡ Salir" : "⤢ Pantalla completa"}
+            </button>
+          )}
           <button className="btn" onClick={() => setShowLayout((v) => !v)} aria-expanded={showLayout}>
             ⚙ Vista
           </button>
@@ -60,7 +74,7 @@ export function App() {
         </section>
       )}
 
-      <main className="grid">
+      <main className={`grid cols-${visibleColumns(modules)}${isCinematic(modules) ? " cine" : ""}`}>
         {modules.map && <section className="card col-map"><MapPanel /></section>}
         {modules.initiative && (
           <section className="card col-initiative">

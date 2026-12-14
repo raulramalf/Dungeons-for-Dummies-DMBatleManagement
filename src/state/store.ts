@@ -35,6 +35,8 @@ interface Actions {
   prevTurn(): void;
   setNarration(n: Narration): void;
   toggleModule(m: ModuleId): void;
+  /** Sustituye de golpe los paneles visibles (presets de vista). */
+  setModules(m: Record<ModuleId, boolean>): void;
   addMap(m: { name: string; imageKey: string | null; cols: number; rows: number } & Partial<Pick<MapDef, "unit" | "cellDist" | "diagonal">>): string;
   /** Pinta con el pincel (cuadrado de `size` casillas centrado en cx,cy): revela u oculta. */
   paintFog(mapId: string, cx: number, cy: number, size: number, reveal: boolean): void;
@@ -328,6 +330,7 @@ export const useBattle = create<BattleStore>()(
 
         removeToken: (id) => set((s) => ({ tokens: s.tokens.filter((t) => t.id !== id) })),
 
+        setModules: (modules) => set({ modules: { ...modules } }),
         toggleModule: (m) => set((s) => ({ modules: { ...s.modules, [m]: !s.modules[m] } })),
 
         undo: () =>

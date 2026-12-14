@@ -35,6 +35,14 @@ npm run build      # typecheck + build de producción
 - **Seguridad:** el archivo se trata como no fiable (`src/state/transfer.ts`): se reconstruye campo a campo con límites
   de rango y tamaño, se descartan referencias rotas y solo se aceptan imágenes PNG/JPEG/WebP/GIF (nunca SVG).
 
+## Vista y pantalla completa
+
+- **Presets** en la barra superior: *Exploración* (mapa, narración, registro), *Combate* (mapa, iniciativa, combatiente activo,
+  registro), *Cinemática* (solo mapa y narración, con el texto grande para leerlo desde la mesa) y *Todo*. Si ajustas los paneles a
+  mano en «⚙ Vista», ningún preset queda marcado. La elección se guarda.
+- **⤢ Pantalla completa** (Esc para salir). No aparece donde el navegador no la ofrece (p. ej. iPhone); instalada como PWA ya
+  se abre sin barra del navegador.
+
 ## Conexión con la web («🔗 Web»)
 Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md` en el repo de la web).
 - **Conexión:** dirección de la web (https; http solo en localhost), correo y contraseña. La web devuelve un token que
@@ -68,7 +76,7 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
    ✅ Plantillas de área (esfera, cono, línea, cubo) con presets de conjuros, arrastrables y giratorias; resaltan y listan las fichas afectadas.
 2. PWA instalable + IndexedDB (Dexie) para varias batallas guardadas.
 3. Importar bestiario y fichas desde la API de la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
-4. Presets de vista («Exploración», «Combate», «Cinemática») y modo pantalla completa para narrar.
+4. ✅ Presets de vista («Exploración», «Combate», «Cinemática», «Todo») en la barra superior y pantalla completa.
    ✅ PWA instalable y sin conexión.
    ✅ Exportar/importar la batalla y los mapas (archivo `.dfd.json` con las imágenes incrustadas).
    ✅ Conexión con la web: importar bestiario y campañas (personajes y enemigos) y devolver la crónica a `sesiones`.
