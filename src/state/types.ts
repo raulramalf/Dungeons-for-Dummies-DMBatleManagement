@@ -14,7 +14,7 @@ export interface Combatant {
   revealed: boolean;
 }
 
-export type ModuleId = "initiative" | "active" | "narration" | "log";
+export type ModuleId = "map" | "initiative" | "active" | "narration" | "log";
 
 export interface LogEntry {
   id: string;
@@ -32,3 +32,22 @@ export const CONDITIONS = [
   "Envenenado", "Ensordecido", "Incapacitado", "Inconsciente", "Invisible",
   "Paralizado", "Petrificado", "Restringido", "Concentración",
 ] as const;
+
+export interface MapDef {
+  id: string;
+  name: string;
+  /** Clave en IndexedDB de la imagen de fondo (null = tablero vacío). */
+  imageKey: string | null;
+  cols: number;
+  rows: number;
+  showGrid: boolean;
+}
+
+/** Ficha en un mapa, vinculada a un combatiente. Posición del centro como fracción (0–1) del mapa. */
+export interface Token {
+  id: string;
+  mapId: string;
+  combatantId: string;
+  x: number;
+  y: number;
+}

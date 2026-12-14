@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Combatant, LogEntry, ModuleId, Narration } from "./types";
+import type { Combatant, LogEntry, MapDef, ModuleId, Narration, Token } from "./types";
 
 type Snapshot = Pick<Battle, "combatants" | "turnIndex" | "round">;
 
@@ -11,6 +11,9 @@ interface Battle {
   started: boolean;
   log: LogEntry[];
   narration: Narration;
+  maps: MapDef[];
+  activeMapId: string | null;
+  tokens: Token[];
   modules: Record<ModuleId, boolean>;
   past: Snapshot[];
 }
@@ -28,6 +31,13 @@ interface Actions {
   prevTurn(): void;
   setNarration(n: Narration): void;
   toggleModule(m: ModuleId): void;
+  addMap(m: { name: string; imageKey: string | null; cols: number; rows: number }): string;
+  updateMap(id: string, patch: Partial<Omit<MapDef, "id">>): void;
+  removeMap(id: string): void;
+  setActiveMap(id: string): void;
+  placeToken(combatantId: string, mapId?: string): void;
+  moveToken(id: string, x: number, y: number): void;
+  removeToken(id: string): void;
   undo(): void;
   resetBattle(): void;
 }
@@ -36,6 +46,8 @@ export type BattleStore = Battle & Actions;
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const MAX_UNDO = 50;
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+const clampInt = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n) || lo));
 
 const sortByInitiative = (list: Combatant[]) =>
   [...list].sort((a, b) => b.initiative - a.initiative);
@@ -49,7 +61,10 @@ const initial = (): Battle => ({
   started: false,
   log: [],
   narration: { title: "", text: "" },
-  modules: { initiative: true, active: true, narration: true, log: true },
+  maps: [],
+  activeMapId: null,
+  tokens: [],
+  modules: { map: true, initiative: true, active: true, narration: true, log: true },
   past: [],
 });
 
@@ -92,7 +107,7 @@ export const useBattle = create<BattleStore>()(
             let turnIndex = s.turnIndex;
             if (idx < turnIndex) turnIndex -= 1;
             if (turnIndex >= combatants.length) turnIndex = 0;
-            return { combatants, turnIndex };
+            return { combatants, turnIndex, tokens: s.tokens.filter((t) => t.combatantId !== id) };
           }, `${find(id)?.name ?? "?"} sale del combate`),
 
         setInitiative: (id, value) =>
@@ -172,6 +187,66 @@ export const useBattle = create<BattleStore>()(
 
         setNarration: (narration) => set({ narration }),
 
+        addMap: (m) => {
+          const id = uid();
+          set((s) => ({
+            maps: [...s.maps, { id, showGrid: true, ...m, cols: clampInt(m.cols, 4, 80), rows: clampInt(m.rows, 4, 80) }],
+            activeMapId: id,
+          }));
+          return id;
+        },
+
+        updateMap: (id, patch) =>
+          set((s) => ({
+            maps: s.maps.map((m) =>
+              m.id !== id ? m : {
+                ...m, ...patch,
+                cols: clampInt(patch.cols ?? m.cols, 4, 80),
+                rows: clampInt(patch.rows ?? m.rows, 4, 80),
+              }),
+          })),
+
+        removeMap: (id) =>
+          set((s) => {
+            const maps = s.maps.filter((m) => m.id !== id);
+            return {
+              maps,
+              tokens: s.tokens.filter((t) => t.mapId !== id),
+              activeMapId: s.activeMapId === id ? (maps[0]?.id ?? null) : s.activeMapId,
+            };
+          }),
+
+        setActiveMap: (id) => set({ activeMapId: id }),
+
+        placeToken: (combatantId, mapId) =>
+          set((s) => {
+            const map = s.maps.find((m) => m.id === (mapId ?? s.activeMapId));
+            if (!map || !s.combatants.some((c) => c.id === combatantId)) return {};
+            if (s.tokens.some((t) => t.mapId === map.id && t.combatantId === combatantId)) return {};
+            // Primera casilla libre (recorriendo por filas) para no apilar fichas.
+            const taken = new Set(
+              s.tokens.filter((t) => t.mapId === map.id)
+                .map((t) => `${Math.floor(t.x * map.cols)},${Math.floor(t.y * map.rows)}`),
+            );
+            let cx = 0, cy = 0;
+            outer: for (cy = 0; cy < map.rows; cy++) {
+              for (cx = 0; cx < map.cols; cx++) if (!taken.has(`${cx},${cy}`)) break outer;
+            }
+            const token: Token = {
+              id: uid(), mapId: map.id, combatantId,
+              x: (Math.min(cx, map.cols - 1) + 0.5) / map.cols,
+              y: (Math.min(cy, map.rows - 1) + 0.5) / map.rows,
+            };
+            return { tokens: [...s.tokens, token] };
+          }),
+
+        moveToken: (id, x, y) =>
+          set((s) => ({
+            tokens: s.tokens.map((t) => (t.id === id ? { ...t, x: clamp01(x), y: clamp01(y) } : t)),
+          })),
+
+        removeToken: (id) => set((s) => ({ tokens: s.tokens.filter((t) => t.id !== id) })),
+
         toggleModule: (m) => set((s) => ({ modules: { ...s.modules, [m]: !s.modules[m] } })),
 
         undo: () =>
@@ -181,9 +256,20 @@ export const useBattle = create<BattleStore>()(
             return { ...last, past: s.past.slice(0, -1) };
           }),
 
-        resetBattle: () => set((s) => ({ ...initial(), modules: s.modules, narration: s.narration })),
+        resetBattle: () => set((s) => ({ ...initial(), modules: s.modules, narration: s.narration, maps: s.maps, activeMapId: s.activeMapId })),
       };
     },
-    { name: "dfd-battle-v1", version: 1 },
+    {
+      name: "dfd-battle-v1",
+      version: 2,
+      // v1 no tenía mapas ni el módulo «map».
+      migrate: (old: any) => ({
+        ...old,
+        maps: old?.maps ?? [],
+        activeMapId: old?.activeMapId ?? null,
+        tokens: old?.tokens ?? [],
+        modules: { map: true, ...(old?.modules ?? {}) },
+      }),
+    },
   ),
 );

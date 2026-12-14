@@ -1,7 +1,7 @@
 # Dungeons for Dummies · Gestor de batalla (DM)
 
 App de pantalla única para que el DM lleve combates desde una **tablet o portátil**: iniciativa, PV,
-condiciones, narración y registro, con paneles que se pueden mostrar u ocultar («⚙ Vista»).
+condiciones, narración, registro y **mapas con fichas**, con paneles que se pueden mostrar u ocultar («⚙ Vista»).
 Repositorio independiente de la web (Laravel) — comparte la paleta «Carmesí y oro».
 
 ## Stack
@@ -22,7 +22,8 @@ npm run build      # typecheck + build de producción
 
 ## Hoja de ruta
 1. ✅ MVP: iniciativa, PV (con temporales), condiciones, narración, registro, deshacer, paneles configurables.
+   ✅ Mapas: el DM sube una imagen (o crea un tablero vacío), coloca fichas de los combatientes y las arrastra por la cuadrícula (imágenes en IndexedDB).
 2. PWA instalable + IndexedDB (Dexie) para varias batallas guardadas.
 3. Importar bestiario y fichas desde la API de la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
 4. Presets de vista («Exploración», «Combate», «Cinemática») y modo pantalla completa para narrar.
-5. Mapa con niebla de guerra (PixiJS).
+5. Niebla de guerra, medición de distancias y fichas con imagen propia.

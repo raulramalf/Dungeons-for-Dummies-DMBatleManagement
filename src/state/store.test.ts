@@ -14,7 +14,7 @@ const s = () => useBattle.getState();
 const add = (name: string, initiative: number, hp = 10, kind: "pc" | "enemy" = "enemy") =>
   s().addCombatant({ name, kind, initiative, hp, maxHp: hp, ac: 12 });
 
-beforeEach(() => s().resetBattle());
+beforeEach(() => { s().resetBattle(); useBattle.setState({ maps: [], activeMapId: null }); });
 
 describe("iniciativa", () => {
   it("ordena de mayor a menor y mantiene el turno activo", () => {
@@ -69,5 +69,46 @@ describe("deshacer", () => {
     s().damage(id, 4);
     s().undo();
     expect(s().combatants[0].hp).toBe(10);
+  });
+});
+
+describe("mapas y fichas", () => {
+  const mapa = () => s().addMap({ name: "Mazmorra", imageKey: null, cols: 10, rows: 10 });
+
+  it("coloca fichas en casillas distintas, sin duplicar el mismo combatiente", () => {
+    mapa();
+    add("A", 10); add("B", 9);
+    const [a, b] = s().combatants;
+    s().placeToken(a.id); s().placeToken(b.id); s().placeToken(a.id);
+    expect(s().tokens).toHaveLength(2);
+    expect(s().tokens[0]).toMatchObject({ x: 0.05, y: 0.05 });
+    expect(s().tokens[1]).toMatchObject({ x: 0.15, y: 0.05 });
+  });
+
+  it("mantiene la ficha dentro del mapa y la borra con su combatiente", () => {
+    mapa();
+    add("A", 10);
+    const id = s().combatants[0].id;
+    s().placeToken(id);
+    s().moveToken(s().tokens[0].id, 5, -2);
+    expect(s().tokens[0]).toMatchObject({ x: 1, y: 0 });
+    s().removeCombatant(id);
+    expect(s().tokens).toHaveLength(0);
+  });
+
+  it("al eliminar un mapa se eliminan sus fichas y pasa al siguiente", () => {
+    const m1 = mapa(); const m2 = mapa();
+    add("A", 10);
+    s().placeToken(s().combatants[0].id, m2);
+    s().removeMap(m2);
+    expect(s().tokens).toHaveLength(0);
+    expect(s().activeMapId).toBe(m1);
+  });
+
+  it("vaciar la batalla conserva los mapas pero no las fichas", () => {
+    mapa(); add("A", 10); s().placeToken(s().combatants[0].id);
+    s().resetBattle();
+    expect(s().maps).toHaveLength(1);
+    expect(s().tokens).toHaveLength(0);
   });
 });

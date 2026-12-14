@@ -5,9 +5,11 @@ import { InitiativeList } from "./components/InitiativeList";
 import { ActiveCombatant } from "./components/ActiveCombatant";
 import { NarrationPanel } from "./components/NarrationPanel";
 import { LogPanel } from "./components/LogPanel";
+import { MapPanel } from "./components/MapPanel";
 import { AddCombatant } from "./components/AddCombatant";
 
 const MODULE_LABELS: Record<ModuleId, string> = {
+  map: "Mapa",
   initiative: "Iniciativa",
   active: "Combatiente activo",
   narration: "Narración",
@@ -51,6 +53,7 @@ export function App() {
       )}
 
       <main className="grid">
+        {modules.map && <section className="card col-map"><MapPanel /></section>}
         {modules.initiative && (
           <section className="card col-initiative">
             <InitiativeList />
