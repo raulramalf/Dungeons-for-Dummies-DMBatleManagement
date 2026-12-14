@@ -187,3 +187,28 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .active-head { display: flex; align-items: center; gap: 1rem; margin-bottom: .5rem; }
 .active-head .active-name { margin-bottom: .1rem; }
 .btn-link { background: none; border: 0; padding: .25rem 0; color: var(--c-rojo-claro); font: inherit; cursor: pointer; text-decoration: underline; min-height: 32px; }
+
+/* ---- Plantillas de área ---- */
+.areas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.area.selected { filter: drop-shadow(0 0 3px rgba(255, 255, 255, .8)); }
+.area.selected path, .area.selected rect, .area.selected circle, .area.selected polygon { stroke-dasharray: 6 4; }
+.area-origin { fill: #fff; stroke: none; }
+.area-handle { fill: var(--c-oro-claro); stroke: var(--c-fondo); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
+.area-label {
+  position: absolute; z-index: 2; transform: translate(-50%, -130%); pointer-events: none; white-space: nowrap;
+  font-size: .72rem; font-weight: 700; padding: .05rem .4rem; border-radius: 6px;
+  background: rgba(14, 4, 7, .78); color: var(--t-principal);
+}
+.area-label small { color: var(--t-secundario); font-weight: 400; }
+.token.in-area { box-shadow: 0 0 0 3px #fff, 0 0 12px 3px rgba(255, 255, 255, .55); }
+.token.in-area.active { box-shadow: 0 0 0 3px var(--c-oro), 0 0 0 6px #fff; }
+.board.tool-area { cursor: cell; }
+.area-bar { display: grid; gap: .5rem; margin-bottom: .75rem; }
+.hint { margin: 0; color: var(--t-tenue); font-size: .9rem; }
+.swatch { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+.colors { display: inline-flex; gap: .4rem; align-items: center; }
+.color-dot { width: 32px; height: 32px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; }
+.color-dot[aria-pressed="true"] { border-color: #fff; }
+.selected-bar { padding: .5rem; background: var(--c-superficie-2); border-radius: 10px; }
+.selected-bar .num { width: 5rem; }
+.affected { color: var(--t-secundario); font-size: .9rem; }

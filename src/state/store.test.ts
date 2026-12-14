@@ -154,3 +154,29 @@ describe("retratos", () => {
     expect(s().combatants[0].imageKey).toBe("portrait-1");
   });
 });
+
+describe("plantillas", () => {
+  const tpl = { shape: "sphere" as const, name: "Bola de fuego", size: 6, width: 1.5, x: 0.5, y: 0.5, angle: 0, color: "#ff7a3d" };
+
+  it("sin mapa no se puede añadir; con mapa se añade, se gira (módulo 360) y se quita", () => {
+    expect(s().addTemplate(tpl)).toBeNull();
+    const m = s().addMap({ name: "M", imageKey: null, cols: 10, rows: 10 });
+    const id = s().addTemplate(tpl)!;
+    expect(s().templates[0].mapId).toBe(m);
+    s().updateTemplate(id, { angle: -90, x: 3 });
+    expect(s().templates[0]).toMatchObject({ angle: 270, x: 1 });
+    s().removeTemplate(id);
+    expect(s().templates).toHaveLength(0);
+  });
+
+  it("se borran al eliminar el mapa y al vaciar la batalla", () => {
+    const m = s().addMap({ name: "M", imageKey: null, cols: 10, rows: 10 });
+    s().addTemplate(tpl);
+    s().removeMap(m);
+    expect(s().templates).toHaveLength(0);
+    s().addMap({ name: "N", imageKey: null, cols: 10, rows: 10 });
+    s().addTemplate(tpl);
+    s().resetBattle();
+    expect(s().templates).toHaveLength(0);
+  });
+});

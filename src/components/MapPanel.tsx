@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { useBattle } from "../state/store";
 import { deleteImage, imageSize, loadImage, saveImage } from "../state/images";
-import { cellAt, distanceCells, formatDistance, type Cell } from "../state/geometry";
+import {
+  AREA_COLORS, PRESETS, areaInCells, cellAt, distanceCells, formatDistance, fromFeet, handlePos, pointInArea,
+  type Area, type Cell,
+} from "../state/geometry";
 import { Portrait } from "./Portrait";
-import type { Combatant, MapDef, Token } from "../state/types";
+import type { Combatant, MapDef, Shape, Template, Token } from "../state/types";
 
-type Tool = "move" | "reveal" | "hide" | "measure";
+type Tool = "move" | "reveal" | "hide" | "measure" | "area";
+
+const SHAPE_LABEL: Record<Shape, string> = { sphere: "Esfera", cone: "Cono", line: "Línea", cube: "Cubo" };
+const SIZE_LABEL: Record<Shape, string> = { sphere: "Radio", cone: "Largo", line: "Largo", cube: "Lado" };
+
+interface Draft { name: string; shape: Shape; size: number; width: number; color: string }
+const DEFAULT_DRAFT: Draft = { name: "Esfera", shape: "sphere", size: 6, width: 1.5, color: AREA_COLORS[0] };
 
 /** Carga la imagen de fondo de IndexedDB como URL de objeto (y la libera al cambiar). */
 function useMapImage(key: string | null) {
@@ -25,13 +34,16 @@ function useMapImage(key: string | null) {
 
 export function MapPanel() {
   const { maps, activeMapId, tokens, combatants, turnIndex,
-    addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll } = useBattle();
+    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll,
+    addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle();
   const map = maps.find((m) => m.id === activeMapId) ?? null;
   const imageUrl = useMapImage(map?.imageKey ?? null);
   const [snap, setSnap] = useState(true);
   const [tool, setTool] = useState<Tool>("move");
   const [brush, setBrush] = useState(2);
   const [playerView, setPlayerView] = useState(false);
+  const [draft, setDraft] = useState<Draft>(DEFAULT_DRAFT);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
 
@@ -57,6 +69,14 @@ export function MapPanel() {
   };
 
   const mapTokens = tokens.filter((t) => t.mapId === map?.id);
+  const mapTemplates = templates.filter((t) => t.mapId === map?.id);
+  const selected = mapTemplates.find((t) => t.id === selectedId) ?? null;
+  // Combatientes cuya ficha tiene el centro dentro del área seleccionada.
+  const affected = selected && map
+    ? mapTokens
+        .filter((t) => pointInArea(areaInCells(selected, map), t.x * map.cols, t.y * map.rows))
+        .map((t) => combatants.find((c) => c.id === t.combatantId)?.name ?? "?")
+    : [];
   const placed = new Set(mapTokens.map((t) => t.combatantId));
   const unplaced = combatants.filter((c) => !placed.has(c.id));
   const activeId = combatants[turnIndex]?.id;
@@ -68,6 +88,7 @@ export function MapPanel() {
   const TOOLS: { id: Tool; label: string; needsFog?: boolean }[] = [
     { id: "move", label: "✋ Mover" },
     { id: "measure", label: "📏 Medir" },
+    { id: "area", label: "✦ Áreas" },
     { id: "reveal", label: "☀ Revelar", needsFog: true },
     { id: "hide", label: "☁ Ocultar", needsFog: true },
   ];
@@ -120,6 +141,75 @@ export function MapPanel() {
             )}
           </div>
 
+          {effectiveTool === "area" && (
+            <div className="area-bar">
+              <p className="hint">
+                Elige un conjuro o forma y toca el mapa para colocarla. Toca una plantilla para moverla y
+                arrastra su punto dorado para girarla.
+              </p>
+              <div className="chips" aria-label="Conjuros habituales">
+                {PRESETS.map((pr) => (
+                  <button key={pr.name} className="chip" onClick={() => setDraft({
+                    name: pr.name, shape: pr.shape, size: fromFeet(pr.ft, map.unit),
+                    width: fromFeet(pr.widthFt ?? 5, map.unit), color: pr.color,
+                  })} aria-pressed={draft.name === pr.name}>
+                    <span className="swatch" style={{ background: pr.color }} aria-hidden /> {pr.name}
+                  </button>
+                ))}
+              </div>
+              <div className="map-toolbar">
+                <label className="toggle">Forma
+                  <select value={draft.shape} aria-label="Forma" onChange={(e) => {
+                    const shape = e.target.value as Shape;
+                    setDraft({ ...draft, shape, name: SHAPE_LABEL[shape] });
+                  }}>
+                    {(Object.keys(SHAPE_LABEL) as Shape[]).map((sh) => <option key={sh} value={sh}>{SHAPE_LABEL[sh]}</option>)}
+                  </select>
+                </label>
+                <label className="toggle">{SIZE_LABEL[draft.shape]}
+                  <input className="num" type="number" min={0.5} step={0.5} value={draft.size}
+                    onChange={(e) => setDraft({ ...draft, size: Number(e.target.value) || draft.size })} /> {map.unit === "m" ? "m" : "pies"}
+                </label>
+                {draft.shape === "line" && (
+                  <label className="toggle">Ancho
+                    <input className="num" type="number" min={0.5} step={0.5} value={draft.width}
+                      onChange={(e) => setDraft({ ...draft, width: Number(e.target.value) || draft.width })} /> {map.unit === "m" ? "m" : "pies"}
+                  </label>
+                )}
+                <span className="colors" role="group" aria-label="Color">
+                  {AREA_COLORS.map((col) => (
+                    <button key={col} className="color-dot" style={{ background: col }} aria-label={`Color ${col}`}
+                      aria-pressed={draft.color === col} onClick={() => setDraft({ ...draft, color: col })} />
+                  ))}
+                </span>
+                {mapTemplates.length > 0 && (
+                  <button className="btn btn-danger" onClick={() => { clearTemplates(map.id); setSelectedId(null); }}>
+                    Quitar todas ({mapTemplates.length})
+                  </button>
+                )}
+              </div>
+              {selected && (
+                <div className="map-toolbar selected-bar">
+                  <strong>{selected.name}</strong>
+                  <label className="toggle">{SIZE_LABEL[selected.shape]}
+                    <input className="num" type="number" min={0.5} step={0.5} value={selected.size}
+                      onChange={(e) => updateTemplate(selected.id, { size: Number(e.target.value) || selected.size })} />
+                  </label>
+                  {selected.shape !== "sphere" && (
+                    <label className="toggle">Ángulo
+                      <input className="num" type="number" min={0} max={359} step={15} value={Math.round(selected.angle)}
+                        onChange={(e) => updateTemplate(selected.id, { angle: Number(e.target.value) || 0 })} />°
+                    </label>
+                  )}
+                  <button className="btn btn-danger" onClick={() => { removeTemplate(selected.id); setSelectedId(null); }}>Quitar</button>
+                  <span className="affected" role="status">
+                    Afecta a: {affected.length === 0 ? "nadie" : affected.join(", ")}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           <details className="map-settings">
             <summary>Ajustes del mapa</summary>
             <div className="map-toolbar">
@@ -160,6 +250,9 @@ export function MapPanel() {
           <MapBoard
             map={map} imageUrl={imageUrl} snap={snap} tool={effectiveTool} brush={brush} playerView={playerView && fogOn}
             tokens={mapTokens} combatants={combatants} activeId={activeId}
+            templates={mapTemplates} selectedId={selected?.id ?? null} onSelect={setSelectedId}
+            onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
+            onUpdateTemplate={updateTemplate}
             onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
           />
           <aside className="map-tray">
@@ -201,16 +294,24 @@ export function MapPanel() {
 interface BoardProps {
   map: MapDef; imageUrl: string | null; snap: boolean; tool: Tool; brush: number; playerView: boolean;
   tokens: Token[]; combatants: Combatant[]; activeId?: string;
+  templates: Template[]; selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onAddTemplate: (x: number, y: number) => string | null;
+  onUpdateTemplate: (id: string, patch: Partial<Omit<Template, "id" | "mapId">>) => void;
   onMove: (id: string, x: number, y: number) => void;
   onPaint: (cx: number, cy: number, reveal: boolean) => void;
 }
 
-function MapBoard({ map, imageUrl, snap, tool, playerView, tokens, combatants, activeId, onMove, onPaint }: BoardProps) {
+function MapBoard({
+  map, imageUrl, snap, tool, playerView, tokens, combatants, activeId,
+  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint,
+}: BoardProps) {
   const boardRef = useRef<HTMLDivElement>(null);
   const fogRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const [ruler, setRuler] = useState<{ a: Cell; b: Cell } | null>(null);
   const painting = useRef<string | null>(null); // última casilla pintada, para no repetir
+  const [tdrag, setTdrag] = useState<{ id: string; mode: "move" | "rotate"; dx: number; dy: number; x: number; y: number; angle: number } | null>(null);
 
   // Cambiar de herramienta o de mapa limpia la regla.
   useEffect(() => { setRuler(null); }, [tool, map.id]);
@@ -274,9 +375,56 @@ function MapBoard({ map, imageUrl, snap, tool, playerView, tokens, combatants, a
     onPaint(cx, cy, tool === "reveal");
   };
 
+  // --- plantillas de área ---
+  const cellPt = (e: PointerEvent) => { const f = frac(e); return { px: f.x * map.cols, py: f.y * map.rows }; };
+  const shown = (t: Template): Template =>
+    tdrag && tdrag.id === t.id ? { ...t, x: tdrag.x, y: tdrag.y, angle: tdrag.angle } : t;
+  const snapFrac = (px: number, py: number) => snap
+    ? { x: (Math.min(map.cols - 1, Math.floor(px)) + 0.5) / map.cols, y: (Math.min(map.rows - 1, Math.floor(py)) + 0.5) / map.rows }
+    : { x: px / map.cols, y: py / map.rows };
+
+  const areaDown = (e: PointerEvent) => {
+    const { px, py } = cellPt(e);
+    const sel = templates.find((t) => t.id === selectedId);
+    if (sel) {
+      const h = handlePos(areaInCells(shown(sel), map));
+      if (h && Math.hypot(px - h.x, py - h.y) < 0.8) {
+        setTdrag({ id: sel.id, mode: "rotate", dx: 0, dy: 0, x: sel.x, y: sel.y, angle: sel.angle });
+        return;
+      }
+    }
+    for (let i = templates.length - 1; i >= 0; i--) {
+      const t = templates[i];
+      if (pointInArea(areaInCells(t, map), px, py, 0.35)) {
+        onSelect(t.id);
+        setTdrag({ id: t.id, mode: "move", dx: t.x * map.cols - px, dy: t.y * map.rows - py, x: t.x, y: t.y, angle: t.angle });
+        return;
+      }
+    }
+    // Hueco vacío: si había una seleccionada solo se deselecciona; si no, se coloca una nueva.
+    if (selectedId) { onSelect(null); return; }
+    const { x, y } = snapFrac(px, py);
+    const id = onAddTemplate(x, y);
+    if (id) onSelect(id);
+  };
+
+  const areaMove = (e: PointerEvent) => {
+    if (!tdrag) return;
+    const { px, py } = cellPt(e);
+    if (tdrag.mode === "move") {
+      const { x, y } = snapFrac(px + tdrag.dx, py + tdrag.dy);
+      setTdrag({ ...tdrag, x, y });
+    } else {
+      let ang = (Math.atan2(py - tdrag.y * map.rows, px - tdrag.x * map.cols) * 180) / Math.PI;
+      if (snap) ang = Math.round(ang / 15) * 15;
+      setTdrag({ ...tdrag, angle: ((ang % 360) + 360) % 360 });
+    }
+  };
+
   const boardDown = (e: PointerEvent) => {
     if (tool === "move") return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (tool === "area") { areaDown(e); return; }
     const { x, y } = frac(e);
     const c = cellAt(map, x, y);
     if (tool === "measure") setRuler({ a: c, b: c });
@@ -284,12 +432,16 @@ function MapBoard({ map, imageUrl, snap, tool, playerView, tokens, combatants, a
   };
   const boardMove = (e: PointerEvent) => {
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    if (tool === "area") { areaMove(e); return; }
     if (tool === "measure") {
       const { x, y } = frac(e);
       setRuler((r) => (r ? { a: r.a, b: cellAt(map, x, y) } : r));
     } else if (tool === "reveal" || tool === "hide") paintAt(e);
   };
-  const boardUp = () => { painting.current = null; };
+  const boardUp = () => {
+    painting.current = null;
+    if (tdrag) { onUpdateTemplate(tdrag.id, { x: tdrag.x, y: tdrag.y, angle: tdrag.angle }); setTdrag(null); }
+  };
 
   const style = {
     aspectRatio: `${map.cols} / ${map.rows}`,
@@ -303,6 +455,16 @@ function MapBoard({ map, imageUrl, snap, tool, playerView, tokens, combatants, a
     return map.fogEnabled && !cellRevealed.has(`${cx},${cy}`);
   };
 
+  // Fichas cuyo centro queda dentro de alguna plantilla.
+  const inArea = new Set<string>();
+  for (const t of tokens) {
+    for (const tp of templates) {
+      if (pointInArea(areaInCells(shown(tp), map), t.x * map.cols, t.y * map.rows)) inArea.add(t.id);
+    }
+  }
+  const sel = templates.find((t) => t.id === selectedId) ?? null;
+  const selHandle = sel && tool === "area" ? handlePos(areaInCells(shown(sel), map)) : null;
+
   const rulerCells = ruler ? distanceCells(ruler.a, ruler.b, map.diagonal) : 0;
 
   return (
@@ -314,6 +476,31 @@ function MapBoard({ map, imageUrl, snap, tool, playerView, tokens, combatants, a
         onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerCancel={boardUp}
       >
         <canvas ref={fogRef} className="fog" aria-hidden />
+        {templates.length > 0 && (
+          <svg className="areas" viewBox={`0 0 ${map.cols} ${map.rows}`} preserveAspectRatio="none" aria-hidden>
+            {templates.map((t) => {
+              const a = areaInCells(shown(t), map);
+              return (
+                <g key={t.id} transform={`translate(${a.x} ${a.y}) rotate(${a.angle})`}
+                  className={`area ${t.id === selectedId ? "selected" : ""}`} fill={t.color} stroke={t.color}>
+                  <AreaShape a={a} />
+                  <circle r={0.12} className="area-origin" />
+                </g>
+              );
+            })}
+            {selHandle && (
+              <circle cx={selHandle.x} cy={selHandle.y} r={0.35} className="area-handle" />
+            )}
+          </svg>
+        )}
+        {templates.map((t) => {
+          const a = areaInCells(shown(t), map);
+          return (
+            <div key={t.id} className="area-label" style={{ left: `${(a.x / map.cols) * 100}%`, top: `${(a.y / map.rows) * 100}%` }}>
+              {t.name} <small>{formatDistance(t.size / map.cellDist, map.cellDist, map.unit)}</small>
+            </div>
+          );
+        })}
         {tokens.map((t) => {
           const c = combatants.find((x) => x.id === t.combatantId);
           if (!c) return null;
@@ -325,7 +512,7 @@ function MapBoard({ map, imageUrl, snap, tool, playerView, tokens, combatants, a
           return (
             <div
               key={t.id}
-              className={`token kind-${c.kind} ${t.combatantId === activeId ? "active" : ""} ${out ? "out" : ""} ${drag?.id === t.id ? "dragging" : ""} ${tool !== "move" ? "passive" : ""}`}
+              className={`token kind-${c.kind} ${inArea.has(t.id) ? "in-area" : ""} ${t.combatantId === activeId ? "active" : ""} ${out ? "out" : ""} ${drag?.id === t.id ? "dragging" : ""} ${tool !== "move" ? "passive" : ""}`}
               style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, width: `${100 / map.cols}%` }}
               onPointerDown={(e) => tokenDown(e, t.id)}
               onPointerMove={tokenMove}
@@ -365,4 +552,15 @@ function MapBoard({ map, imageUrl, snap, tool, playerView, tokens, combatants, a
       </div>
     </div>
   );
+}
+
+/** Forma de una plantilla en su sistema local (origen en 0,0 apuntando a +x), en casillas. */
+function AreaShape({ a }: { a: Area }) {
+  const common = { fillOpacity: 0.28, strokeWidth: 2, vectorEffect: "non-scaling-stroke" as const };
+  switch (a.shape) {
+    case "sphere": return <circle r={a.size} {...common} />;
+    case "cube": return <rect x={-a.size / 2} y={-a.size / 2} width={a.size} height={a.size} {...common} />;
+    case "line": return <rect x={0} y={-a.width / 2} width={a.size} height={a.width} {...common} />;
+    case "cone": return <polygon points={`0,0 ${a.size},${-a.size / 2} ${a.size},${a.size / 2}`} {...common} />;
+  }
 }

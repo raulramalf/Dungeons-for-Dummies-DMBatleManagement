@@ -64,3 +64,23 @@ export interface Token {
   x: number;
   y: number;
 }
+
+export type Shape = "sphere" | "cone" | "line" | "cube";
+
+/**
+ * Plantilla de área de un conjuro o efecto. `size` y `width` están en las unidades del mapa
+ * (metros o pies); (x, y) es el punto de origen como fracción del mapa:
+ * centro en esfera y cubo, vértice en cono y arranque en línea. `angle` en grados.
+ */
+export interface Template {
+  id: string;
+  mapId: string;
+  shape: Shape;
+  name: string;
+  size: number;
+  width: number;
+  x: number;
+  y: number;
+  angle: number;
+  color: string;
+}

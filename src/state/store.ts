@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { brushCells, cellKey } from "./geometry";
-import type { Combatant, LogEntry, MapDef, ModuleId, Narration, Token } from "./types";
+import type { Combatant, LogEntry, MapDef, ModuleId, Narration, Template, Token } from "./types";
 
 type Snapshot = Pick<Battle, "combatants" | "turnIndex" | "round">;
 
@@ -15,6 +15,7 @@ interface Battle {
   maps: MapDef[];
   activeMapId: string | null;
   tokens: Token[];
+  templates: Template[];
   modules: Record<ModuleId, boolean>;
   past: Snapshot[];
 }
@@ -42,6 +43,10 @@ interface Actions {
   setActiveMap(id: string): void;
   placeToken(combatantId: string, mapId?: string): void;
   moveToken(id: string, x: number, y: number): void;
+  addTemplate(t: Omit<Template, "id" | "mapId">, mapId?: string): string | null;
+  updateTemplate(id: string, patch: Partial<Omit<Template, "id" | "mapId">>): void;
+  removeTemplate(id: string): void;
+  clearTemplates(mapId: string): void;
   removeToken(id: string): void;
   undo(): void;
   resetBattle(): void;
@@ -69,6 +74,7 @@ const initial = (): Battle => ({
   maps: [],
   activeMapId: null,
   tokens: [],
+  templates: [],
   modules: { map: true, initiative: true, active: true, narration: true, log: true },
   past: [],
 });
@@ -250,6 +256,7 @@ export const useBattle = create<BattleStore>()(
             return {
               maps,
               tokens: s.tokens.filter((t) => t.mapId !== id),
+              templates: s.templates.filter((t) => t.mapId !== id),
               activeMapId: s.activeMapId === id ? (maps[0]?.id ?? null) : s.activeMapId,
             };
           }),
@@ -283,6 +290,35 @@ export const useBattle = create<BattleStore>()(
             tokens: s.tokens.map((t) => (t.id === id ? { ...t, x: clamp01(x), y: clamp01(y) } : t)),
           })),
 
+        addTemplate: (t, mapId) => {
+          const target = mapId ?? get().activeMapId;
+          if (!target || !get().maps.some((m) => m.id === target)) return null;
+          const id = uid();
+          set((s) => ({
+            templates: [...s.templates, {
+              ...t, id, mapId: target,
+              x: clamp01(t.x), y: clamp01(t.y),
+              size: Math.max(0.1, t.size), width: Math.max(0.1, t.width),
+            }],
+          }));
+          return id;
+        },
+
+        updateTemplate: (id, patch) =>
+          set((s) => ({
+            templates: s.templates.map((t) => {
+              if (t.id !== id) return t;
+              const n = { ...t, ...patch };
+              n.x = clamp01(n.x); n.y = clamp01(n.y);
+              n.size = Math.max(0.1, n.size); n.width = Math.max(0.1, n.width);
+              n.angle = ((n.angle % 360) + 360) % 360;
+              return n;
+            }),
+          })),
+
+        removeTemplate: (id) => set((s) => ({ templates: s.templates.filter((t) => t.id !== id) })),
+        clearTemplates: (mapId) => set((s) => ({ templates: s.templates.filter((t) => t.mapId !== mapId) })),
+
         removeToken: (id) => set((s) => ({ tokens: s.tokens.filter((t) => t.id !== id) })),
 
         toggleModule: (m) => set((s) => ({ modules: { ...s.modules, [m]: !s.modules[m] } })),
@@ -294,13 +330,13 @@ export const useBattle = create<BattleStore>()(
             return { ...last, past: s.past.slice(0, -1) };
           }),
 
-        resetBattle: () => set((s) => ({ ...initial(), modules: s.modules, narration: s.narration, maps: s.maps, activeMapId: s.activeMapId })),
+        resetBattle: () => set((s) => ({ ...initial(), modules: s.modules, narration: s.narration, maps: s.maps, activeMapId: s.activeMapId })), // las plantillas son del combate: se vacían
       };
     },
     {
       name: "dfd-battle-v1",
-      version: 3,
-      // v1 no tenía mapas ni el módulo «map»; v2 no tenía niebla ni escala.
+      version: 4,
+      // v1 no tenía mapas ni el módulo «map»; v2 no tenía niebla ni escala; v3 no tenía plantillas.
       migrate: (old: any) => ({
         ...old,
         maps: (old?.maps ?? []).map((m: any) => ({
@@ -308,6 +344,7 @@ export const useBattle = create<BattleStore>()(
         })),
         activeMapId: old?.activeMapId ?? null,
         tokens: old?.tokens ?? [],
+        templates: old?.templates ?? [],
         modules: { map: true, ...(old?.modules ?? {}) },
       }),
     },
