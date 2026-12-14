@@ -276,3 +276,12 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .pick-main.check input { width: 22px; height: 22px; accent-color: var(--c-oro); }
 .qty { width: 4.5rem; text-align: center; }
 .pick-main.check > span { display: grid; min-width: 0; }
+
+/* Encuentros guardados */
+.pick-list.tall { max-height: 34vh; }
+.enc-row { flex-wrap: wrap; align-items: flex-start; }
+.enc-row .pick-main { flex: 1 1 14rem; min-width: 0; }
+.enc-row .pick-main small { overflow-wrap: anywhere; }
+.enc-actions { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.enc-actions select { min-height: var(--tap); }
+.web-form label.toggle { display: flex; flex-direction: row; align-items: center; }

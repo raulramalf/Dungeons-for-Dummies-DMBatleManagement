@@ -43,6 +43,15 @@ npm run build      # typecheck + build de producción
 - **⤢ Pantalla completa** (Esc para salir). No aparece donde el navegador no la ofrece (p. ej. iPhone); instalada como PWA ya
   se abre sin barra del navegador.
 
+## Encuentros guardados («📚 Encuentros»)
+
+- **Guardar:** del combate actual eliges qué combatientes (por defecto enemigos y aliados, no los PJ) y, si quieres, el mapa
+  activo con sus fichas, niebla y áreas. Se guarda «a estrenar»: PG al máximo, sin PG temporales ni condiciones.
+- **Cargar:** se **añade** a la batalla (no la reemplaza) y se puede deshacer con ↶. Los nombres no chocan: «Goblin 1» pasa a
+  «Goblin 3» si ya hay dos. Iniciativa guardada o d20 nuevo, y «Con mapa» añade una copia del mapa con sus fichas.
+- Se guardan en este dispositivo (hasta 100); las imágenes de retratos y mapas siguen en IndexedDB. Aún no viajan en el
+  archivo de «💾 Datos», así que en otra tablet hay que volver a crearlos.
+
 ## Conexión con la web («🔗 Web»)
 Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md` en el repo de la web).
 - **Conexión:** dirección de la web (https; http solo en localhost), correo y contraseña. La web devuelve un token que
@@ -80,5 +89,5 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
    ✅ PWA instalable y sin conexión.
    ✅ Exportar/importar la batalla y los mapas (archivo `.dfd.json` con las imágenes incrustadas).
    ✅ Conexión con la web: importar bestiario y campañas (personajes y enemigos) y devolver la crónica a `sesiones`.
-5. Plantillas de combate guardadas.
+5. ✅ Plantillas de combate guardadas («📚 Encuentros»).
    ✅ Devolver los PG finales de los personajes a la ficha de la web.

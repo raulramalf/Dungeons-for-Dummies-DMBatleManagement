@@ -12,6 +12,7 @@ import { AddCombatant } from "./components/AddCombatant";
 import { InstallButton, PwaToasts } from "./pwa";
 import { DataDialog } from "./components/DataDialog";
 import { WebDialog } from "./components/WebDialog";
+import { EncounterDialog } from "./components/EncounterDialog";
 
 const MODULE_LABELS: Record<ModuleId, string> = {
   map: "Mapa",
@@ -28,6 +29,7 @@ export function App() {
   const [showLayout, setShowLayout] = useState(false);
   const [showData, setShowData] = useState(false);
   const [showWeb, setShowWeb] = useState(false);
+  const [showEnc, setShowEnc] = useState(false);
 
   return (
     <div className="app">
@@ -44,6 +46,7 @@ export function App() {
           <button className="btn btn-primary btn-lg" onClick={nextTurn}>{started ? "Siguiente turno ▶" : "Empezar combate ▶"}</button>
           <button className="btn" onClick={undo} disabled={past.length === 0}>↶ Deshacer</button>
           <InstallButton />
+          <button className="btn" onClick={() => setShowEnc(true)}>📚 Encuentros</button>
           <button className="btn" onClick={() => setShowWeb(true)}>🔗 Web</button>
           <button className="btn" onClick={() => setShowData(true)}>💾 Datos</button>
           {fs.supported && (
@@ -92,6 +95,7 @@ export function App() {
       </main>
       {showData && <DataDialog onClose={() => setShowData(false)} />}
       {showWeb && <WebDialog onClose={() => setShowWeb(false)} />}
+      {showEnc && <EncounterDialog onClose={() => setShowEnc(false)} />}
       <PwaToasts />
     </div>
   );

@@ -1,12 +1,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { brushCells, cellKey } from "./geometry";
+import type { Instance } from "./encounters";
 import type { ImportData } from "./transfer";
 import type { Combatant, LogEntry, MapDef, ModuleId, Narration, Template, Token } from "./types";
 
 type Snapshot = Pick<Battle, "combatants" | "turnIndex" | "round">;
 
-interface Battle {
+export interface Battle {
   combatants: Combatant[];
   turnIndex: number;
   round: number;
@@ -58,6 +59,8 @@ interface Actions {
    * Los mapas importados reciben ids nuevos, así que nunca chocan con los existentes.
    */
   importData(data: ImportData, mode: "replace-all" | "replace-battle" | "add-maps"): void;
+  /** Añade un encuentro guardado (ya preparado con `instantiate`): combatientes y, si trae, su mapa con fichas y áreas. */
+  addEncounter(inst: Instance, name: string): void;
   resetBattle(): void;
 }
 
@@ -373,6 +376,24 @@ export const useBattle = create<BattleStore>()(
             }
             return patch;
           }),
+
+        addEncounter: (inst, name) =>
+          commit((s) => {
+            const activeId = s.combatants[s.turnIndex]?.id;
+            const added = inst.combatants.map((c) => ({ ...c, id: uid() }));
+            const combatants = sortByInitiative([...s.combatants, ...added]);
+            const idx = combatants.findIndex((x) => x.id === activeId);
+            const patch: Partial<Battle> = { combatants, turnIndex: s.started && idx >= 0 ? idx : 0 };
+            if (inst.map) {
+              const mapId = uid();
+              const m = inst.map;
+              patch.maps = [...s.maps, { ...m, id: mapId, cols: clampInt(m.cols, 4, 80), rows: clampInt(m.rows, 4, 80) }];
+              patch.activeMapId = mapId;
+              patch.tokens = [...s.tokens, ...inst.tokens.map((t) => ({ id: uid(), mapId, combatantId: added[t.c].id, x: clamp01(t.x), y: clamp01(t.y) }))];
+              patch.templates = [...s.templates, ...inst.templates.map((t) => ({ ...t, id: uid(), mapId, x: clamp01(t.x), y: clamp01(t.y) }))];
+            }
+            return patch;
+          }, `Encuentro «${name}» cargado (${inst.combatants.length})`),
 
         resetBattle: () => set((s) => ({ ...initial(), modules: s.modules, narration: s.narration, maps: s.maps, activeMapId: s.activeMapId })), // las plantillas son del combate: se vacían
       };
