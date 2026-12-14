@@ -1,4 +1,6 @@
+import { useState, type CSSProperties } from "react";
 import { useBattle } from "../state/store";
+import { DEFAULT_READ_SIZE, READ_SIZES, parseReadSize, stepReadSize } from "../state/presets";
 
 export function NarrationPanel() {
   const { narration, setNarration } = useBattle();
@@ -19,5 +21,54 @@ export function NarrationPanel() {
         onChange={(e) => setNarration({ ...narration, text: e.target.value })}
       />
     </div>
+  );
+}
+
+const SIZE_KEY = "dfd-read-size";
+const loadSize = () => {
+  try { return parseReadSize(localStorage.getItem(SIZE_KEY)); } catch { return DEFAULT_READ_SIZE; }
+};
+
+/**
+ * Vista de lectura de la narración (Cinemática): título y texto grandes, sin campos de escritura, para leerlos
+ * o enseñarlos en pantalla. «Editar» vuelve al panel de edición y «Listo» a la lectura.
+ */
+export function NarrationView() {
+  const { title, text } = useBattle((s) => s.narration);
+  const [editing, setEditing] = useState(false);
+  const [size, setSize] = useState(loadSize);
+
+  const change = (delta: -1 | 1) => {
+    const next = stepReadSize(size, delta);
+    setSize(next);
+    try { localStorage.setItem(SIZE_KEY, String(next)); } catch { /* sin almacenamiento: solo dura esta sesión */ }
+  };
+
+  if (editing) {
+    return (
+      <div>
+        <NarrationPanel />
+        <p><button className="btn btn-primary" onClick={() => setEditing(false)}>✔ Listo</button></p>
+      </div>
+    );
+  }
+
+  const empty = !title.trim() && !text.trim();
+  return (
+    <article className="narr-read" style={{ "--read-size": `${READ_SIZES[size]}rem` } as CSSProperties} aria-label="Narración">
+      <div className="narr-tools">
+        <button className="btn" onClick={() => change(-1)} disabled={size === 0} aria-label="Texto más pequeño">A−</button>
+        <button className="btn" onClick={() => change(1)} disabled={size === READ_SIZES.length - 1} aria-label="Texto más grande">A+</button>
+        <button className="btn" onClick={() => setEditing(true)}>✎ Editar</button>
+      </div>
+      {empty ? (
+        <p className="narr-empty">Sin narración. Pulsa «Editar» para escribir la escena.</p>
+      ) : (
+        <>
+          {title.trim() && <h2 className="narr-title">{title}</h2>}
+          {text.trim() && <p className="narr-text">{text}</p>}
+        </>
+      )}
+    </article>
   );
 }

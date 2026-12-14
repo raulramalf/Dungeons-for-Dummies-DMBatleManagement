@@ -40,6 +40,10 @@ npm run build      # typecheck + build de producción
 - **Presets** en la barra superior: *Exploración* (mapa, narración, registro), *Combate* (mapa, iniciativa, combatiente activo,
   registro), *Cinemática* (solo mapa y narración, con el texto grande para leerlo desde la mesa) y *Todo*. Si ajustas los paneles a
   mano en «⚙ Vista», ningún preset queda marcado. La elección se guarda.
+- **Cinemática en modo lectura:** la narración se muestra como texto (título y cuerpo, con los saltos de línea) sin campos de
+  escritura. **A− / A+** cambian el tamaño (se recuerda), **✎ Editar** abre el editor y **✔ Listo** vuelve a la lectura.
+  **🎬 Presentar** oculta la barra y los ajustes para enseñar la pantalla; se sale con `Esc` o con el botón discreto de la
+  esquina. El mapa y sus herramientas siguen visibles (el DM puede seguir moviendo fichas).
 - **⤢ Pantalla completa** (Esc para salir). No aparece donde el navegador no la ofrece (p. ej. iPhone); instalada como PWA ya
   se abre sin barra del navegador.
 
@@ -86,7 +90,7 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
    ✅ Plantillas de área (esfera, cono, línea, cubo) con presets de conjuros, arrastrables y giratorias; resaltan y listan las fichas afectadas.
 2. PWA instalable + IndexedDB (Dexie) para varias batallas guardadas.
 3. Importar bestiario y fichas desde la API de la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
-4. ✅ Presets de vista («Exploración», «Combate», «Cinemática», «Todo») en la barra superior y pantalla completa.
+4. ✅ Presets de vista (y modo lectura/presentación en Cinemática) («Exploración», «Combate», «Cinemática», «Todo») en la barra superior y pantalla completa.
    ✅ PWA instalable y sin conexión.
    ✅ Exportar/importar la batalla y los mapas (archivo `.dfd.json` con las imágenes incrustadas).
    ✅ Los encuentros guardados viajan en el archivo de exportación.

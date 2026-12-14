@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useBattle } from "./state/store";
 import { VIEW_PRESETS, activePreset, isCinematic, visibleColumns } from "./state/presets";
 import { useFullscreen } from "./fullscreen";
 import type { ModuleId } from "./state/types";
 import { InitiativeList } from "./components/InitiativeList";
 import { ActiveCombatant } from "./components/ActiveCombatant";
-import { NarrationPanel } from "./components/NarrationPanel";
+import { NarrationPanel, NarrationView } from "./components/NarrationPanel";
 import { LogPanel } from "./components/LogPanel";
 import { MapPanel } from "./components/MapPanel";
 import { AddCombatant } from "./components/AddCombatant";
@@ -26,13 +26,23 @@ export function App() {
   const { round, started, modules, past, nextTurn, prevTurn, undo, toggleModule, setModules, resetBattle } = useBattle();
   const fs = useFullscreen();
   const preset = activePreset(modules);
+  const cinematic = isCinematic(modules);
+  // «Presentar» oculta los controles para enseñar la pantalla; solo tiene sentido en la vista de lectura.
+  const [presenting, setPresenting] = useState(false);
+  const presentingNow = presenting && cinematic;
+  useEffect(() => {
+    if (!presentingNow) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPresenting(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [presentingNow]);
   const [showLayout, setShowLayout] = useState(false);
   const [showData, setShowData] = useState(false);
   const [showWeb, setShowWeb] = useState(false);
   const [showEnc, setShowEnc] = useState(false);
 
   return (
-    <div className="app">
+    <div className={`app${presentingNow ? " presenting" : ""}`}>
       <header className="topbar">
         <h1 className="brand">Gestor de batalla</h1>
         <div className="round" aria-live="polite">Ronda <strong>{round}</strong></div>
@@ -46,6 +56,7 @@ export function App() {
           <button className="btn btn-primary btn-lg" onClick={nextTurn}>{started ? "Siguiente turno ▶" : "Empezar combate ▶"}</button>
           <button className="btn" onClick={undo} disabled={past.length === 0}>↶ Deshacer</button>
           <InstallButton />
+          {cinematic && <button className="btn" onClick={() => setPresenting(true)} title="Ocultar los controles (Esc para volver)">🎬 Presentar</button>}
           <button className="btn" onClick={() => setShowEnc(true)}>📚 Encuentros</button>
           <button className="btn" onClick={() => setShowWeb(true)}>🔗 Web</button>
           <button className="btn" onClick={() => setShowData(true)}>💾 Datos</button>
@@ -77,7 +88,7 @@ export function App() {
         </section>
       )}
 
-      <main className={`grid cols-${visibleColumns(modules)}${isCinematic(modules) ? " cine" : ""}`}>
+      <main className={`grid cols-${visibleColumns(modules)}${cinematic ? " cine" : ""}`}>
         {modules.map && <section className="card col-map"><MapPanel /></section>}
         {modules.initiative && (
           <section className="card col-initiative">
@@ -88,7 +99,7 @@ export function App() {
         {modules.active && <section className="card col-active"><ActiveCombatant /></section>}
         {(modules.narration || modules.log) && (
           <div className="col-side">
-            {modules.narration && <section className="card"><NarrationPanel /></section>}
+            {modules.narration && <section className="card">{cinematic ? <NarrationView /> : <NarrationPanel />}</section>}
             {modules.log && <section className="card"><LogPanel /></section>}
           </div>
         )}
@@ -96,6 +107,7 @@ export function App() {
       {showData && <DataDialog onClose={() => setShowData(false)} />}
       {showWeb && <WebDialog onClose={() => setShowWeb(false)} />}
       {showEnc && <EncounterDialog onClose={() => setShowEnc(false)} />}
+      {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}>✕ Salir de la presentación</button>}
       <PwaToasts />
     </div>
   );

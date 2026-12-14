@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VIEW_PRESETS, activePreset, isCinematic, visibleColumns } from "./presets";
+import { DEFAULT_READ_SIZE, READ_SIZES, VIEW_PRESETS, activePreset, isCinematic, parseReadSize, stepReadSize, visibleColumns } from "./presets";
 
 describe("presets de vista", () => {
   it("cada preset se reconoce a sí mismo y son todos distintos", () => {
@@ -26,5 +26,31 @@ describe("presets de vista", () => {
     expect(visibleColumns(get("cinematic"))).toBe(1);
     expect(isCinematic(get("cinematic"))).toBe(true);
     expect(isCinematic(get("combat"))).toBe(false);
+  });
+});
+
+describe("tamaño del texto de lectura", () => {
+  it("sube y baja un escalón sin salirse de la escala", () => {
+    expect(stepReadSize(2, 1)).toBe(3);
+    expect(stepReadSize(2, -1)).toBe(1);
+    expect(stepReadSize(0, -1)).toBe(0);
+    expect(stepReadSize(READ_SIZES.length - 1, 1)).toBe(READ_SIZES.length - 1);
+  });
+  it("un valor corrupto vuelve al tamaño por defecto", () => {
+    expect(stepReadSize(NaN, 1)).toBe(DEFAULT_READ_SIZE + 1);
+    expect(stepReadSize(99, -1)).toBe(DEFAULT_READ_SIZE - 1);
+    expect(stepReadSize(1.5, 1)).toBe(DEFAULT_READ_SIZE + 1);
+  });
+  it("el valor guardado: sin dato usa el de por defecto (no el 0), y lo corrupto también", () => {
+    expect(parseReadSize(null)).toBe(DEFAULT_READ_SIZE);
+    expect(parseReadSize("")).toBe(DEFAULT_READ_SIZE);
+    expect(parseReadSize("abc")).toBe(DEFAULT_READ_SIZE);
+    expect(parseReadSize("9")).toBe(DEFAULT_READ_SIZE);
+    expect(parseReadSize("-1")).toBe(DEFAULT_READ_SIZE);
+    expect(parseReadSize("0")).toBe(0);
+    expect(parseReadSize("4")).toBe(4);
+  });
+  it("la escala es creciente", () => {
+    expect([...READ_SIZES].sort((a, b) => a - b)).toEqual([...READ_SIZES]);
   });
 });
