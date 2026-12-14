@@ -23,7 +23,8 @@ npm run build      # typecheck + build de producción
 ## Hoja de ruta
 1. ✅ MVP: iniciativa, PV (con temporales), condiciones, narración, registro, deshacer, paneles configurables.
    ✅ Mapas: el DM sube una imagen (o crea un tablero vacío), coloca fichas de los combatientes y las arrastra por la cuadrícula (imágenes en IndexedDB).
+   ✅ Niebla de guerra (pincel por casillas, «Vista jugadores») y regla para medir (metros o pies, diagonales simples o 1-2-1-2).
 2. PWA instalable + IndexedDB (Dexie) para varias batallas guardadas.
 3. Importar bestiario y fichas desde la API de la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
 4. Presets de vista («Exploración», «Combate», «Cinemática») y modo pantalla completa para narrar.
-5. Niebla de guerra, medición de distancias y fichas con imagen propia.
+5. Fichas con imagen propia, plantillas de área (conos, esferas) y PWA sin conexión.

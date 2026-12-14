@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { brushCells, cellKey } from "./geometry";
 import type { Combatant, LogEntry, MapDef, ModuleId, Narration, Token } from "./types";
 
 type Snapshot = Pick<Battle, "combatants" | "turnIndex" | "round">;
@@ -31,7 +32,10 @@ interface Actions {
   prevTurn(): void;
   setNarration(n: Narration): void;
   toggleModule(m: ModuleId): void;
-  addMap(m: { name: string; imageKey: string | null; cols: number; rows: number }): string;
+  addMap(m: { name: string; imageKey: string | null; cols: number; rows: number } & Partial<Pick<MapDef, "unit" | "cellDist" | "diagonal">>): string;
+  /** Pinta con el pincel (cuadrado de `size` casillas centrado en cx,cy): revela u oculta. */
+  paintFog(mapId: string, cx: number, cy: number, size: number, reveal: boolean): void;
+  setFogAll(mapId: string, reveal: boolean): void;
   updateMap(id: string, patch: Partial<Omit<MapDef, "id">>): void;
   removeMap(id: string): void;
   setActiveMap(id: string): void;
@@ -190,7 +194,7 @@ export const useBattle = create<BattleStore>()(
         addMap: (m) => {
           const id = uid();
           set((s) => ({
-            maps: [...s.maps, { id, showGrid: true, ...m, cols: clampInt(m.cols, 4, 80), rows: clampInt(m.rows, 4, 80) }],
+            maps: [...s.maps, { id, showGrid: true, fogEnabled: false, revealed: [], unit: "m", cellDist: 1.5, diagonal: "simple", ...m, cols: clampInt(m.cols, 4, 80), rows: clampInt(m.rows, 4, 80) }],
             activeMapId: id,
           }));
           return id;
@@ -198,12 +202,43 @@ export const useBattle = create<BattleStore>()(
 
         updateMap: (id, patch) =>
           set((s) => ({
-            maps: s.maps.map((m) =>
-              m.id !== id ? m : {
-                ...m, ...patch,
-                cols: clampInt(patch.cols ?? m.cols, 4, 80),
-                rows: clampInt(patch.rows ?? m.rows, 4, 80),
-              }),
+            maps: s.maps.map((m) => {
+              if (m.id !== id) return m;
+              const cols = clampInt(patch.cols ?? m.cols, 4, 80);
+              const rows = clampInt(patch.rows ?? m.rows, 4, 80);
+              const next = { ...m, ...patch, cols, rows };
+              if (patch.cellDist !== undefined) next.cellDist = Math.max(0.1, Number(patch.cellDist) || m.cellDist);
+              // Si cambia la cuadrícula, descarta las casillas reveladas que quedan fuera.
+              if (cols !== m.cols || rows !== m.rows) {
+                next.revealed = m.revealed.filter((k) => {
+                  const [x, y] = k.split(",").map(Number);
+                  return x < cols && y < rows;
+                });
+              }
+              return next;
+            }),
+          })),
+
+        paintFog: (mapId, cx, cy, size, reveal) =>
+          set((s) => ({
+            maps: s.maps.map((m) => {
+              if (m.id !== mapId) return m;
+              const set_ = new Set(m.revealed);
+              for (const [x, y] of brushCells(cx, cy, size, m.cols, m.rows)) {
+                if (reveal) set_.add(cellKey(x, y)); else set_.delete(cellKey(x, y));
+              }
+              return { ...m, revealed: [...set_] };
+            }),
+          })),
+
+        setFogAll: (mapId, reveal) =>
+          set((s) => ({
+            maps: s.maps.map((m) => {
+              if (m.id !== mapId) return m;
+              const all: string[] = [];
+              if (reveal) for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) all.push(cellKey(x, y));
+              return { ...m, revealed: all };
+            }),
           })),
 
         removeMap: (id) =>
@@ -261,11 +296,13 @@ export const useBattle = create<BattleStore>()(
     },
     {
       name: "dfd-battle-v1",
-      version: 2,
-      // v1 no tenía mapas ni el módulo «map».
+      version: 3,
+      // v1 no tenía mapas ni el módulo «map»; v2 no tenía niebla ni escala.
       migrate: (old: any) => ({
         ...old,
-        maps: old?.maps ?? [],
+        maps: (old?.maps ?? []).map((m: any) => ({
+          fogEnabled: false, revealed: [], unit: "m", cellDist: 1.5, diagonal: "simple", ...m,
+        })),
         activeMapId: old?.activeMapId ?? null,
         tokens: old?.tokens ?? [],
         modules: { map: true, ...(old?.modules ?? {}) },

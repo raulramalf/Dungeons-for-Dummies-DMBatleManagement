@@ -146,3 +146,22 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .tray-btn.kind-ally { border-left-color: var(--c-arcano-claro); }
 .tray-row { display: flex; justify-content: space-between; align-items: center; gap: .3rem; }
 .error { color: var(--c-peligro); }
+
+/* ---- Niebla y regla ---- */
+.fog { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; image-rendering: pixelated; }
+.token.passive { pointer-events: none; }
+.board.tool-reveal, .board.tool-hide { cursor: crosshair; }
+.board.tool-measure { cursor: copy; }
+.tools .btn[aria-pressed="true"] { background: var(--c-superficie-3); }
+.map-settings { margin-bottom: .75rem; color: var(--t-secundario); }
+.map-settings summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; }
+.map-toolbar select { padding: 0 .5rem; }
+.ruler { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+.ruler line { stroke: var(--c-oro-claro); stroke-width: 3; stroke-dasharray: 8 5; vector-effect: non-scaling-stroke; }
+.ruler circle { fill: var(--c-oro-claro); stroke: var(--c-fondo); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ruler-label {
+  position: absolute; transform: translate(-50%, -140%); z-index: 6; pointer-events: none; white-space: nowrap;
+  background: var(--c-fondo); color: var(--c-oro-claro); border: 1px solid var(--c-oro);
+  padding: .2rem .55rem; border-radius: 8px; font-weight: 700; box-shadow: var(--sombra-md, 0 6px 16px rgba(0,0,0,.6));
+}
+.ruler-label small { color: var(--t-secundario); font-weight: 400; }

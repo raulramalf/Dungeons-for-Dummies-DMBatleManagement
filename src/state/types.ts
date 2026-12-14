@@ -41,7 +41,18 @@ export interface MapDef {
   cols: number;
   rows: number;
   showGrid: boolean;
+  /** Niebla de guerra: si está activa, solo las casillas de `revealed` («x,y») se ven sin velo. */
+  fogEnabled: boolean;
+  revealed: string[];
+  /** Escala para medir: distancia de una casilla, en metros o pies. */
+  unit: Unit;
+  cellDist: number;
+  /** «simple»: la diagonal cuenta como una casilla; «alterna»: 1,2,1,2… (regla opcional del DMG). */
+  diagonal: Diagonal;
 }
+
+export type Unit = "m" | "ft";
+export type Diagonal = "simple" | "alterna";
 
 /** Ficha en un mapa, vinculada a un combatiente. Posición del centro como fracción (0–1) del mapa. */
 export interface Token {

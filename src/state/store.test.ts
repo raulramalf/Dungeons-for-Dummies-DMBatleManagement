@@ -112,3 +112,32 @@ describe("mapas y fichas", () => {
     expect(s().tokens).toHaveLength(0);
   });
 });
+
+describe("niebla de guerra", () => {
+  const mapa = () => s().addMap({ name: "M", imageKey: null, cols: 10, rows: 8 });
+  const get = (id: string) => s().maps.find((m) => m.id === id)!;
+
+  it("revela y oculta con un pincel recortado a los bordes", () => {
+    const id = mapa();
+    s().paintFog(id, 0, 0, 3, true);
+    expect(get(id).revealed.sort()).toEqual(["0,0", "0,1", "1,0", "1,1"]);
+    s().paintFog(id, 0, 0, 1, false);
+    expect(get(id).revealed).not.toContain("0,0");
+    expect(get(id).revealed).toHaveLength(3);
+  });
+
+  it("revelar/ocultar todo", () => {
+    const id = mapa();
+    s().setFogAll(id, true);
+    expect(get(id).revealed).toHaveLength(80);
+    s().setFogAll(id, false);
+    expect(get(id).revealed).toHaveLength(0);
+  });
+
+  it("al reducir la cuadrícula descarta casillas fuera", () => {
+    const id = mapa();
+    s().setFogAll(id, true);
+    s().updateMap(id, { cols: 5, rows: 5 });
+    expect(get(id).revealed).toHaveLength(25);
+  });
+});
