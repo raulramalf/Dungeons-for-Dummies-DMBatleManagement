@@ -43,7 +43,9 @@ npm run build      # typecheck + build de producción
 - **Cinemática en modo lectura:** la narración se muestra como texto (título y cuerpo, con los saltos de línea) sin campos de
   escritura. **A− / A+** cambian el tamaño (se recuerda), **✎ Editar** abre el editor y **✔ Listo** vuelve a la lectura.
   **🎬 Presentar** oculta la barra y los ajustes para enseñar la pantalla; se sale con `Esc` o con el botón discreto de la
-  esquina. El mapa y sus herramientas siguen visibles (el DM puede seguir moviendo fichas).
+  esquina. En la presentación el mapa se enseña **como lo verían los jugadores**: sin herramientas, ajustes ni bandeja de
+  fichas, con la niebla opaca (los enemigos tapados no se ven) y la herramienta fijada en *Mover*, así que las fichas se
+  siguen arrastrando pero no se puede pintar niebla ni medir. Sin mapa, no se muestra nada de él. Al salir, vuelve todo.
 - **Escenas de narración («🎞 Escenas»):** guarda la narración actual como escena (hasta 100), y luego *Mostrar*, reordenar (↑ ↓),
   renombrar y borrar. Mostrar **copia** la escena a la narración actual; si la editas después aparece «modificada» y puedes
   «Actualizar» la escena o guardarla como otra. **◀ n/N ▶** pasa de una escena a otra desde el panel o la vista de lectura, y en

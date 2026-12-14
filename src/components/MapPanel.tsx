@@ -32,7 +32,11 @@ function useMapImage(key: string | null) {
   return url;
 }
 
-export function MapPanel() {
+/**
+ * `presenting`: la pantalla se enseña a los jugadores. Se ocultan todas las herramientas y ajustes del mapa y la
+ * bandeja de fichas, la herramienta queda en «mover» y la niebla se ve como la verían ellos (opaca, sin lo que oculta).
+ */
+export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const { maps, activeMapId, tokens, combatants, turnIndex,
     templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll,
     addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle();
@@ -83,7 +87,7 @@ export function MapPanel() {
 
   // Con la niebla desactivada no tiene sentido pintar: vuelve a «mover».
   const fogOn = !!map?.fogEnabled;
-  const effectiveTool: Tool = !fogOn && (tool === "reveal" || tool === "hide") ? "move" : tool;
+  const effectiveTool: Tool = presenting || (!fogOn && (tool === "reveal" || tool === "hide")) ? "move" : tool;
 
   const TOOLS: { id: Tool; label: string; needsFog?: boolean }[] = [
     { id: "move", label: "✋ Mover" },
@@ -95,7 +99,7 @@ export function MapPanel() {
 
   return (
     <div className="map-panel">
-      <div className="map-toolbar">
+      {!presenting && <div className="map-toolbar">
         <h3 className="panel-title">Mapa</h3>
         {maps.length > 0 && (
           <select value={map?.id ?? ""} onChange={(e) => setActiveMap(e.target.value)} aria-label="Mapa activo">
@@ -107,10 +111,10 @@ export function MapPanel() {
           ＋ Tablero vacío
         </button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
-      </div>
-      {error && <p role="alert" className="error">{error}</p>}
+      </div>}
+      {error && !presenting && <p role="alert" className="error">{error}</p>}
 
-      {map && (
+      {map && !presenting && (
         <>
           <div className="map-toolbar tools" role="toolbar" aria-label="Herramientas del mapa">
             {TOOLS.filter((t) => !t.needsFog || fogOn).map((t) => (
@@ -244,18 +248,18 @@ export function MapPanel() {
       )}
 
       {!map ? (
-        <p className="empty">Sube una imagen de mapa o crea un tablero vacío para empezar a colocar fichas.</p>
+        presenting ? null : <p className="empty">Sube una imagen de mapa o crea un tablero vacío para empezar a colocar fichas.</p>
       ) : (
-        <div className="map-body">
+        <div className={`map-body${presenting ? " solo" : ""}`}>
           <MapBoard
-            map={map} imageUrl={imageUrl} snap={snap} tool={effectiveTool} brush={brush} playerView={playerView && fogOn}
+            map={map} imageUrl={imageUrl} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn}
             tokens={mapTokens} combatants={combatants} activeId={activeId}
-            templates={mapTemplates} selectedId={selected?.id ?? null} onSelect={setSelectedId}
+            templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
             onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
             onUpdateTemplate={updateTemplate}
             onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
           />
-          <aside className="map-tray">
+          {!presenting && <aside className="map-tray">
             <p className="eyebrow">Colocar en el mapa</p>
             {unplaced.length === 0 ? (
               <p className="empty">{combatants.length === 0 ? "Añade combatientes en Iniciativa." : "Todos están en el mapa."}</p>
@@ -284,7 +288,7 @@ export function MapPanel() {
                 </ul>
               </>
             )}
-          </aside>
+          </aside>}
         </div>
       )}
     </div>

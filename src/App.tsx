@@ -25,7 +25,7 @@ const MODULE_LABELS: Record<ModuleId, string> = {
 };
 
 export function App() {
-  const { round, started, modules, past, nextTurn, prevTurn, undo, toggleModule, setModules, resetBattle } = useBattle();
+  const { round, started, modules, maps, activeMapId, past, nextTurn, prevTurn, undo, toggleModule, setModules, resetBattle } = useBattle();
   const fs = useFullscreen();
   const preset = activePreset(modules);
   const cinematic = isCinematic(modules);
@@ -99,7 +99,9 @@ export function App() {
       )}
 
       <main className={`grid cols-${visibleColumns(modules)}${cinematic ? " cine" : ""}`}>
-        {modules.map && <section className="card col-map"><MapPanel /></section>}
+        {modules.map && !(presentingNow && !maps.some((m) => m.id === activeMapId)) && (
+          <section className="card col-map"><MapPanel presenting={presentingNow} /></section>
+        )}
         {modules.initiative && (
           <section className="card col-initiative">
             <InitiativeList />

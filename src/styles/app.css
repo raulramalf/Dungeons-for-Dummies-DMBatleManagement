@@ -311,3 +311,4 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .narr-tools { align-items: center; }
 .present-nav { position: fixed; bottom: .8rem; right: .8rem; z-index: 60; opacity: .45; transition: opacity .15s; }
 .present-nav:hover, .present-nav:focus-within { opacity: 1; }
+.map-body.solo { grid-template-columns: minmax(0, 1fr); }
