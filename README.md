@@ -5,7 +5,7 @@ condiciones, narración, registro y **mapas con fichas**, con paneles que se pue
 Repositorio independiente de la web (Laravel) — comparte la paleta «Carmesí y oro».
 
 ## Stack
-React 19 · TypeScript · Vite · Zustand (estado + persistencia local + deshacer) · Vitest.
+React 19 · TypeScript · Vite · Zustand (estado + persistencia local + deshacer) · vite-plugin-pwa (Workbox) · Vitest.
 
 ## Desarrollo
 ```bash
@@ -14,6 +14,17 @@ npm run dev        # servidor de desarrollo
 npm test           # tests del estado
 npm run build      # typecheck + build de producción
 ```
+
+## PWA (instalable y sin conexión)
+- **Instalar:** en Chrome/Edge/Android aparece «⬇ Instalar app» en la barra superior; en iPad/iPhone,
+  Safari → Compartir → «Añadir a pantalla de inicio».
+- **Sin conexión:** el service worker precachea todo (código, estilos, fuentes e iconos). La primera visita
+  necesita red; después arranca y funciona sin ella. Los datos (batalla, mapas, retratos) viven en el
+  dispositivo (localStorage + IndexedDB) y se pide al navegador almacenamiento persistente.
+- **Actualizaciones:** al publicar una versión nueva sale un aviso «Actualizar»; no recarga en mitad del combate.
+- **Despliegue:** requiere HTTPS y servirse desde la raíz del dominio (`start_url`/`scope` = `/`).
+  Para otra ruta, cambia `base` en `vite.config.ts` y `start_url`/`scope` del manifiesto.
+- **Probar el modo sin conexión:** `npm run build && npm run preview` (el service worker no se registra con `npm run dev`).
 
 ## Estructura
 - `src/state/` — `BattleState`, acciones y tests (la lógica vive aquí, no en los componentes).
@@ -29,4 +40,5 @@ npm run build      # typecheck + build de producción
 2. PWA instalable + IndexedDB (Dexie) para varias batallas guardadas.
 3. Importar bestiario y fichas desde la API de la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
 4. Presets de vista («Exploración», «Combate», «Cinemática») y modo pantalla completa para narrar.
-5. PWA instalable y sin conexión; exportar/importar la batalla.
+   ✅ PWA instalable y sin conexión.
+5. Exportar/importar la batalla y los mapas (para pasar de un dispositivo a otro).

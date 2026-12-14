@@ -212,3 +212,13 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .selected-bar { padding: .5rem; background: var(--c-superficie-2); border-radius: 10px; }
 .selected-bar .num { width: 5rem; }
 .affected { color: var(--t-secundario); font-size: .9rem; }
+
+/* ---- PWA ---- */
+.toast {
+  position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50;
+  display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; justify-content: center;
+  background: var(--c-superficie-3); color: var(--t-principal); border: 1px solid var(--c-oro);
+  border-radius: 12px; padding: .6rem 1rem; box-shadow: 0 10px 30px rgba(0,0,0,.6); max-width: 92vw;
+}
+.ios-hint { flex-basis: 100%; text-align: right; }
+.topbar { padding-top: max(.6rem, env(safe-area-inset-top)); padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }

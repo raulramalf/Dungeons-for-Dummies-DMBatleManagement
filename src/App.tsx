@@ -7,6 +7,7 @@ import { NarrationPanel } from "./components/NarrationPanel";
 import { LogPanel } from "./components/LogPanel";
 import { MapPanel } from "./components/MapPanel";
 import { AddCombatant } from "./components/AddCombatant";
+import { InstallButton, PwaToasts } from "./pwa";
 
 const MODULE_LABELS: Record<ModuleId, string> = {
   map: "Mapa",
@@ -29,6 +30,7 @@ export function App() {
           <button className="btn" onClick={prevTurn} aria-label="Turno anterior">◀</button>
           <button className="btn btn-primary btn-lg" onClick={nextTurn}>{started ? "Siguiente turno ▶" : "Empezar combate ▶"}</button>
           <button className="btn" onClick={undo} disabled={past.length === 0}>↶ Deshacer</button>
+          <InstallButton />
           <button className="btn" onClick={() => setShowLayout((v) => !v)} aria-expanded={showLayout}>
             ⚙ Vista
           </button>
@@ -68,6 +70,7 @@ export function App() {
           </div>
         )}
       </main>
+      <PwaToasts />
     </div>
   );
 }
