@@ -64,7 +64,8 @@ export function buildExport(src: ExportSource, scope: Scope, images: Record<stri
   };
   if (withBattle) {
     file.battle = {
-      combatants: src.combatants, turnIndex: src.turnIndex, round: src.round, started: src.started,
+      // El vínculo con la web es de esta cuenta y este dispositivo: no viaja en los archivos.
+      combatants: src.combatants.map(({ web: _web, ...c }) => c), turnIndex: src.turnIndex, round: src.round, started: src.started,
       log: src.log, narration: src.narration,
       // Las fichas y plantillas solo tienen sentido junto a sus mapas.
       tokens: withMaps ? src.tokens : [], templates: withMaps ? src.templates : [],

@@ -11,18 +11,20 @@ export interface ImportItem {
   initMod: number;
   imageUrl: string | null;
   count: number;
+  /** Personaje de campaña: de dónde viene, para poder devolverle los PG. */
+  web?: { campaignId: number; characterId: number };
 }
 
 export const enemyItem = (e: WebEnemy, count: number): ImportItem => ({
   name: e.nombre, kind: "enemy", hp: e.pg, maxHp: e.pg, tempHp: 0, ac: e.ca, initMod: e.iniciativa, imageUrl: e.imagenUrl, count,
 });
 
-export const characterItem = (c: WebCharacter): ImportItem => {
+export const characterItem = (c: WebCharacter, campaignId: number): ImportItem => {
   // Sin PG máximos en la ficha (personaje sin estadísticas) se usa 1 para no crear un combatiente roto.
   const maxHp = Math.max(1, c.pgMaximos);
   return {
     name: c.nombre, kind: "pc", maxHp, hp: Math.min(maxHp, c.pgActuales), tempHp: c.pgTemporales, ac: c.ca,
-    initMod: c.iniciativa, imageUrl: c.avatarUrl, count: 1,
+    initMod: c.iniciativa, imageUrl: c.avatarUrl, count: 1, web: { campaignId, characterId: c.id },
   };
 };
 
@@ -32,7 +34,7 @@ export const rollInitiative = (mode: InitiativeMode, mod: number, rng: () => num
   return Math.floor(rng() * 20) + 1 + mod;
 };
 
-type NewCombatant = Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "imageKey">>;
+type NewCombatant = Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "imageKey" | "web">>;
 
 /**
  * Convierte los elementos en combatientes: los duplicados se numeran («Goblin 1», «Goblin 2»…) y los que
@@ -63,6 +65,7 @@ export function planCombatants(
         name, kind: it.kind, initiative: Math.min(99, Math.max(-99, rollInitiative(mode, it.initMod, rng))),
         hp: it.hp, maxHp: it.maxHp, tempHp: it.tempHp, ac: it.ac,
         imageKey: it.imageUrl ? (imageKeys[it.imageUrl] ?? null) : null,
+        ...(it.web ? { web: it.web } : {}),
       });
     }
   }

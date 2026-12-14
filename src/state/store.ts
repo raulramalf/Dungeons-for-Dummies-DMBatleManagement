@@ -22,7 +22,7 @@ interface Battle {
 }
 
 interface Actions {
-  addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed" | "imageKey">>): void;
+  addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed" | "imageKey" | "web">>): void;
   removeCombatant(id: string): void;
   setInitiative(id: string, value: number): void;
   damage(id: string, amount: number): void;

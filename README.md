@@ -45,6 +45,10 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
   el modificador, o 0 para escribirla a mano (se edita tocando el número en la lista). Las imágenes se copian como retratos.
 - **Crónica:** genera el texto del combate (escena, rondas y estado final), editable, y lo envía a la web como **sesión nueva**
   o **añadido al resumen** de una existente (nunca pisa lo que escribió el DM).
+- **PG finales → ficha:** en la pestaña «Crónica», los personajes importados desde una campaña salen listados con sus PG de la
+  batalla y los de la ficha; «Guardar PG en las fichas» los escribe en la web (solo PG actuales y temporales, nunca el máximo ni
+  otros datos; todo o nada, y los actuales se limitan al máximo de la ficha). Hay que importar el personaje desde la campaña
+  para que quede vinculado; el vínculo no se incluye en los archivos de exportación. Pide confirmación porque sobrescribe la ficha.
 - **Requisitos en la web:** variable `CORS_ALLOWED_ORIGINS` con el dominio de esta app. Para copiar imágenes, estas deben
   servirse con CORS (`/archivos/…` de la web, o un bucket que permita el origen); si no, la ficha se importa sin imagen.
 - Los datos de la web se tratan como no fiables: se vuelven a validar y acotar (`src/api/parse.ts`) y solo se copian imágenes
@@ -68,4 +72,5 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
    ✅ PWA instalable y sin conexión.
    ✅ Exportar/importar la batalla y los mapas (archivo `.dfd.json` con las imágenes incrustadas).
    ✅ Conexión con la web: importar bestiario y campañas (personajes y enemigos) y devolver la crónica a `sesiones`.
-5. Devolver los PG finales de los personajes a la ficha de la web; plantillas de combate guardadas.
+5. Plantillas de combate guardadas.
+   ✅ Devolver los PG finales de los personajes a la ficha de la web.

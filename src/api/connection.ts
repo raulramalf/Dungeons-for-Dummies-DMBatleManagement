@@ -84,3 +84,20 @@ export const createSession = (campaignId: number, p: { titulo?: string; resumen:
 
 export const appendChronicle = (campaignId: number, sessionId: number, p: { texto: string; duracion_minutos?: number }) =>
   authed(async (b, t) => parseSessionResult(await request(b, `/campanas/${campaignId}/sesiones/${sessionId}/cronica`, { method: "POST", token: t, body: { ...p, modo: "anexar" } })));
+
+export interface HpChange { id: number; antes: { pg: number; temporales: number }; despues: { pg: number; temporales: number } }
+export interface HpResult { cambios: HpChange[]; sinFicha: number[] }
+
+const pgPair = (d: unknown) => {
+  const r = (d ?? {}) as Record<string, unknown>;
+  return { pg: Number(r.pg_actuales) || 0, temporales: Number(r.pg_temporales) || 0 };
+};
+
+/** Escribe en la ficha web los PG finales (todo o nada: si la web rechaza uno, no guarda ninguno). */
+export const pushHp = (campaignId: number, personajes: { id: number; pg_actuales: number; pg_temporales: number }[]): Promise<HpResult> =>
+  authed(async (b, t) => {
+    const d = (await request(b, `/campanas/${campaignId}/personajes/pg`, { method: "PUT", token: t, body: { personajes } })) as Record<string, unknown> | null;
+    const cambios = Array.isArray(d?.cambios) ? (d.cambios as Record<string, unknown>[]).map((c) => ({ id: Number(c.id) || 0, antes: pgPair(c.antes), despues: pgPair(c.despues) })) : [];
+    const sinFicha = Array.isArray(d?.sin_ficha) ? (d.sin_ficha as unknown[]).map(Number).filter(Boolean) : [];
+    return { cambios, sinFicha };
+  });

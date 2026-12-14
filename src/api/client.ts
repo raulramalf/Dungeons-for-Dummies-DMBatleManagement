@@ -2,7 +2,7 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-interface Options { method?: "GET" | "POST"; token?: string | null; body?: unknown; timeoutMs?: number }
+interface Options { method?: "GET" | "POST" | "PUT"; token?: string | null; body?: unknown; timeoutMs?: number }
 
 const TIMEOUT = 20_000;
 

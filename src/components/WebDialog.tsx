@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
-import { fetchBestiary, fetchCampaign, fetchCampaigns, isConnected, login, logout, createSession, appendChronicle, useWeb } from "../api/connection";
+import { fetchBestiary, fetchCampaign, fetchCampaigns, isConnected, login, logout, createSession, appendChronicle, pushHp, useWeb } from "../api/connection";
+import { duplicateCharacters, hpPayload, linkedPcs } from "../api/hpSync";
 import { normalizeBaseUrl, resolveImageUrl } from "../api/url";
 import { buildChronicle } from "../api/chronicle";
 import { characterItem, enemyItem, planCombatants, type ImportItem, type InitiativeMode } from "../api/importPlan";
@@ -247,7 +248,7 @@ function CampaignPicker({ busy, campaigns, error, onReload, onAdd, existing }: {
   if (campaigns.length === 0) return <p className="empty">No diriges ninguna campaña en la web.</p>;
 
   const items: ImportItem[] = campaign ? [
-    ...campaign.personajes.filter((p) => pcs.has(p.id)).map(characterItem),
+    ...campaign.personajes.filter((p) => pcs.has(p.id)).map((p) => characterItem(p, campaign.id)),
     ...campaign.enemigos.filter((e) => (qty[e.id] ?? 0) > 0).map((e) => enemyItem(e, qty[e.id])),
   ] : [];
   const total = items.reduce((n, i) => n + i.count, 0);
@@ -386,6 +387,60 @@ function ChronicleTab({ campaigns }: { campaigns: WebCampaignSummary[] | null })
         <button className="btn" onClick={() => setText(buildChronicle(useBattle.getState()))}>Regenerar</button>
       </div>
       <Message msg={msg} />
+      {campaignId !== null && <HpSection campaignId={campaignId} campaign={campaign} />}
     </section>
+  );
+}
+
+// ------------------------------------------------------------------ PG finales → ficha
+
+/** Devuelve a la ficha de cada personaje los PG con los que termina el combate (solo los de esta campaña). */
+function HpSection({ campaignId, campaign }: { campaignId: number; campaign: WebCampaign | null }) {
+  const combatants = useBattle((s) => s.combatants);
+  const rows = useMemo(() => linkedPcs(combatants, campaignId), [combatants, campaignId]);
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
+
+  if (rows.length === 0) {
+    return <p className="hint">Para devolver los PG a las fichas, importa los personajes desde esta campaña en la pestaña «Importar».</p>;
+  }
+
+  const chosen = rows.filter((r) => !off.has(r.id));
+  const dups = duplicateCharacters(chosen);
+  const sheet = (characterId: number) => campaign?.personajes.find((p) => p.id === characterId);
+
+  const save = async () => {
+    if (chosen.length === 0 || dups.length > 0) return;
+    if (!confirm(`Se sobrescribirán los PG de ${chosen.length} ${chosen.length === 1 ? "ficha" : "fichas"} en la web con los actuales de la batalla. ¿Continuar?`)) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = await pushHp(campaignId, hpPayload(chosen));
+      const skipped = r.sinFicha.length;
+      setMsg({ kind: "ok", text: `PG guardados en ${r.cambios.length} ${r.cambios.length === 1 ? "ficha" : "fichas"}${skipped ? `. ${skipped} sin hoja de estadísticas en la web (no se guardó)` : ""}.` });
+    } catch (e) { setMsg({ kind: "error", text: errText(e) }); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="hp-sync">
+      <h3 className="dialog-sub">PG finales de los personajes</h3>
+      <ul className="pick-list">
+        {rows.map((r) => {
+          const f = sheet(r.characterId);
+          return (
+            <li key={r.id} className="pick-row">
+              <label className="pick-main check">
+                <input type="checkbox" checked={!off.has(r.id)} onChange={(e) => { const n = new Set(off); if (e.target.checked) n.delete(r.id); else n.add(r.id); setOff(n); }} />
+                <span><strong>{r.name}</strong>
+                  <small>Batalla: {r.hp}/{r.maxHp} PG{r.tempHp > 0 ? ` +${r.tempHp} temp.` : ""}{f ? ` · Ficha ahora: ${f.pgActuales}/${f.pgMaximos}` : ""}</small></span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {dups.length > 0 && <p role="alert" className="error">{dups.join(" y ")} salen de la misma ficha: desmarca una.</p>}
+      <button className="btn" disabled={busy || chosen.length === 0 || dups.length > 0} onClick={save}>{busy ? "Guardando…" : "Guardar PG en las fichas"}</button>
+      <Message msg={msg} />
+    </div>
   );
 }

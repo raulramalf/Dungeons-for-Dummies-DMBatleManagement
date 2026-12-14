@@ -14,6 +14,8 @@ export interface Combatant {
   revealed: boolean;
   /** Retrato propio (clave en IndexedDB). Sin él, la ficha muestra las iniciales. */
   imageKey?: string | null;
+  /** Si viene de la ficha de una campaña en la web: permite devolverle los PG al terminar. Nunca se exporta. */
+  web?: { campaignId: number; characterId: number } | null;
 }
 
 export type ModuleId = "map" | "initiative" | "active" | "narration" | "log";

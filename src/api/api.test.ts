@@ -3,6 +3,9 @@ import { normalizeBaseUrl, resolveImageUrl } from "./url";
 import { parseBestiary, parseCampaign, parseCampaignList } from "./parse";
 import { characterItem, enemyItem, planCombatants, rollInitiative } from "./importPlan";
 import { buildChronicle } from "./chronicle";
+import { duplicateCharacters, hpPayload, linkedPcs } from "./hpSync";
+import { buildExport } from "../state/transfer";
+import type { Combatant } from "../state/types";
 
 describe("dirección de la web", () => {
   it("añade https, se queda con el origen y rechaza lo inseguro", () => {
@@ -74,10 +77,10 @@ describe("plan de importación", () => {
   });
 
   it("los personajes llevan sus PG actuales, temporales y CA; sin PG máximos no se rompen", () => {
-    const pj = characterItem({ id: 1, nombre: "Thordak", clase: "", raza: "", nivel: 3, pgActuales: 20, pgMaximos: 34, pgTemporales: 3, ca: 17, iniciativa: 2, avatarUrl: null });
+    const pj = characterItem({ id: 1, nombre: "Thordak", clase: "", raza: "", nivel: 3, pgActuales: 20, pgMaximos: 34, pgTemporales: 3, ca: 17, iniciativa: 2, avatarUrl: null }, 5);
     const c = planCombatants([pj], [], "zero", {})[0];
     expect(c).toMatchObject({ kind: "pc", hp: 20, maxHp: 34, tempHp: 3, ac: 17 });
-    const roto = characterItem({ id: 2, nombre: "Nuevo", clase: "", raza: "", nivel: 1, pgActuales: 0, pgMaximos: 0, pgTemporales: 0, ca: 10, iniciativa: 0, avatarUrl: null });
+    const roto = characterItem({ id: 2, nombre: "Nuevo", clase: "", raza: "", nivel: 1, pgActuales: 0, pgMaximos: 0, pgTemporales: 0, ca: 10, iniciativa: 0, avatarUrl: null }, 5);
     expect(roto).toMatchObject({ maxHp: 1, hp: 0 });
   });
 
@@ -117,5 +120,48 @@ describe("crónica", () => {
 
   it("sin combate empezado ni escena es un texto mínimo", () => {
     expect(buildChronicle({ started: false, round: 1, narration: { title: "", text: "" }, log: [], combatants: [] })).toBe("Combate");
+  });
+});
+
+describe("PG finales → ficha de la web", () => {
+  const pj = (id: string, name: string, web: Combatant["web"], hp = 10): Combatant => ({
+    id, name, kind: "pc", initiative: 0, hp, maxHp: 34, tempHp: 2, ac: 15, conditions: [], revealed: true, web,
+  });
+
+  it("un personaje importado de una campaña guarda de dónde viene", () => {
+    const item = characterItem({ id: 7, nombre: "Thordak", clase: "", raza: "", nivel: 3, pgActuales: 20, pgMaximos: 34, pgTemporales: 0, ca: 17, iniciativa: 2, avatarUrl: null }, 5);
+    expect(item.web).toEqual({ campaignId: 5, characterId: 7 });
+    expect(planCombatants([item], [], "zero", {})[0].web).toEqual({ campaignId: 5, characterId: 7 });
+    // Un enemigo del bestiario nunca lleva vínculo.
+    expect(planCombatants([enemyItem({ id: 1, nombre: "Orco", tipo: "", cr: "1", pg: 15, ca: 13, iniciativa: 1, esBoss: false, imagenUrl: null }, 1)], [], "zero", {})[0].web).toBeUndefined();
+  });
+
+  it("solo ofrece los personajes vinculados a la campaña elegida", () => {
+    const cs = [
+      pj("a", "Thordak", { campaignId: 5, characterId: 7 }),
+      pj("b", "Lyra", { campaignId: 9, characterId: 8 }),
+      pj("c", "Manual", null),
+      { ...pj("d", "Orco", { campaignId: 5, characterId: 9 }), kind: "enemy" as const },
+    ];
+    expect(linkedPcs(cs, 5).map((r) => r.name)).toEqual(["Thordak"]);
+    expect(linkedPcs(cs, null)).toEqual([]);
+  });
+
+  it("el envío limita a enteros no negativos y los caídos van a 0", () => {
+    const rows = linkedPcs([pj("a", "Thordak", { campaignId: 5, characterId: 7 }, -8)], 5);
+    expect(hpPayload(rows)).toEqual([{ id: 7, pg_actuales: 0, pg_temporales: 2 }]);
+  });
+
+  it("detecta dos combatientes de la misma ficha", () => {
+    const rows = linkedPcs([pj("a", "Thordak", { campaignId: 5, characterId: 7 }), pj("b", "Thordak 2", { campaignId: 5, characterId: 7 })], 5);
+    expect(duplicateCharacters(rows)).toEqual(["Thordak", "Thordak 2"]);
+    expect(duplicateCharacters(rows.slice(0, 1))).toEqual([]);
+  });
+
+  it("el vínculo con la web no viaja en los archivos de exportación", () => {
+    const src = { combatants: [pj("a", "Thordak", { campaignId: 5, characterId: 7 })], turnIndex: 0, round: 1, started: false, log: [], narration: { title: "", text: "" }, tokens: [], templates: [], maps: [], activeMapId: null };
+    const file = buildExport(src, "all", {});
+    expect(JSON.stringify(file)).not.toContain("characterId");
+    expect(file.battle?.combatants[0].name).toBe("Thordak");
   });
 });
