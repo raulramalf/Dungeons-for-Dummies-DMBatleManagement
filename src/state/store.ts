@@ -20,7 +20,7 @@ interface Battle {
 }
 
 interface Actions {
-  addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed">>): void;
+  addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed" | "imageKey">>): void;
   removeCombatant(id: string): void;
   setInitiative(id: string, value: number): void;
   damage(id: string, amount: number): void;
@@ -28,6 +28,7 @@ interface Actions {
   setTempHp(id: string, amount: number): void;
   toggleCondition(id: string, condition: string): void;
   toggleReveal(id: string): void;
+  setPortrait(id: string, imageKey: string | null): void;
   nextTurn(): void;
   prevTurn(): void;
   setNarration(n: Narration): void;
@@ -156,6 +157,8 @@ export const useBattle = create<BattleStore>()(
             `${target.name}: ${has ? "ya no está" : "queda"} ${condition.toLowerCase()}`,
           );
         },
+
+        setPortrait: (id, imageKey) => commit(update(id, (c) => ({ ...c, imageKey }))),
 
         toggleReveal: (id) => commit(update(id, (c) => ({ ...c, revealed: !c.revealed }))),
 

@@ -141,3 +141,16 @@ describe("niebla de guerra", () => {
     expect(get(id).revealed).toHaveLength(25);
   });
 });
+
+describe("retratos", () => {
+  it("se guardan en el combatiente y se pueden quitar (y deshacer)", () => {
+    add("A", 10);
+    const id = s().combatants[0].id;
+    s().setPortrait(id, "portrait-1");
+    expect(s().combatants[0].imageKey).toBe("portrait-1");
+    s().setPortrait(id, null);
+    expect(s().combatants[0].imageKey).toBeNull();
+    s().undo();
+    expect(s().combatants[0].imageKey).toBe("portrait-1");
+  });
+});

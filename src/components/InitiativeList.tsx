@@ -1,5 +1,6 @@
 import { useBattle } from "../state/store";
 import { HpBar } from "./HpBar";
+import { PortraitPicker } from "./Portrait";
 
 const KIND_ICON = { pc: "🛡", ally: "🤝", enemy: "☠" } as const;
 
@@ -20,6 +21,7 @@ export function InitiativeList() {
             className={`init-row kind-${c.kind} ${i === turnIndex ? "active" : ""} ${out ? "out" : ""}`}
           >
             <span className="init-num num" title="Iniciativa">{c.initiative}</span>
+            <PortraitPicker c={c} />
             <span className="init-main">
               <span className="init-name">
                 <span aria-hidden>{KIND_ICON[c.kind]}</span> {c.revealed ? c.name : "???"}

@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { savePortrait } from "../state/images";
 import { useBattle } from "../state/store";
 import type { Kind } from "../state/types";
 
@@ -10,19 +11,30 @@ export function AddCombatant() {
   const [hp, setHp] = useState(10);
   const [ac, setAc] = useState(12);
   const [copies, setCopies] = useState(1);
+  const [image, setImage] = useState<File | null>(null);
+  const [error, setError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const base = name.trim();
     if (!base) return;
+    setError("");
+    // Una sola imagen procesada y compartida por todas las copias.
+    let imageKey: string | null = null;
+    if (image) {
+      try { imageKey = await savePortrait(image); }
+      catch { setError("No se pudo leer la imagen; se añade sin ella."); }
+    }
     for (let i = 1; i <= copies; i++) {
       add({
         name: copies > 1 ? `${base} ${i}` : base,
-        kind, initiative, hp, maxHp: hp, ac,
+        kind, initiative, hp, maxHp: hp, ac, imageKey,
       });
     }
     setName("");
     setCopies(1);
+    setImage(null);
   };
 
   const num = (set: (n: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => set(Number(e.target.value) || 0);
@@ -39,7 +51,12 @@ export function AddCombatant() {
       <label>PV <input className="num" type="number" min={1} value={hp} onChange={num(setHp)} /></label>
       <label>CA <input className="num" type="number" min={0} value={ac} onChange={num(setAc)} /></label>
       <label>× <input className="num" type="number" min={1} max={20} value={copies} onChange={num((n) => setCopies(Math.min(20, Math.max(1, n))))} /></label>
+      <button type="button" className="btn" onClick={() => fileRef.current?.click()} aria-label="Elegir imagen de la ficha">
+        🖼 {image ? image.name.slice(0, 14) : "Imagen"}
+      </button>
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
       <button className="btn btn-primary" type="submit">Añadir</button>
+      {error && <p role="alert" className="error full">{error}</p>}
     </form>
   );
 }

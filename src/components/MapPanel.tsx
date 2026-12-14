@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from
 import { useBattle } from "../state/store";
 import { deleteImage, imageSize, loadImage, saveImage } from "../state/images";
 import { cellAt, distanceCells, formatDistance, type Cell } from "../state/geometry";
+import { Portrait } from "./Portrait";
 import type { Combatant, MapDef, Token } from "../state/types";
 
 type Tool = "move" | "reveal" | "hide" | "measure";
@@ -334,7 +335,8 @@ function MapBoard({ map, imageUrl, snap, tool, playerView, tokens, combatants, a
               role="img"
               aria-label={`${label}, ${c.hp} de ${c.maxHp} PV`}
             >
-              <span className="token-face">{out ? "☠" : label.slice(0, 2)}</span>
+              <span className="token-face"><Portrait c={c} /></span>
+              {out && <span className="token-skull" aria-hidden>☠</span>}
               <span className="token-hp" style={{ width: `${Math.max(0, (c.hp / c.maxHp) * 100)}%` }} />
             </div>
           );

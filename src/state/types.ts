@@ -12,6 +12,8 @@ export interface Combatant {
   conditions: string[];
   /** Si es false, el combatiente aparece como «???» en la vista (para sorpresas del DM). */
   revealed: boolean;
+  /** Retrato propio (clave en IndexedDB). Sin él, la ficha muestra las iniciales. */
+  imageKey?: string | null;
 }
 
 export type ModuleId = "map" | "initiative" | "active" | "narration" | "log";

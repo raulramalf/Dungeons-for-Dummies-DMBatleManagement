@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useBattle } from "../state/store";
 import { CONDITIONS } from "../state/types";
 import { HpBar } from "./HpBar";
+import { PortraitPicker } from "./Portrait";
 
 export function ActiveCombatant() {
-  const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition } = useBattle();
+  const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait } = useBattle();
   const [amount, setAmount] = useState(5);
   const c = combatants[turnIndex];
 
@@ -12,8 +13,14 @@ export function ActiveCombatant() {
 
   return (
     <div className="active-card">
-      <p className="eyebrow">Turno de</p>
-      <h2 className="active-name">{c.name}</h2>
+      <div className="active-head">
+        <PortraitPicker c={c} size="lg" />
+        <div>
+          <p className="eyebrow">Turno de</p>
+          <h2 className="active-name">{c.name}</h2>
+          {c.imageKey && <button className="btn-link" onClick={() => setPortrait(c.id, null)}>Quitar imagen</button>}
+        </div>
+      </div>
       <div className="stats">
         <span>CA <strong className="num">{c.ac}</strong></span>
         <span>Iniciativa <strong className="num">{c.initiative}</strong></span>
