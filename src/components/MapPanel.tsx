@@ -35,7 +35,8 @@ function useMapImage(key: string | null) {
 /**
  * `presenting`: la pantalla se enseña a los jugadores. Se ocultan todas las herramientas y ajustes del mapa y la
  * bandeja de fichas, la herramienta queda en «mover», la niebla se ve como la verían ellos (opaca, sin lo que oculta) y
- * no se resalta la ficha del turno activo (los jugadores no tienen por qué saber a quién le toca).
+ * no se resalta la ficha del turno activo ni se muestran los PV de los enemigos (los jugadores no tienen por qué saber
+ * a quién le toca ni cuánta vida les queda). Los PV de jugadores y aliados sí se ven.
  */
 export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const { maps, activeMapId, tokens, combatants, turnIndex,
@@ -253,7 +254,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
       ) : (
         <div className={`map-body${presenting ? " solo" : ""}`}>
           <MapBoard
-            map={map} imageUrl={imageUrl} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn}
+            map={map} imageUrl={imageUrl} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
             tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
             templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
             onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
@@ -298,6 +299,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
 
 interface BoardProps {
   map: MapDef; imageUrl: string | null; snap: boolean; tool: Tool; brush: number; playerView: boolean;
+  /** Oculta la barra y los números de PV de los enemigos (presentación a los jugadores). */
+  hideEnemyHp: boolean;
   tokens: Token[]; combatants: Combatant[]; activeId?: string;
   templates: Template[]; selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -308,7 +311,7 @@ interface BoardProps {
 }
 
 function MapBoard({
-  map, imageUrl, snap, tool, playerView, tokens, combatants, activeId,
+  map, imageUrl, snap, tool, playerView, hideEnemyHp, tokens, combatants, activeId,
   templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint,
 }: BoardProps) {
   const boardRef = useRef<HTMLDivElement>(null);
@@ -514,6 +517,8 @@ function MapBoard({
           const pos = drag?.id === t.id ? drag : t;
           const out = c.hp <= 0;
           const label = c.revealed ? c.name : "?";
+          // Con los PV ocultos tampoco se filtran por la etiqueta ni por el texto accesible de la ficha.
+          const showHp = !(hideEnemyHp && c.kind === "enemy");
           return (
             <div
               key={t.id}
@@ -523,13 +528,13 @@ function MapBoard({
               onPointerMove={tokenMove}
               onPointerUp={tokenUp}
               onPointerCancel={() => setDrag(null)}
-              title={`${label} · ${c.hp}/${c.maxHp} PV`}
+              title={showHp ? `${label} · ${c.hp}/${c.maxHp} PV` : label}
               role="img"
-              aria-label={`${label}, ${c.hp} de ${c.maxHp} PV`}
+              aria-label={showHp ? `${label}, ${c.hp} de ${c.maxHp} PV` : label}
             >
               <span className="token-face"><Portrait c={c} /></span>
               {out && <span className="token-skull" aria-hidden>☠</span>}
-              <span className="token-hp" style={{ width: `${Math.max(0, (c.hp / c.maxHp) * 100)}%` }} />
+              {showHp && <span className="token-hp" style={{ width: `${Math.max(0, (c.hp / c.maxHp) * 100)}%` }} />}
             </div>
           );
         })}
