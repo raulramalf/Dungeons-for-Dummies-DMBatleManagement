@@ -1,8 +1,29 @@
+import { useEffect, useState } from "react";
 import { useBattle } from "../state/store";
 import { HpBar } from "./HpBar";
 import { PortraitPicker } from "./Portrait";
 
 const KIND_ICON = { pc: "🛡", ally: "🤝", enemy: "☠" } as const;
+
+/** Iniciativa editable: se confirma al salir del campo o con Enter (así la fila no salta de sitio al teclear). */
+function InitiativeInput({ id, value }: { id: string; value: number }) {
+  const setInitiative = useBattle((s) => s.setInitiative);
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+
+  const commit = () => {
+    const n = parseInt(text, 10);
+    if (Number.isFinite(n) && n !== value) setInitiative(id, Math.min(99, Math.max(-99, n)));
+    else setText(String(value));
+  };
+  return (
+    <input
+      className="init-input num" inputMode="numeric" aria-label="Iniciativa" title="Iniciativa (toca para cambiarla)"
+      value={text} onChange={(e) => setText(e.target.value)} onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+    />
+  );
+}
 
 export function InitiativeList() {
   const { combatants, turnIndex, toggleReveal, removeCombatant } = useBattle();
@@ -20,7 +41,7 @@ export function InitiativeList() {
             key={c.id}
             className={`init-row kind-${c.kind} ${i === turnIndex ? "active" : ""} ${out ? "out" : ""}`}
           >
-            <span className="init-num num" title="Iniciativa">{c.initiative}</span>
+            <InitiativeInput id={c.id} value={c.initiative} />
             <PortraitPicker c={c} />
             <span className="init-main">
               <span className="init-name">

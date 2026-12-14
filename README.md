@@ -35,7 +35,23 @@ npm run build      # typecheck + build de producción
 - **Seguridad:** el archivo se trata como no fiable (`src/state/transfer.ts`): se reconstruye campo a campo con límites
   de rango y tamaño, se descartan referencias rotas y solo se aceptan imágenes PNG/JPEG/WebP/GIF (nunca SVG).
 
+## Conexión con la web («🔗 Web»)
+Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md` en el repo de la web).
+- **Conexión:** dirección de la web (https; http solo en localhost), correo y contraseña. La web devuelve un token que
+  caduca a los 30 días; se guarda **solo en este dispositivo** (nunca entra en los archivos de exportación) y la contraseña
+  no se guarda. «Cerrar sesión» revoca el token también en el servidor; si la web responde 401, la app se desconecta sola.
+- **Importar:** del *bestiario* (con búsqueda y cantidad; los duplicados se numeran «Goblin 1, 2, 3…») o de una *campaña*
+  (sus personajes con PG actuales/temporales y CA, y los enemigos que le asignaste). Iniciativa: d20 + modificador, solo
+  el modificador, o 0 para escribirla a mano (se edita tocando el número en la lista). Las imágenes se copian como retratos.
+- **Crónica:** genera el texto del combate (escena, rondas y estado final), editable, y lo envía a la web como **sesión nueva**
+  o **añadido al resumen** de una existente (nunca pisa lo que escribió el DM).
+- **Requisitos en la web:** variable `CORS_ALLOWED_ORIGINS` con el dominio de esta app. Para copiar imágenes, estas deben
+  servirse con CORS (`/archivos/…` de la web, o un bucket que permita el origen); si no, la ficha se importa sin imagen.
+- Los datos de la web se tratan como no fiables: se vuelven a validar y acotar (`src/api/parse.ts`) y solo se copian imágenes
+  PNG/JPEG/WebP/GIF de hasta 8 MB.
+
 ## Estructura
+- `src/api/` — cliente de la web, conexión, validación de respuestas, plan de importación y crónica.
 - `src/state/` — `BattleState`, acciones y tests (la lógica vive aquí, no en los componentes).
 - `src/components/` — paneles de UI.
 - `src/styles/tokens.css` — tokens de diseño (misma paleta que la web).
@@ -51,4 +67,5 @@ npm run build      # typecheck + build de producción
 4. Presets de vista («Exploración», «Combate», «Cinemática») y modo pantalla completa para narrar.
    ✅ PWA instalable y sin conexión.
    ✅ Exportar/importar la batalla y los mapas (archivo `.dfd.json` con las imágenes incrustadas).
-5. Importar el bestiario y las fichas desde la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
+   ✅ Conexión con la web: importar bestiario y campañas (personajes y enemigos) y devolver la crónica a `sesiones`.
+5. Devolver los PG finales de los personajes a la ficha de la web; plantillas de combate guardadas.

@@ -242,3 +242,28 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .summary { display: flex; gap: .4rem 1rem; flex-wrap: wrap; list-style: none; padding: 0; margin: .25rem 0 .5rem; color: var(--t-secundario); }
 .ok-msg { color: var(--c-verde-claro); margin: 0; }
 .hint code { color: var(--c-oro-claro); }
+
+/* ---- Iniciativa editable ---- */
+.init-input {
+  width: 3.2ch; min-width: 44px; height: 44px; padding: 0; text-align: center; border-color: transparent; background: transparent;
+  font-size: 1.3rem; font-weight: 700; color: var(--c-oro-claro);
+}
+.init-input:hover, .init-input:focus { background: var(--c-fondo-alt); border-color: var(--c-superficie-3); }
+
+/* ---- Conexión con la web ---- */
+.web-dialog { width: min(720px, 96vw); }
+.tabs { display: flex; gap: .4rem; border-bottom: 1px solid var(--c-superficie-3); }
+.tab { min-height: var(--tap); padding: 0 1rem; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--t-secundario); font: inherit; font-weight: 600; cursor: pointer; }
+.tab[aria-selected="true"] { color: var(--c-oro-claro); border-bottom-color: var(--c-oro); }
+.tab:disabled { opacity: .4; cursor: default; }
+.web-form { display: grid; gap: .75rem; }
+.web-form label { display: grid; gap: .25rem; color: var(--t-secundario); font-size: .9rem; }
+.pick-list { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .3rem; max-height: 38vh; overflow: auto; }
+.pick-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .35rem .6rem; background: var(--c-superficie-2); border-radius: 10px; }
+.pick-main { display: grid; min-width: 0; }
+.pick-main small { color: var(--t-secundario); }
+.pick-main em { color: var(--c-oro); font-style: normal; font-size: .85rem; }
+.pick-main.check { display: flex; gap: .6rem; align-items: center; cursor: pointer; min-height: var(--tap); }
+.pick-main.check input { width: 22px; height: 22px; accent-color: var(--c-oro); }
+.qty { width: 4.5rem; text-align: center; }
+.pick-main.check > span { display: grid; min-width: 0; }
