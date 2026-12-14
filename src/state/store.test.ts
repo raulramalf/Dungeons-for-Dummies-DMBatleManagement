@@ -180,3 +180,43 @@ describe("plantillas", () => {
     expect(s().templates).toHaveLength(0);
   });
 });
+
+describe("importData", () => {
+  const maps = [{ id: "mx", name: "Importado", imageKey: null, cols: 10, rows: 10, showGrid: true, fogEnabled: false, revealed: [], unit: "m" as const, cellDist: 1.5, diagonal: "simple" as const }];
+  const battle = {
+    combatants: [{ id: "c1", name: "Orco", kind: "enemy" as const, initiative: 5, hp: 9, maxHp: 15, tempHp: 0, ac: 13, conditions: [], revealed: true, imageKey: null }],
+    turnIndex: 0, round: 4, started: true, log: [], narration: { title: "T", text: "x" },
+    tokens: [{ id: "t", mapId: "mx", combatantId: "c1", x: 0.5, y: 0.5 }],
+    templates: [{ id: "p", mapId: "mx", shape: "sphere" as const, name: "B", size: 6, width: 1.5, x: 0.5, y: 0.5, angle: 0, color: "#ff7a3d" }],
+  };
+
+  it("replace-all sustituye batalla y mapas con ids nuevos y fichas reasignadas", () => {
+    s().addMap({ name: "Viejo", imageKey: null, cols: 10, rows: 10 });
+    add("Viejo", 1);
+    s().importData({ maps, activeMapId: "mx", battle }, "replace-all");
+    expect(s().maps.map((m) => m.name)).toEqual(["Importado"]);
+    expect(s().maps[0].id).not.toBe("mx");
+    expect(s().activeMapId).toBe(s().maps[0].id);
+    expect(s().combatants.map((c) => c.name)).toEqual(["Orco"]);
+    expect(s().round).toBe(4);
+    expect(s().tokens[0].mapId).toBe(s().maps[0].id);
+    expect(s().templates[0].mapId).toBe(s().maps[0].id);
+    expect(s().past).toHaveLength(0);
+  });
+
+  it("add-maps añade sin tocar la batalla", () => {
+    add("Mio", 10);
+    s().addMap({ name: "Existente", imageKey: null, cols: 10, rows: 10 });
+    s().importData({ maps, activeMapId: "mx" }, "add-maps");
+    expect(s().maps.map((m) => m.name)).toEqual(["Existente", "Importado"]);
+    expect(s().combatants.map((c) => c.name)).toEqual(["Mio"]);
+  });
+
+  it("replace-battle conserva los mapas actuales y limpia fichas/plantillas", () => {
+    s().addMap({ name: "Actual", imageKey: null, cols: 10, rows: 10 });
+    s().importData({ battle }, "replace-battle");
+    expect(s().maps.map((m) => m.name)).toEqual(["Actual"]);
+    expect(s().combatants[0].name).toBe("Orco");
+    expect(s().tokens).toHaveLength(0);
+  });
+});

@@ -222,3 +222,23 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 }
 .ios-hint { flex-basis: 100%; text-align: right; }
 .topbar { padding-top: max(.6rem, env(safe-area-inset-top)); padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+
+/* ---- Exportar / importar ---- */
+.data-dialog {
+  width: min(640px, 94vw); max-height: 90vh; padding: 0; border: 1px solid var(--c-superficie-3);
+  border-radius: var(--radio); background: var(--c-superficie); color: var(--t-principal); overflow: auto;
+}
+.data-dialog::backdrop { background: rgba(0, 0, 0, .65); }
+.dialog-body { padding: 1rem 1.25rem 1.25rem; display: grid; gap: 1.25rem; }
+.dialog-head { display: flex; justify-content: space-between; align-items: center; }
+.dialog-head .panel-title { margin: 0; }
+.dialog-sub { font-family: var(--f-titulo); color: var(--c-oro); margin: 0 0 .5rem; font-size: 1rem; }
+.radio-list { display: grid; gap: .4rem; margin: .5rem 0 .75rem; }
+.radio { display: flex; gap: .6rem; align-items: flex-start; padding: .5rem .7rem; border-radius: 10px; border: 1px solid var(--c-superficie-3); cursor: pointer; min-height: var(--tap); }
+.radio.on { border-color: var(--c-oro); background: var(--c-superficie-2); }
+.radio input { margin-top: .3rem; width: 20px; height: 20px; accent-color: var(--c-oro); }
+.radio small { display: block; color: var(--t-secundario); }
+.import-preview { margin-top: .75rem; padding: .75rem; background: var(--c-superficie-2); border-radius: 10px; }
+.summary { display: flex; gap: .4rem 1rem; flex-wrap: wrap; list-style: none; padding: 0; margin: .25rem 0 .5rem; color: var(--t-secundario); }
+.ok-msg { color: var(--c-verde-claro); margin: 0; }
+.hint code { color: var(--c-oro-claro); }

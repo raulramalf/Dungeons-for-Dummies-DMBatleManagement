@@ -8,6 +8,7 @@ import { LogPanel } from "./components/LogPanel";
 import { MapPanel } from "./components/MapPanel";
 import { AddCombatant } from "./components/AddCombatant";
 import { InstallButton, PwaToasts } from "./pwa";
+import { DataDialog } from "./components/DataDialog";
 
 const MODULE_LABELS: Record<ModuleId, string> = {
   map: "Mapa",
@@ -20,6 +21,7 @@ const MODULE_LABELS: Record<ModuleId, string> = {
 export function App() {
   const { round, started, modules, past, nextTurn, prevTurn, undo, toggleModule, resetBattle } = useBattle();
   const [showLayout, setShowLayout] = useState(false);
+  const [showData, setShowData] = useState(false);
 
   return (
     <div className="app">
@@ -31,6 +33,7 @@ export function App() {
           <button className="btn btn-primary btn-lg" onClick={nextTurn}>{started ? "Siguiente turno ▶" : "Empezar combate ▶"}</button>
           <button className="btn" onClick={undo} disabled={past.length === 0}>↶ Deshacer</button>
           <InstallButton />
+          <button className="btn" onClick={() => setShowData(true)}>💾 Datos</button>
           <button className="btn" onClick={() => setShowLayout((v) => !v)} aria-expanded={showLayout}>
             ⚙ Vista
           </button>
@@ -70,6 +73,7 @@ export function App() {
           </div>
         )}
       </main>
+      {showData && <DataDialog onClose={() => setShowData(false)} />}
       <PwaToasts />
     </div>
   );

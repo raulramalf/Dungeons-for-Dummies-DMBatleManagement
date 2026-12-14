@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { brushCells, cellKey } from "./geometry";
+import type { ImportData } from "./transfer";
 import type { Combatant, LogEntry, MapDef, ModuleId, Narration, Template, Token } from "./types";
 
 type Snapshot = Pick<Battle, "combatants" | "turnIndex" | "round">;
@@ -49,6 +50,12 @@ interface Actions {
   clearTemplates(mapId: string): void;
   removeToken(id: string): void;
   undo(): void;
+  /**
+   * Aplica datos ya validados (ver transfer.ts). «replace-all» sustituye batalla y mapas;
+   * «replace-battle» solo la batalla (conserva los mapas); «add-maps» añade mapas sin tocar la batalla.
+   * Los mapas importados reciben ids nuevos, así que nunca chocan con los existentes.
+   */
+  importData(data: ImportData, mode: "replace-all" | "replace-battle" | "add-maps"): void;
   resetBattle(): void;
 }
 
@@ -328,6 +335,40 @@ export const useBattle = create<BattleStore>()(
             const last = s.past[s.past.length - 1];
             if (!last) return {};
             return { ...last, past: s.past.slice(0, -1) };
+          }),
+
+        importData: (data, mode) =>
+          set((s) => {
+            const idMap = new Map<string, string>();
+            const incoming = (data.maps ?? []).map((m) => {
+              const id = uid();
+              idMap.set(m.id, id);
+              return { ...m, id };
+            });
+            const patch: Partial<Battle> = {};
+
+            if (mode === "replace-all") {
+              patch.maps = incoming;
+              patch.activeMapId = idMap.get(data.activeMapId ?? "") ?? incoming[0]?.id ?? null;
+            } else if (mode === "add-maps") {
+              patch.maps = [...s.maps, ...incoming];
+              patch.activeMapId = s.activeMapId ?? incoming[0]?.id ?? null;
+            }
+
+            if (mode !== "add-maps" && data.battle) {
+              const b = data.battle;
+              const keep = mode === "replace-all";
+              Object.assign(patch, {
+                combatants: b.combatants, turnIndex: b.turnIndex, round: b.round, started: b.started,
+                narration: b.narration, log: b.log.map((l) => ({ ...l, id: uid() })), past: [],
+                // «replace-battle» conserva los mapas actuales: las fichas/plantillas del archivo no se usan.
+                tokens: keep ? b.tokens.filter((t) => idMap.has(t.mapId)).map((t) => ({ ...t, mapId: idMap.get(t.mapId)! })) : [],
+                templates: keep ? b.templates.filter((t) => idMap.has(t.mapId)).map((t) => ({ ...t, mapId: idMap.get(t.mapId)! })) : [],
+              });
+            } else if (mode === "replace-all") {
+              Object.assign(patch, { tokens: [], templates: [] });
+            }
+            return patch;
           }),
 
         resetBattle: () => set((s) => ({ ...initial(), modules: s.modules, narration: s.narration, maps: s.maps, activeMapId: s.activeMapId })), // las plantillas son del combate: se vacían

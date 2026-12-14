@@ -1,0 +1,258 @@
+import { CONDITIONS } from "./types";
+import type { Combatant, Kind, LogEntry, MapDef, Narration, Shape, Template, Token } from "./types";
+
+/**
+ * Formato de intercambio (un único archivo .json con las imágenes incrustadas en base64).
+ * Todo lo que se importa se trata como NO fiable: se valida y se reconstruye campo a campo.
+ */
+export const FILE_APP = "dfd-battle";
+export const FILE_VERSION = 1;
+export const MAX_FILE_BYTES = 150 * 1024 * 1024;
+const MAX_IMAGE_CHARS = 40 * 1024 * 1024;
+
+export type Scope = "all" | "maps" | "battle";
+
+export interface BattleData {
+  combatants: Combatant[];
+  turnIndex: number;
+  round: number;
+  started: boolean;
+  log: LogEntry[];
+  narration: Narration;
+  tokens: Token[];
+  templates: Template[];
+}
+
+export interface ImportData {
+  battle?: BattleData;
+  maps?: MapDef[];
+  activeMapId?: string | null;
+}
+
+export interface ExportSource {
+  combatants: Combatant[]; turnIndex: number; round: number; started: boolean;
+  log: LogEntry[]; narration: Narration;
+  maps: MapDef[]; activeMapId: string | null; tokens: Token[]; templates: Template[];
+}
+
+export interface ExportFile extends ImportData {
+  app: typeof FILE_APP;
+  version: number;
+  exportedAt: string;
+  scope: Scope;
+  images: Record<string, string>;
+}
+
+export class ImportError extends Error {}
+
+// ---------- exportar ----------
+
+export function referencedImageKeys(src: ExportSource, scope: Scope): string[] {
+  const keys = new Set<string>();
+  if (scope !== "battle") for (const m of src.maps) if (m.imageKey) keys.add(m.imageKey);
+  if (scope !== "maps") for (const c of src.combatants) if (c.imageKey) keys.add(c.imageKey);
+  return [...keys];
+}
+
+export function buildExport(src: ExportSource, scope: Scope, images: Record<string, string>): ExportFile {
+  const withMaps = scope !== "battle";
+  const withBattle = scope !== "maps";
+  const keys = new Set(referencedImageKeys(src, scope));
+  const file: ExportFile = {
+    app: FILE_APP, version: FILE_VERSION, exportedAt: new Date().toISOString(), scope,
+    images: Object.fromEntries(Object.entries(images).filter(([k]) => keys.has(k))),
+  };
+  if (withBattle) {
+    file.battle = {
+      combatants: src.combatants, turnIndex: src.turnIndex, round: src.round, started: src.started,
+      log: src.log, narration: src.narration,
+      // Las fichas y plantillas solo tienen sentido junto a sus mapas.
+      tokens: withMaps ? src.tokens : [], templates: withMaps ? src.templates : [],
+    };
+  }
+  if (withMaps) { file.maps = src.maps; file.activeMapId = src.activeMapId; }
+  return file;
+}
+
+// ---------- importar (validación) ----------
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const arr = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
+const str = (v: unknown, max: number, def = "") => (typeof v === "string" ? v.slice(0, max) : def);
+const bool = (v: unknown, def: boolean) => (typeof v === "boolean" ? v : def);
+const num = (v: unknown, lo: number, hi: number, def: number) => {
+  const n = typeof v === "number" && Number.isFinite(v) ? v : def;
+  return Math.min(hi, Math.max(lo, n));
+};
+const int = (v: unknown, lo: number, hi: number, def: number) => Math.round(num(v, lo, hi, def));
+const oneOf = <T extends string>(v: unknown, opts: readonly T[], def: T): T =>
+  (opts as readonly unknown[]).includes(v) ? (v as T) : def;
+const ID = /^[\w-]{1,40}$/;
+const validId = (v: unknown): v is string => typeof v === "string" && ID.test(v);
+const fresh = () => Math.random().toString(36).slice(2, 10);
+const COLOR = /^#[0-9a-f]{6}$/i;
+const IMAGE_URL = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+const KINDS = ["pc", "ally", "enemy"] as const satisfies readonly Kind[];
+const SHAPES = ["sphere", "cone", "line", "cube"] as const satisfies readonly Shape[];
+
+function parseCombatants(raw: unknown, imageKeys: Set<string>): Combatant[] {
+  const seen = new Set<string>();
+  const out: Combatant[] = [];
+  for (const r of arr(raw, 500)) {
+    if (!isObj(r)) continue;
+    let id = validId(r.id) ? r.id : fresh();
+    while (seen.has(id)) id = fresh();
+    seen.add(id);
+    const maxHp = int(r.maxHp, 1, 9999, 1);
+    const key = typeof r.imageKey === "string" && imageKeys.has(r.imageKey) ? r.imageKey : null;
+    out.push({
+      id, name: str(r.name, 60, "Sin nombre") || "Sin nombre",
+      kind: oneOf(r.kind, KINDS, "enemy"),
+      initiative: int(r.initiative, -99, 99, 0),
+      maxHp, hp: int(r.hp, 0, maxHp, maxHp), tempHp: int(r.tempHp, 0, 9999, 0),
+      ac: int(r.ac, 0, 99, 10),
+      conditions: [...new Set(arr(r.conditions, 30).filter((c): c is string => (CONDITIONS as readonly string[]).includes(c as string)))],
+      revealed: bool(r.revealed, true),
+      imageKey: key,
+    });
+  }
+  return out;
+}
+
+function parseMaps(raw: unknown, imageKeys: Set<string>): MapDef[] {
+  const seen = new Set<string>();
+  const out: MapDef[] = [];
+  for (const r of arr(raw, 50)) {
+    if (!isObj(r) || !validId(r.id) || seen.has(r.id)) continue;
+    seen.add(r.id);
+    const cols = int(r.cols, 4, 80, 24), rows = int(r.rows, 4, 80, 16);
+    const revealed = new Set<string>();
+    for (const k of arr(r.revealed, cols * rows)) {
+      const m = typeof k === "string" ? /^(\d{1,2}),(\d{1,2})$/.exec(k) : null;
+      if (m && Number(m[1]) < cols && Number(m[2]) < rows) revealed.add(k as string);
+    }
+    out.push({
+      id: r.id, name: str(r.name, 80, "Mapa") || "Mapa",
+      imageKey: typeof r.imageKey === "string" && imageKeys.has(r.imageKey) ? r.imageKey : null,
+      cols, rows, showGrid: bool(r.showGrid, true),
+      fogEnabled: bool(r.fogEnabled, false), revealed: [...revealed],
+      unit: oneOf(r.unit, ["m", "ft"] as const, "m"),
+      cellDist: num(r.cellDist, 0.1, 1000, 1.5),
+      diagonal: oneOf(r.diagonal, ["simple", "alterna"] as const, "simple"),
+    });
+  }
+  return out;
+}
+
+function parseBattle(raw: unknown, mapIds: Set<string>, imageKeys: Set<string>): BattleData {
+  if (!isObj(raw)) throw new ImportError("La sección de batalla del archivo no es válida.");
+  let combatants = parseCombatants(raw.combatants, imageKeys);
+  const requested = int(raw.turnIndex, 0, Math.max(0, combatants.length - 1), 0);
+  const activeId = combatants[requested]?.id;
+  combatants = [...combatants].sort((a, b) => b.initiative - a.initiative); // el resto de la app supone el orden
+  const ids = new Set(combatants.map((c) => c.id));
+  const n = isObj(raw.narration) ? raw.narration : {};
+
+  const tokens: Token[] = [];
+  const tokenSeen = new Set<string>();
+  for (const t of arr(raw.tokens, 2000)) {
+    if (!isObj(t) || !validId(t.mapId) || !mapIds.has(t.mapId) || !validId(t.combatantId) || !ids.has(t.combatantId)) continue;
+    const key = `${t.mapId}|${t.combatantId}`;
+    if (tokenSeen.has(key)) continue;
+    tokenSeen.add(key);
+    tokens.push({ id: validId(t.id) ? t.id : fresh(), mapId: t.mapId, combatantId: t.combatantId, x: num(t.x, 0, 1, 0.5), y: num(t.y, 0, 1, 0.5) });
+  }
+
+  const templates: Template[] = [];
+  for (const t of arr(raw.templates, 500)) {
+    if (!isObj(t) || !validId(t.mapId) || !mapIds.has(t.mapId)) continue;
+    templates.push({
+      id: validId(t.id) ? t.id : fresh(), mapId: t.mapId,
+      shape: oneOf(t.shape, SHAPES, "sphere"), name: str(t.name, 60, "Área"),
+      size: num(t.size, 0.1, 10000, 6), width: num(t.width, 0.1, 10000, 1.5),
+      x: num(t.x, 0, 1, 0.5), y: num(t.y, 0, 1, 0.5),
+      angle: ((num(t.angle, -100000, 100000, 0) % 360) + 360) % 360,
+      color: typeof t.color === "string" && COLOR.test(t.color) ? t.color : "#ff7a3d",
+    });
+  }
+
+  const log: LogEntry[] = [];
+  for (const l of arr(raw.log, 200)) {
+    if (isObj(l)) log.push({ id: fresh(), round: int(l.round, 1, 9999, 1), text: str(l.text, 300) });
+  }
+
+  return {
+    combatants,
+    turnIndex: Math.max(0, combatants.findIndex((c) => c.id === activeId)),
+    round: int(raw.round, 1, 9999, 1),
+    started: bool(raw.started, false),
+    log, tokens, templates,
+    narration: { title: str(n.title, 200), text: str(n.text, 5000) },
+  };
+}
+
+export interface Parsed {
+  data: ImportData;
+  /** Imágenes ya validadas (data URL), por su clave original. */
+  images: Record<string, string>;
+  summary: { combatants: number; maps: number; tokens: number; templates: number; images: number };
+}
+
+export function parseImport(text: string): Parsed {
+  if (text.length > MAX_FILE_BYTES) throw new ImportError("El archivo es demasiado grande.");
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { throw new ImportError("El archivo no es un JSON válido."); }
+  if (!isObj(raw) || raw.app !== FILE_APP) throw new ImportError("No es un archivo de este gestor de batalla.");
+  if (typeof raw.version !== "number" || raw.version < 1) throw new ImportError("El archivo no tiene versión.");
+  if (raw.version > FILE_VERSION) throw new ImportError("El archivo es de una versión más nueva: actualiza la app.");
+  if (raw.battle === undefined && raw.maps === undefined) throw new ImportError("El archivo no contiene batalla ni mapas.");
+
+  // Solo se aceptan imágenes PNG/JPEG/WebP/GIF en base64 (nunca SVG) y de tamaño razonable.
+  const images: Record<string, string> = {};
+  if (isObj(raw.images)) {
+    for (const [k, v] of Object.entries(raw.images).slice(0, 600)) {
+      if (validId(k) && typeof v === "string" && v.length <= MAX_IMAGE_CHARS && IMAGE_URL.test(v)) images[k] = v;
+    }
+  }
+  const keys = new Set(Object.keys(images));
+
+  const data: ImportData = {};
+  if (raw.maps !== undefined) {
+    data.maps = parseMaps(raw.maps, keys);
+    data.activeMapId = validId(raw.activeMapId) && data.maps.some((m) => m.id === raw.activeMapId) ? raw.activeMapId : (data.maps[0]?.id ?? null);
+  }
+  const mapIds = new Set((data.maps ?? []).map((m) => m.id));
+  if (raw.battle !== undefined) data.battle = parseBattle(raw.battle, mapIds, keys);
+
+  // Solo se conservan las imágenes que algo usa.
+  const used = new Set<string>();
+  for (const m of data.maps ?? []) if (m.imageKey) used.add(m.imageKey);
+  for (const c of data.battle?.combatants ?? []) if (c.imageKey) used.add(c.imageKey);
+  const kept = Object.fromEntries(Object.entries(images).filter(([k]) => used.has(k)));
+
+  return {
+    data, images: kept,
+    summary: {
+      combatants: data.battle?.combatants.length ?? 0,
+      maps: data.maps?.length ?? 0,
+      tokens: data.battle?.tokens.length ?? 0,
+      templates: data.battle?.templates.length ?? 0,
+      images: Object.keys(kept).length,
+    },
+  };
+}
+
+/** Sustituye las claves de imagen del archivo por las nuevas claves de IndexedDB. */
+export function remapImageKeys(data: ImportData, keyMap: Record<string, string>): ImportData {
+  const map = (k?: string | null) => (k && keyMap[k] ? keyMap[k] : null);
+  return {
+    ...data,
+    maps: data.maps?.map((m) => ({ ...m, imageKey: map(m.imageKey) })),
+    battle: data.battle && {
+      ...data.battle,
+      combatants: data.battle.combatants.map((c) => ({ ...c, imageKey: map(c.imageKey) })),
+    },
+  };
+}

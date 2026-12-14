@@ -26,6 +26,15 @@ npm run build      # typecheck + build de producción
   Para otra ruta, cambia `base` en `vite.config.ts` y `start_url`/`scope` del manifiesto.
 - **Probar el modo sin conexión:** `npm run build && npm run preview` (el service worker no se registra con `npm run dev`).
 
+## Exportar e importar («💾 Datos»)
+- **Exportar** → un único `.dfd.json` con tres alcances: *Todo*, *Solo mapas* (con niebla y escala) o *Solo batalla*.
+  Las imágenes de mapas y retratos van incrustadas en base64, así que el archivo es autosuficiente.
+- **Importar** → se valida antes de aplicar nada y se muestra un resumen. Modos: *Reemplazar todo*, *Reemplazar la
+  batalla* (conserva tus mapas) o *Solo añadir los mapas* (no toca la batalla). Los mapas importados reciben ids nuevos,
+  por lo que nunca pisan los existentes.
+- **Seguridad:** el archivo se trata como no fiable (`src/state/transfer.ts`): se reconstruye campo a campo con límites
+  de rango y tamaño, se descartan referencias rotas y solo se aceptan imágenes PNG/JPEG/WebP/GIF (nunca SVG).
+
 ## Estructura
 - `src/state/` — `BattleState`, acciones y tests (la lógica vive aquí, no en los componentes).
 - `src/components/` — paneles de UI.
@@ -41,4 +50,5 @@ npm run build      # typecheck + build de producción
 3. Importar bestiario y fichas desde la API de la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
 4. Presets de vista («Exploración», «Combate», «Cinemática») y modo pantalla completa para narrar.
    ✅ PWA instalable y sin conexión.
-5. Exportar/importar la batalla y los mapas (para pasar de un dispositivo a otro).
+   ✅ Exportar/importar la batalla y los mapas (archivo `.dfd.json` con las imágenes incrustadas).
+5. Importar el bestiario y las fichas desde la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
