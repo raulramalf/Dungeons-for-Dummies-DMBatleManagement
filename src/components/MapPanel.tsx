@@ -34,7 +34,8 @@ function useMapImage(key: string | null) {
 
 /**
  * `presenting`: la pantalla se enseña a los jugadores. Se ocultan todas las herramientas y ajustes del mapa y la
- * bandeja de fichas, la herramienta queda en «mover» y la niebla se ve como la verían ellos (opaca, sin lo que oculta).
+ * bandeja de fichas, la herramienta queda en «mover», la niebla se ve como la verían ellos (opaca, sin lo que oculta) y
+ * no se resalta la ficha del turno activo (los jugadores no tienen por qué saber a quién le toca).
  */
 export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const { maps, activeMapId, tokens, combatants, turnIndex,
@@ -253,7 +254,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
         <div className={`map-body${presenting ? " solo" : ""}`}>
           <MapBoard
             map={map} imageUrl={imageUrl} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn}
-            tokens={mapTokens} combatants={combatants} activeId={activeId}
+            tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
             templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
             onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
             onUpdateTemplate={updateTemplate}
