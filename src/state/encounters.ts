@@ -1,23 +1,9 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Battle } from "./store";
-import type { Combatant, Kind, MapDef, Template } from "./types";
+import type { Combatant, Encounter, EncounterMap, Template } from "./types";
 
-/**
- * Encuentro guardado: un grupo de combatientes (con sus PG máximos, CA e imagen) y, opcionalmente, un mapa con
- * sus fichas, niebla y áreas. Se guarda «a estrenar» (PG al máximo, sin condiciones) para reutilizarlo en otra sesión.
- */
-export interface EncounterCombatant {
-  name: string; kind: Kind; initiative: number; maxHp: number; ac: number; imageKey: string | null; revealed: boolean;
-}
-export type EncounterMap = Omit<MapDef, "id"> & {
-  /** Fichas: índice en `combatants` y posición (fracción 0–1). */
-  tokens: { c: number; x: number; y: number }[];
-  templates: Omit<Template, "id" | "mapId">[];
-};
-export interface Encounter {
-  id: string; name: string; savedAt: string; combatants: EncounterCombatant[]; map?: EncounterMap;
-}
+export type { Encounter, EncounterCombatant, EncounterMap } from "./types";
 
 export const MAX_ENCOUNTERS = 100;
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -90,15 +76,23 @@ export function instantiate(
 interface EncounterState {
   encounters: Encounter[];
   save(e: Encounter): void;
+  /** Añade encuentros importados con ids nuevos, sin pasar del límite ni borrar los que hay. Devuelve cuántos entraron. */
+  addMany(list: Encounter[]): { added: number; skipped: number };
   rename(id: string, name: string): void;
   remove(id: string): void;
 }
 
 export const useEncounters = create<EncounterState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       encounters: [],
       save: (e) => set((s) => ({ encounters: [e, ...s.encounters].slice(0, MAX_ENCOUNTERS) })),
+      addMany: (list) => {
+        const room = Math.max(0, MAX_ENCOUNTERS - get().encounters.length);
+        const take = list.slice(0, room).map((e) => ({ ...e, id: uid() }));
+        if (take.length > 0) set((s) => ({ encounters: [...take, ...s.encounters] }));
+        return { added: take.length, skipped: list.length - take.length };
+      },
       rename: (id, name) => set((s) => ({ encounters: s.encounters.map((e) => (e.id === id ? { ...e, name: name.trim().slice(0, 60) || e.name } : e)) })),
       remove: (id) => set((s) => ({ encounters: s.encounters.filter((e) => e.id !== id) })),
     }),

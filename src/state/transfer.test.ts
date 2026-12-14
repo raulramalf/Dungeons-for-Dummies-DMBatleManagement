@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildExport, ImportError, parseImport, remapImageKeys, type ExportSource } from "./transfer";
+import type { Encounter } from "./types";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -15,13 +16,13 @@ const src = (): ExportSource => ({
   tokens: [{ id: "t1", mapId: "m1", combatantId: "c1", x: 0.25, y: 0.5 }],
   templates: [{ id: "p1", mapId: "m1", shape: "cone", name: "Cono de frío", size: 18, width: 1.5, x: 0.5, y: 0.5, angle: 45, color: "#7fc8ff" }],
 });
-const imgs = { "portrait-a": PNG, "map-a": PNG, "huerfana": PNG };
-const roundtrip = (scope: "all" | "maps" | "battle") => parseImport(JSON.stringify(buildExport(src(), scope, imgs)));
+const imgs = { "portrait-a": PNG, "map-a": PNG, "huerfana": PNG, "map-enc": PNG, "portrait-enc": PNG };
+const roundtrip = (scope: "all" | "maps" | "battle" | "encounters", s: ExportSource = src()) => parseImport(JSON.stringify(buildExport(s, scope, imgs)));
 
 describe("exportar / importar", () => {
   it("ida y vuelta completa conserva combatientes, mapas, fichas y plantillas", () => {
     const { data, summary } = roundtrip("all");
-    expect(summary).toEqual({ combatants: 2, maps: 1, tokens: 1, templates: 1, images: 2 });
+    expect(summary).toEqual({ combatants: 2, maps: 1, tokens: 1, templates: 1, images: 2, encounters: 0 });
     expect(data.battle!.combatants.map((c) => c.name)).toEqual(["Thordak", "Goblin"]);
     expect(data.battle!.turnIndex).toBe(1);               // el turno sigue siendo del goblin
     expect(data.battle!.combatants[1].revealed).toBe(false);
@@ -43,7 +44,7 @@ describe("exportar / importar", () => {
     expect(() => parseImport("no es json")).toThrow(ImportError);
     expect(() => parseImport(JSON.stringify({ app: "otra", version: 1, maps: [] }))).toThrow(/No es un archivo/);
     expect(() => parseImport(JSON.stringify({ app: "dfd-battle", version: 99, maps: [] }))).toThrow(/versión más nueva/);
-    expect(() => parseImport(JSON.stringify({ app: "dfd-battle", version: 1 }))).toThrow(/ni mapas/);
+    expect(() => parseImport(JSON.stringify({ app: "dfd-battle", version: 1 }))).toThrow(/ni encuentros/);
   });
 
   it("sanea datos hostiles: rangos, tipos, SVG y referencias inexistentes", () => {
@@ -90,5 +91,107 @@ describe("exportar / importar", () => {
     const r = remapImageKeys(data, { "map-a": "map-NUEVA" });
     expect(r.maps![0].imageKey).toBe("map-NUEVA");
     expect(r.battle!.combatants[0].imageKey).toBeNull();
+  });
+});
+
+describe("encuentros en el archivo", () => {
+  const enc = (): Encounter => ({
+    id: "e1", name: "Emboscada", savedAt: "2026-12-14T10:00:00.000Z",
+    combatants: [
+      { name: "Goblin 1", kind: "enemy", initiative: 14, maxHp: 7, ac: 15, imageKey: "portrait-enc", revealed: true },
+      { name: "Orco", kind: "enemy", initiative: 9, maxHp: 15, ac: 13, imageKey: null, revealed: false },
+    ],
+    map: {
+      name: "Cripta", imageKey: "map-enc", cols: 12, rows: 9, showGrid: true, fogEnabled: true, revealed: ["1,1"], unit: "m", cellDist: 1.5, diagonal: "simple",
+      tokens: [{ c: 0, x: 0.2, y: 0.3 }, { c: 1, x: 0.6, y: 0.6 }],
+      templates: [{ shape: "sphere", name: "Bola de fuego", size: 6, width: 6, x: 0.5, y: 0.5, angle: 0, color: "#ff0000" }],
+    },
+  });
+  const withEnc = (): ExportSource => ({ ...src(), encounters: [enc()] });
+
+  it("«Todo» y «Solo encuentros» los incluyen; «Solo mapas» y «Solo batalla» no", () => {
+    expect(roundtrip("all", withEnc()).data.encounters).toHaveLength(1);
+    expect(roundtrip("encounters", withEnc()).data.encounters).toHaveLength(1);
+    expect(buildExport(withEnc(), "maps", imgs).encounters).toBeUndefined();
+    expect(buildExport(withEnc(), "battle", imgs).encounters).toBeUndefined();
+    // Y «Todo» lleva las imágenes de ambos mundos; «Solo mapas» o «Solo batalla» no llevan las de los encuentros.
+    expect(Object.keys(buildExport(withEnc(), "all", imgs).images).sort()).toEqual(["map-a", "map-enc", "portrait-a", "portrait-enc"]);
+    expect(Object.keys(buildExport(withEnc(), "maps", imgs).images)).toEqual(["map-a"]);
+    expect(Object.keys(buildExport(withEnc(), "battle", imgs).images)).toEqual(["portrait-a"]);
+    // En el archivo bruto (antes de que la importación pode lo no usado) un «solo encuentros» tampoco arrastra imágenes ajenas.
+    expect(Object.keys(buildExport(withEnc(), "encounters", imgs).images).sort()).toEqual(["map-enc", "portrait-enc"]);
+    // Sin encuentros guardados el archivo no lleva la clave.
+    expect("encounters" in buildExport(src(), "all", imgs)).toBe(false);
+  });
+
+  it("«Solo encuentros» no arrastra la batalla ni los mapas, y lleva solo las imágenes que usan", () => {
+    const r = roundtrip("encounters", withEnc());
+    expect(r.data.battle).toBeUndefined();
+    expect(r.data.maps).toBeUndefined();
+    // Las imágenes de la batalla y de sus mapas (map-a, portrait-a) no se cuelan en un archivo de solo encuentros.
+    expect(Object.keys(r.images).sort()).toEqual(["map-enc", "portrait-enc"]);
+    expect(r.summary).toMatchObject({ encounters: 1, images: 2, combatants: 0 });
+  });
+
+  it("ida y vuelta: combatientes, mapa con fichas, niebla y áreas", () => {
+    const e = roundtrip("encounters", withEnc()).data.encounters![0];
+    expect(e.name).toBe("Emboscada");
+    expect(e.combatants.map((c) => c.name)).toEqual(["Goblin 1", "Orco"]);
+    expect(e.combatants[0].imageKey).toBe("portrait-enc");
+    expect(e.combatants[1].revealed).toBe(false);
+    expect(e.map).toMatchObject({ name: "Cripta", cols: 12, rows: 9, fogEnabled: true, revealed: ["1,1"], imageKey: "map-enc" });
+    expect(e.map!.tokens).toEqual([{ c: 0, x: 0.2, y: 0.3 }, { c: 1, x: 0.6, y: 0.6 }]);
+    expect(e.map!.templates[0]).toMatchObject({ shape: "sphere", name: "Bola de fuego" });
+  });
+
+  it("un archivo solo con encuentros es válido", () => {
+    expect(() => roundtrip("encounters", withEnc())).not.toThrow();
+  });
+
+  it("remapImageKeys cambia las imágenes de los encuentros", () => {
+    const r = remapImageKeys(roundtrip("encounters", withEnc()).data, { "portrait-enc": "nuevo-p", "map-enc": "nuevo-m" });
+    expect(r.encounters![0].combatants[0].imageKey).toBe("nuevo-p");
+    expect(r.encounters![0].map!.imageKey).toBe("nuevo-m");
+  });
+
+  it("un archivo hostil se sanea: rangos, fichas sueltas, ids y claves de imagen inexistentes", () => {
+    const evil = {
+      app: "dfd-battle", version: 1, images: { "portrait-a": PNG },
+      encounters: [
+        "no soy un objeto", null,
+        { name: "x".repeat(500), savedAt: "no-es-fecha", combatants: [] }, // sin combatientes: se descarta
+        {
+          id: "../../evil", name: "<img src=x onerror=alert(1)>", savedAt: "ayer",
+          combatants: [
+            { name: "Mal", kind: "dragón", initiative: 99999, maxHp: -5, ac: 9999, imageKey: "no-existe", revealed: "sí" },
+            { name: "Bien", kind: "ally", initiative: 3, maxHp: 10, ac: 11, imageKey: "portrait-a" },
+          ],
+          map: {
+            cols: 9999, rows: -3, imageKey: "../../etc/passwd", revealed: ["0,0", "99,99", "x", 7], unit: "km", cellDist: -4,
+            tokens: [{ c: 0, x: 5, y: -5 }, { c: 0, x: 0.1, y: 0.1 }, { c: 7, x: 0.5, y: 0.5 }, { c: -1, x: 0, y: 0 }, { c: 1.5, x: 0, y: 0 }, "x"],
+            templates: [{ shape: "tornado", size: 1e9, color: "rojo" }, 5],
+          },
+        },
+      ],
+    };
+    const { data } = parseImport(JSON.stringify(evil));
+    expect(data.encounters).toHaveLength(1);
+    const e = data.encounters![0];
+    expect(e.id).not.toContain("..");
+    expect(e.name).toBe("<img src=x onerror=alert(1)>"); // texto plano: React lo escapa al pintarlo
+    expect(Number.isNaN(Date.parse(e.savedAt))).toBe(false);
+    expect(e.combatants[0]).toMatchObject({ kind: "enemy", initiative: 99, maxHp: 1, ac: 99, imageKey: null, revealed: true });
+    expect(e.combatants[1].imageKey).toBe("portrait-a");
+    expect(e.map).toMatchObject({ cols: 80, rows: 4, imageKey: null, revealed: ["0,0"], unit: "m" });
+    expect(e.map!.cellDist).toBeGreaterThan(0);
+    // Solo sobrevive la primera ficha del combatiente 0, con la posición acotada; las de índices raros se descartan.
+    expect(e.map!.tokens).toEqual([{ c: 0, x: 1, y: 0 }]);
+    expect(e.map!.templates).toHaveLength(1);
+    expect(e.map!.templates[0]).toMatchObject({ shape: "sphere", size: 10000, color: "#ff7a3d" });
+  });
+
+  it("limita a 100 encuentros por archivo", () => {
+    const many = Array.from({ length: 150 }, (_, i) => ({ ...enc(), id: `e${i}`, name: `E${i}` }));
+    expect(parseImport(JSON.stringify(buildExport({ ...src(), encounters: many }, "encounters", imgs))).data.encounters).toHaveLength(100);
   });
 });

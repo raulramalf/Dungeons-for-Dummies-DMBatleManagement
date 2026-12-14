@@ -86,3 +86,20 @@ export interface Template {
   angle: number;
   color: string;
 }
+
+/**
+ * Encuentro guardado: un grupo de combatientes (con sus PG máximos, CA e imagen) y, opcionalmente, un mapa con
+ * sus fichas, niebla y áreas. Se guarda «a estrenar» (PG al máximo, sin condiciones) para reutilizarlo en otra sesión.
+ */
+export interface EncounterCombatant {
+  name: string; kind: Kind; initiative: number; maxHp: number; ac: number; imageKey: string | null; revealed: boolean;
+}
+export type EncounterMap = Omit<MapDef, "id"> & {
+  /** Fichas: índice en `combatants` y posición (fracción 0–1). */
+  tokens: { c: number; x: number; y: number }[];
+  templates: Omit<Template, "id" | "mapId">[];
+};
+export interface Encounter {
+  id: string; name: string; savedAt: string; combatants: EncounterCombatant[]; map?: EncounterMap;
+}
+

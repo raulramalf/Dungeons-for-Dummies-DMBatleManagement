@@ -118,4 +118,18 @@ describe("encuentros guardados", () => {
     remove(e.id);
     expect(useEncounters.getState().encounters).toHaveLength(0);
   });
+
+  it("addMany da ids nuevos, no pasa de 100 y nunca borra los que ya hay", () => {
+    const mk = (n: string) => buildEncounter(n, { combatants: [], maps: [], activeMapId: null, tokens: [], templates: [] }, [], false);
+    const base = Array.from({ length: 98 }, (_, i) => mk(`E${i}`));
+    useEncounters.setState({ encounters: base });
+    const incoming = [mk("A"), mk("B"), mk("C")];
+    const r = useEncounters.getState().addMany(incoming);
+    expect(r).toEqual({ added: 2, skipped: 1 });
+    const all = useEncounters.getState().encounters;
+    expect(all).toHaveLength(100);
+    expect(all.slice(2).map((e) => e.name)).toEqual(base.map((e) => e.name)); // los originales siguen intactos
+    expect(new Set(all.map((e) => e.id)).size).toBe(100);
+    expect(all.some((e) => incoming.some((i) => i.id === e.id))).toBe(false); // ids nuevos
+  });
 });

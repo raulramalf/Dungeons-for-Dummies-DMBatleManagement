@@ -49,8 +49,9 @@ npm run build      # typecheck + build de producción
   activo con sus fichas, niebla y áreas. Se guarda «a estrenar»: PG al máximo, sin PG temporales ni condiciones.
 - **Cargar:** se **añade** a la batalla (no la reemplaza) y se puede deshacer con ↶. Los nombres no chocan: «Goblin 1» pasa a
   «Goblin 3» si ya hay dos. Iniciativa guardada o d20 nuevo, y «Con mapa» añade una copia del mapa con sus fichas.
-- Se guardan en este dispositivo (hasta 100); las imágenes de retratos y mapas siguen en IndexedDB. Aún no viajan en el
-  archivo de «💾 Datos», así que en otra tablet hay que volver a crearlos.
+- Se guardan en este dispositivo (hasta 100); las imágenes de retratos y mapas siguen en IndexedDB.
+- **Exportar/importar:** «💾 Datos → Todo» los incluye, y «Solo encuentros» crea un archivo solo con ellos (y solo sus imágenes)
+  para llevarlos a otra tablet. Al importar siempre se **suman** a los que ya tienes (nunca los sustituyen), hasta el límite de 100.
 
 ## Conexión con la web («🔗 Web»)
 Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md` en el repo de la web).
@@ -88,6 +89,7 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
 4. ✅ Presets de vista («Exploración», «Combate», «Cinemática», «Todo») en la barra superior y pantalla completa.
    ✅ PWA instalable y sin conexión.
    ✅ Exportar/importar la batalla y los mapas (archivo `.dfd.json` con las imágenes incrustadas).
+   ✅ Los encuentros guardados viajan en el archivo de exportación.
    ✅ Conexión con la web: importar bestiario y campañas (personajes y enemigos) y devolver la crónica a `sesiones`.
 5. ✅ Plantillas de combate guardadas («📚 Encuentros»).
    ✅ Devolver los PG finales de los personajes a la ficha de la web.
