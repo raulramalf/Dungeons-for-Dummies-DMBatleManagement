@@ -1,0 +1,60 @@
+import { useState } from "react";
+import { useBattle } from "../state/store";
+import { CONDITIONS } from "../state/types";
+import { HpBar } from "./HpBar";
+
+export function ActiveCombatant() {
+  const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition } = useBattle();
+  const [amount, setAmount] = useState(5);
+  const c = combatants[turnIndex];
+
+  if (!c) return <p className="empty">Cuando haya combatientes, aquí verás al que tiene el turno.</p>;
+
+  return (
+    <div className="active-card">
+      <p className="eyebrow">Turno de</p>
+      <h2 className="active-name">{c.name}</h2>
+      <div className="stats">
+        <span>CA <strong className="num">{c.ac}</strong></span>
+        <span>Iniciativa <strong className="num">{c.initiative}</strong></span>
+      </div>
+      <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
+
+      <div className="hp-controls">
+        <div className="quick">
+          {[1, 5, 10].map((n) => (
+            <button key={n} className="btn" onClick={() => setAmount(n)} aria-pressed={amount === n}>{n}</button>
+          ))}
+          <input
+            className="amount num"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            value={amount}
+            onChange={(e) => setAmount(Math.max(1, Number(e.target.value) || 1))}
+            aria-label="Cantidad"
+          />
+        </div>
+        <div className="quick">
+          <button className="btn btn-danger btn-lg" onClick={() => damage(c.id, amount)}>− Daño {amount}</button>
+          <button className="btn btn-heal btn-lg" onClick={() => heal(c.id, amount)}>+ Curar {amount}</button>
+          <button className="btn" onClick={() => setTempHp(c.id, amount)}>PV temp = {amount}</button>
+        </div>
+      </div>
+
+      <p className="eyebrow">Condiciones</p>
+      <div className="chips">
+        {CONDITIONS.map((cond) => (
+          <button
+            key={cond}
+            className="chip"
+            aria-pressed={c.conditions.includes(cond)}
+            onClick={() => toggleCondition(c.id, cond)}
+          >
+            {cond}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

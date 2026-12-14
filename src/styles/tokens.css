@@ -1,0 +1,25 @@
+/* Tokens alineados con la web (paleta «Carmesí y oro», ver docs/paleta-sugerida.md de la web). */
+:root {
+  color-scheme: dark;
+  --c-fondo: #150609;
+  --c-fondo-alt: #0e0407;
+  --c-superficie: #211016;
+  --c-superficie-2: #2b1520;
+  --c-superficie-3: #371c28;
+  --c-rojo: #b8232a;
+  --c-rojo-osc: #9d1f23;
+  --c-rojo-claro: #f0686b;
+  --c-oro: #d9b13b;
+  --c-oro-claro: #f0c24b;
+  --c-verde-claro: #7fcf8a;
+  --c-arcano-claro: #8fb0f0;
+  --c-peligro: #ff7a7a;
+  --t-principal: #f4ece6;
+  --t-secundario: #c2b4ab;
+  --t-tenue: #a39489;
+
+  --f-titulo: "Cinzel Variable", "Cinzel", Georgia, serif;
+  --f-ui: "Inter Variable", system-ui, sans-serif;
+  --radio: 12px;
+  --tap: 44px; /* tamaño mínimo táctil */
+}
