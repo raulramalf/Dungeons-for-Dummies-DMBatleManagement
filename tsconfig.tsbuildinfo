@@ -1,1 +1,0 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/components/ActiveCombatant.tsx","./src/components/AddCombatant.tsx","./src/components/HpBar.tsx","./src/components/InitiativeList.tsx","./src/components/LogPanel.tsx","./src/components/NarrationPanel.tsx","./src/state/store.test.ts","./src/state/store.ts","./src/state/types.ts","./vite.config.ts"],"version":"5.9.3"}
