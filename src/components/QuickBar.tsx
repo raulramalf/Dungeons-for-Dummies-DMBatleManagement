@@ -5,6 +5,7 @@ import { CONDITIONS } from "../state/types";
 import { Icon } from "./Icon";
 import { Portrait } from "./Portrait";
 import { HpBar } from "./HpBar";
+import { NumInput } from "./NumInput";
 
 const STEPS = [1, 5, 10];
 
@@ -40,7 +41,7 @@ export function QuickBar() {
       </div>
       <div className="qb-amount" role="group" aria-label="Cantidad">
         {STEPS.map((n) => <button key={n} className="chip" aria-pressed={amount === n} onClick={() => setAmount(n)}>{n}</button>)}
-        <input className="num" type="number" min={1} value={amount} aria-label="Otra cantidad" onChange={(e) => setAmount(Math.max(1, Number(e.target.value) || 1))} />
+        <NumInput className="num" int min={1} value={amount} aria-label="Otra cantidad" onValue={setAmount} />
       </div>
       <button className="btn btn-danger" onClick={() => damage(c.id, amount)} title={`Quitar ${amount} PV`}><Icon n="minus" size={16} /> {amount}</button>
       <button className="btn btn-heal" onClick={() => heal(c.id, amount)} title={`Curar ${amount} PV`}><Icon n="plus" size={16} /> {amount}</button>

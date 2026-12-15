@@ -9,6 +9,7 @@ import { copyPortraits } from "../api/portraits";
 import type { WebCampaign, WebCampaignSummary, WebCharacter, WebEnemy } from "../api/types";
 import { useBattle } from "../state/store";
 import { Icon } from "./Icon";
+import { NumInput } from "./NumInput";
 
 type Tab = "connection" | "import" | "chronicle";
 type Msg = { kind: "ok" | "error"; text: string } | null;
@@ -255,8 +256,7 @@ function BestiaryPicker({ busy, onAdd }: { busy: boolean; onAdd: (items: ImportI
         {shown.map((e) => (
           <li key={e.id} className="pick-row">
             <span className="pick-main"><span><strong>{e.nombre}</strong>{e.esBoss && <> <Icon n="crown" size={14} /></>}</span><small>CR {e.cr || "?"} · {e.pg} PG · CA {e.ca}</small></span>
-            <input className="num qty" type="number" min={0} max={50} value={qty[e.id] ?? 0} aria-label={`Cantidad de ${e.nombre}`}
-              onChange={(ev) => setQty({ ...qty, [e.id]: Math.min(50, Math.max(0, Number(ev.target.value) || 0)) })} />
+            <NumInput className="num qty" int min={0} max={50} value={qty[e.id] ?? 0} aria-label={`Cantidad de ${e.nombre}`} onValue={(n) => setQty({ ...qty, [e.id]: n })} />
           </li>
         ))}
         {shown.length === 0 && <li className="empty">Sin resultados.</li>}
@@ -340,8 +340,7 @@ function CampaignPicker({ busy, campaigns, error, onReload, onAdd, existing }: {
                 {campaign.enemigos.map((e) => (
                   <li key={e.id} className="pick-row">
                     <span className="pick-main"><span><strong>{e.nombre}</strong>{e.esBoss && <> <Icon n="crown" size={14} /></>}</span><small>CR {e.cr || "?"} · {e.pg} PG · CA {e.ca}{e.notasDm ? ` · ${e.notasDm}` : ""}</small></span>
-                    <input className="num qty" type="number" min={0} max={50} value={qty[e.id] ?? 0} aria-label={`Cantidad de ${e.nombre}`}
-                      onChange={(ev) => setQty({ ...qty, [e.id]: Math.min(50, Math.max(0, Number(ev.target.value) || 0)) })} />
+                    <NumInput className="num qty" int min={0} max={50} value={qty[e.id] ?? 0} aria-label={`Cantidad de ${e.nombre}`} onValue={(n) => setQty({ ...qty, [e.id]: n })} />
                   </li>
                 ))}
               </ul>

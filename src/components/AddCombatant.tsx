@@ -5,6 +5,7 @@ import type { Kind } from "../state/types";
 import { CropDialog } from "./CropDialog";
 import { Icon } from "./Icon";
 import { CREATURE_SIZES } from "../state/look";
+import { NumInput } from "./NumInput";
 
 export function AddCombatant() {
   const add = useBattle((s) => s.addCombatant);
@@ -43,8 +44,6 @@ export function AddCombatant() {
     setSize(1);
   };
 
-  const num = (set: (n: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => set(Number(e.target.value) || 0);
-
   return (
     <form className="add-form" onSubmit={submit}>
       <input placeholder="Nombre (p. ej. Goblin)" value={name} onChange={(e) => setName(e.target.value)} aria-label="Nombre" />
@@ -53,13 +52,13 @@ export function AddCombatant() {
         <option value="pc">Jugador</option>
         <option value="ally">Aliado</option>
       </select>
-      <label>Ini <input className="num" type="number" value={initiative} onChange={num(setInitiative)} /></label>
-      <label>PV <input className="num" type="number" min={1} value={hp} onChange={num(setHp)} /></label>
-      <label>CA <input className="num" type="number" min={0} value={ac} onChange={num(setAc)} /></label>
+      <label>Ini <NumInput className="num" int value={initiative} onValue={setInitiative} /></label>
+      <label>PV <NumInput className="num" int min={1} value={hp} onValue={setHp} /></label>
+      <label>CA <NumInput className="num" int min={0} value={ac} onValue={setAc} /></label>
       <label title="Casillas que ocupa su ficha en el mapa">Tamaño
         <select value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Tamaño de la ficha">{CREATURE_SIZES.map((p) => <option key={p.v} value={p.v}>{p.label}</option>)}</select>
       </label>
-      <label>× <input className="num" type="number" min={1} max={20} value={copies} onChange={num((n) => setCopies(Math.min(20, Math.max(1, n))))} /></label>
+      <label>× <NumInput className="num" int min={1} max={20} value={copies} onValue={setCopies} /></label>
       <button type="button" className="btn" onClick={() => fileRef.current?.click()} aria-label="Elegir imagen de la ficha">
         <Icon n="image" /> {image ? "Imagen lista" : "Imagen"}
       </button>

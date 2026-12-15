@@ -8,6 +8,7 @@ import { TokenLookDialog } from "./TokenLookDialog";
 import { Icon } from "./Icon";
 import { SheetDialog, SheetView } from "./SheetView";
 import { QuickDice } from "./RollTray";
+import { NumInput } from "./NumInput";
 
 export function ActiveCombatant() {
   const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait } = useBattle();
@@ -56,15 +57,7 @@ export function ActiveCombatant() {
           {[1, 5, 10].map((n) => (
             <button key={n} className="btn" onClick={() => setAmount(n)} aria-pressed={amount === n}>{n}</button>
           ))}
-          <input
-            className="amount num"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            value={amount}
-            onChange={(e) => setAmount(Math.max(1, Number(e.target.value) || 1))}
-            aria-label="Cantidad"
-          />
+          <NumInput className="amount num" int inputMode="numeric" min={1} value={amount} onValue={setAmount} aria-label="Cantidad" />
         </div>
         <div className="quick">
           <button className="btn btn-danger btn-lg" onClick={() => damage(c.id, amount)}>− Daño {amount}</button>

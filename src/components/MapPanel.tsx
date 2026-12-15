@@ -23,6 +23,7 @@ import { TerrainBar, FloorsBar } from "./MapEditor";
 import { NewMapDialog } from "./NewMapDialog";
 import type { WallMode } from "../state/ui";
 import type { Combatant, Feature, FeatureKind, MapDef, Shape, Template, Terrain, Token } from "../state/types";
+import { NumInput } from "./NumInput";
 
 const Map3D = lazy(() => import("../map3d/Map3D"));
 
@@ -299,8 +300,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                   {hasLength(selFeatureObj.kind) && (
                     <>
                       <label className="toggle">Largo
-                        <input className="num" type="number" min={1} max={MAX_FEATURE_LEN} value={Math.max(selFeatureObj.w, selFeatureObj.h)}
-                          onChange={(e) => { const L = Math.min(MAX_FEATURE_LEN, Math.max(1, Number(e.target.value) || 1)); updateFeature(map.id, selFeatureObj.id, selFeatureObj.h > selFeatureObj.w ? { h: L } : { w: L }); }} />
+                        <NumInput className="num" int min={1} max={MAX_FEATURE_LEN} value={Math.max(selFeatureObj.w, selFeatureObj.h)}
+                          onValue={(L) => updateFeature(map.id, selFeatureObj.id, selFeatureObj.h > selFeatureObj.w ? { h: L } : { w: L })} />
                       </label>
                       <button className="btn" onClick={() => { const L = Math.max(selFeatureObj.w, selFeatureObj.h); updateFeature(map.id, selFeatureObj.id, selFeatureObj.h > selFeatureObj.w ? { w: L, h: 1 } : { w: 1, h: L }); }}>
                         ⟳ Girar
@@ -313,13 +314,13 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                   {isResizable(selFeatureObj.kind) && (
                     <>
                       <label className="toggle">Ancho
-                        <input className="num" type="number" min={1} max={MAX_DECOR_SIDE} value={selFeatureObj.w} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { w: Number(e.target.value) || 1 })} />
+                        <NumInput className="num" int min={1} max={MAX_DECOR_SIDE} value={selFeatureObj.w} onValue={(n) => updateFeature(map.id, selFeatureObj.id, { w: n })} />
                       </label>
                       <label className="toggle">Alto
-                        <input className="num" type="number" min={1} max={MAX_DECOR_SIDE} value={selFeatureObj.h} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { h: Number(e.target.value) || 1 })} />
+                        <NumInput className="num" int min={1} max={MAX_DECOR_SIDE} value={selFeatureObj.h} onValue={(n) => updateFeature(map.id, selFeatureObj.id, { h: n })} />
                       </label>
                       <label className="toggle">Giro
-                        <input className="num" type="number" min={0} max={345} step={15} value={selFeatureObj.rot ?? 0} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { rot: ((Math.round((Number(e.target.value) || 0) / 15) * 15) % 360 + 360) % 360 })} />°
+                        <NumInput className="num" int min={0} max={345} step={15} value={selFeatureObj.rot ?? 0} onValue={(n) => updateFeature(map.id, selFeatureObj.id, { rot: ((Math.round(n / 15) * 15) % 360 + 360) % 360 })} />°
                       </label>
                       <button className="btn" title="Girar 90°" onClick={() => updateFeature(map.id, selFeatureObj.id, { rot: ((selFeatureObj.rot ?? 0) + 90) % 360 })}>⟳ 90°</button>
                     </>
@@ -411,13 +412,11 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                   </select>
                 </label>
                 <label className="toggle">{SIZE_LABEL[draft.shape]}
-                  <input className="num" type="number" min={0.5} step={0.5} value={draft.size}
-                    onChange={(e) => setDraft({ ...draft, size: Number(e.target.value) || draft.size })} /> {map.unit === "m" ? "m" : "pies"}
+                  <NumInput className="num" min={0.5} step={0.5} value={draft.size} onValue={(n) => setDraft({ ...draft, size: n })} /> {map.unit === "m" ? "m" : "pies"}
                 </label>
                 {draft.shape === "line" && (
                   <label className="toggle">Ancho
-                    <input className="num" type="number" min={0.5} step={0.5} value={draft.width}
-                      onChange={(e) => setDraft({ ...draft, width: Number(e.target.value) || draft.width })} /> {map.unit === "m" ? "m" : "pies"}
+                    <NumInput className="num" min={0.5} step={0.5} value={draft.width} onValue={(n) => setDraft({ ...draft, width: n })} /> {map.unit === "m" ? "m" : "pies"}
                   </label>
                 )}
                 <span className="colors" role="group" aria-label="Color">
@@ -436,13 +435,11 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                 <div className="map-toolbar selected-bar">
                   <strong>{selected.name}</strong>
                   <label className="toggle">{SIZE_LABEL[selected.shape]}
-                    <input className="num" type="number" min={0.5} step={0.5} value={selected.size}
-                      onChange={(e) => updateTemplate(selected.id, { size: Number(e.target.value) || selected.size })} />
+                    <NumInput className="num" min={0.5} step={0.5} value={selected.size} onValue={(n) => updateTemplate(selected.id, { size: n })} />
                   </label>
                   {selected.shape !== "sphere" && (
                     <label className="toggle">Ángulo
-                      <input className="num" type="number" min={0} max={359} step={15} value={Math.round(selected.angle)}
-                        onChange={(e) => updateTemplate(selected.id, { angle: Number(e.target.value) || 0 })} />°
+                      <NumInput className="num" int min={0} max={359} step={15} value={Math.round(selected.angle)} onValue={(n) => updateTemplate(selected.id, { angle: n })} />°
                     </label>
                   )}
                   <button className="btn btn-danger" onClick={() => { removeTemplate(selected.id); setSelectedId(null); }}>Quitar</button>
@@ -483,7 +480,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                 {hasLength(featDraft.kind) && (
                   <>
                     <label className="toggle">Largo
-                      <input className="num" type="number" min={1} max={MAX_FEATURE_LEN} value={featDraft.len} onChange={(e) => setFeatDraft({ ...featDraft, len: Math.min(MAX_FEATURE_LEN, Math.max(1, Number(e.target.value) || 1)) })} />
+                      <NumInput className="num" int min={1} max={MAX_FEATURE_LEN} value={featDraft.len} onValue={(n) => setFeatDraft({ ...featDraft, len: n })} />
                       casillas
                     </label>
                     <label className="toggle">Dirección
@@ -515,13 +512,13 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               <label className="toggle"><input type="checkbox" checked={map.showGrid} onChange={(e) => updateMap(map.id, { showGrid: e.target.checked })} />Cuadrícula</label>
               <label className="toggle"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />Ajustar a casilla</label>
               <label className="toggle">Columnas
-                <input className="num" type="number" min={4} max={80} value={map.cols} onChange={(e) => updateMap(map.id, { cols: Number(e.target.value) })} />
+                <NumInput className="num" int min={4} max={80} value={map.cols} onValue={(n) => updateMap(map.id, { cols: n })} />
               </label>
               <label className="toggle">Filas
-                <input className="num" type="number" min={4} max={80} value={map.rows} onChange={(e) => updateMap(map.id, { rows: Number(e.target.value) })} />
+                <NumInput className="num" int min={4} max={80} value={map.rows} onValue={(n) => updateMap(map.id, { rows: n })} />
               </label>
               <label className="toggle">1 casilla =
-                <input className="num" type="number" min={0.1} step={0.5} value={map.cellDist} onChange={(e) => updateMap(map.id, { cellDist: Number(e.target.value) })} />
+                <NumInput className="num" min={0.1} step={0.5} value={map.cellDist} onValue={(n) => updateMap(map.id, { cellDist: n })} />
                 <select value={map.unit} onChange={(e) => {
                   const unit = e.target.value as MapDef["unit"];
                   updateMap(map.id, { unit, cellDist: unit === "m" ? 1.5 : 5 });

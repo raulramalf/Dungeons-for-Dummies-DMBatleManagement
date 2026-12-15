@@ -4,6 +4,7 @@ import { DUNGEON_SIZES, GEN_OPTIONS, generateMap, type GenKind } from "../state/
 import { MAX_SIZE, MIN_SIZE, clampSize } from "../state/terrain";
 import { drawTerrain } from "../state/terrainDraw";
 import { Icon } from "./Icon";
+import { NumInput } from "./NumInput";
 
 /** Asistente de «Nuevo mapa»: tipo de mapa, tamaño (el que quieras) y una vista previa antes de crearlo. */
 export function NewMapDialog({ onClose }: { onClose: () => void }) {
@@ -47,9 +48,9 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
           </div>
           <p className="eyebrow">2 · Tamaño</p>
           <div className="nm-size">
-            <label className="toggle">Columnas <input className="num" type="number" min={MIN_SIZE} max={MAX_SIZE} value={cols} onChange={(e) => setCols(Number(e.target.value))} /></label>
+            <label className="toggle">Columnas <NumInput className="num" int min={MIN_SIZE} max={MAX_SIZE} value={cols} onValue={setCols} /></label>
             <span aria-hidden>×</span>
-            <label className="toggle">Filas <input className="num" type="number" min={MIN_SIZE} max={MAX_SIZE} value={rows} onChange={(e) => setRows(Number(e.target.value))} /></label>
+            <label className="toggle">Filas <NumInput className="num" int min={MIN_SIZE} max={MAX_SIZE} value={rows} onValue={setRows} /></label>
             <small className="hint">{c * 1.5} × {r * 1.5} m · de {MIN_SIZE} a {MAX_SIZE}</small>
           </div>
           {kind === "dungeon" && (

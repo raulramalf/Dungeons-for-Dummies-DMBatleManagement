@@ -3,6 +3,7 @@ import { useRolls, type RollEntry } from "../state/rolls";
 import { useBattle } from "../state/store";
 import type { AdvMode } from "../state/dice";
 import { Icon } from "./Icon";
+import { NumInput } from "./NumInput";
 
 const MODES: { id: AdvMode; label: string }[] = [{ id: "normal", label: "Normal" }, { id: "adv", label: "Ventaja" }, { id: "dis", label: "Desventaja" }];
 const FREE = [4, 6, 8, 10, 12, 20, 100];
@@ -40,8 +41,8 @@ function FreeDice() {
       <div className="chips" role="group" aria-label="Dados libres">
         {FREE.map((d) => <button key={d} className="chip" onClick={() => roll("", { kind: "dice", n, d, mod })}>d{d}</button>)}
       </div>
-      <label>Dados <input className="num" type="number" min={1} max={20} value={n} onChange={(e) => setN(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} /></label>
-      <label>Mod. <input className="num" type="number" min={-30} max={30} value={mod} onChange={(e) => setMod(Math.max(-30, Math.min(30, Number(e.target.value) || 0)))} /></label>
+      <label>Dados <NumInput className="num" int min={1} max={20} value={n} onValue={setN} /></label>
+      <label>Mod. <NumInput className="num" int min={-30} max={30} value={mod} onValue={setMod} /></label>
     </div>
   );
 }
