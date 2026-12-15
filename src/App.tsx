@@ -60,6 +60,16 @@ export function App() {
   const [showWeb, setShowWeb] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showEnc, setShowEnc] = useState(false);
+  // Altura real de la barra superior (con el menú puede ocupar 2-3 filas): el panel lateral la descuenta para no desbordar.
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>(".topbar");
+    if (!bar) { document.documentElement.style.removeProperty("--top-h"); return; }
+    const set = () => document.documentElement.style.setProperty("--top-h", `${bar.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [mapOnlyNow, presentingNow]);
   const [tab, setTab] = useState<"initiative" | "narration" | "log">("initiative");
 
   // Panel lateral: lo que esté activo en «Vista» (iniciativa, narración, registro) como pestañas; el turno activo siempre arriba.

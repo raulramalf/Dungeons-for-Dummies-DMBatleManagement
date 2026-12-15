@@ -429,7 +429,9 @@ html.players-root, html.players-root body { background: #000; overflow: hidden; 
 .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: .75rem; padding: .75rem; overflow: auto; align-items: start; }
 .workspace.single { grid-template-columns: minmax(0, 1fr); }
 .workspace .col-map { grid-column: auto; padding: .6rem; overflow: visible; }
-.side { display: flex; flex-direction: column; gap: .75rem; position: sticky; top: 0; max-height: calc(100dvh - 5.2rem); overflow: auto; min-width: 0; }
+.side { display: flex; flex-direction: column; gap: .75rem; position: sticky; top: 0; max-height: calc(100dvh - var(--top-h, 8.5rem) - 1.5rem); overflow: auto; min-width: 0; }
+/* Cada tarjeta conserva su altura: si no caben, el panel se desplaza en vez de comprimirlas y pisarse. */
+.side > * { flex: 0 0 auto; }
 .side .card { overflow: visible; }
 @media (max-width: 1050px) { .workspace { grid-template-columns: minmax(0, 1fr); } .side { position: static; max-height: none; } }
 .presenting .workspace { padding: 1.25rem; }
