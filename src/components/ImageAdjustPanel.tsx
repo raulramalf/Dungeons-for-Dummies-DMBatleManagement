@@ -25,7 +25,6 @@ export function MapNameField({ map }: { map: MapDef }) {
  */
 export function ImageAdjustPanel({ map }: { map: MapDef }) {
   const updateMap = useBattle((s) => s.updateMap);
-  const traceImageMap = useBattle((s) => s.traceImageMap);
   const cur = map.imgAdj ?? DEFAULT_ADJ;
   const [draft, setDraft] = useState<ImageAdjust>(cur);
   useEffect(() => setDraft(map.imgAdj ?? DEFAULT_ADJ), [map.id, map.imgAdj]);
@@ -82,12 +81,43 @@ export function ImageAdjustPanel({ map }: { map: MapDef }) {
       <p className="hint">{map.terrain
         ? "La imagen se ve semitransparente bajo el editor, solo para ti. Pinta suelos y muros encima y ajusta la plantilla hasta que encajen."
         : "Ajusta la imagen bajo la cuadrícula hasta que las casillas del dibujo coincidan con la rejilla. Las columnas y filas (más abajo) fijan cuántas casillas tiene el mapa."}</p>
-      {!map.terrain && (
-        <button className="btn btn-primary" onClick={() => { if (confirm("Se creará un mapa editable del mismo tamaño y la imagen quedará como plantilla para calcar encima. Las fichas, la niebla y los objetos se conservan. ¿Convertir?")) traceImageMap(map.id); }}>
-          <Icon n="wand" size={16} /> Convertir en mapa editable
-        </button>
-      )}
       {error && <p role="alert" className="error">{error}</p>}
     </fieldset>
+  );
+}
+
+/**
+ * Convierte un mapa de imagen (o un tablero vacío) en un mapa editable: suelo de losas y, si había imagen, la imagen como plantilla
+ * semitransparente para calcar. Un mapa de imagen convertido puede volver a su imagen (se pierde lo pintado, y se pide confirmar aquí mismo).
+ */
+export function ConvertPanel({ map }: { map: MapDef }) {
+  const traceImageMap = useBattle((s) => s.traceImageMap);
+  const untraceMap = useBattle((s) => s.untraceMap);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => setAsking(false), [map.id, map.terrain]);
+  if (map.sample) return null;
+  if (!map.terrain) {
+    return (
+      <div className="adj-convert">
+        <button className="btn btn-primary" onClick={() => traceImageMap(map.id)}>
+          <Icon n="wand" size={16} /> Convertir en mapa editable
+        </button>
+        <p className="hint">{map.imageKey ? "Crea un suelo editable y deja tu imagen como plantilla para calcar encima. Se conservan las fichas, la niebla y los objetos; puedes volver a la imagen cuando quieras." : "Crea un suelo editable del mismo tamaño para pintar suelos, muros y alturas."}</p>
+      </div>
+    );
+  }
+  if (!map.imageKey || map.building) return null;
+  return (
+    <div className="adj-convert">
+      {!asking
+        ? <button className="btn" onClick={() => setAsking(true)}>Volver a la imagen</button>
+        : (
+          <div className="adj-ask" role="alert">
+            <span>Se perderá lo pintado (suelos, muros y alturas). ¿Volver a la imagen?</span>
+            <button className="btn btn-danger" onClick={() => untraceMap(map.id)}>Sí, volver</button>
+            <button className="btn" onClick={() => setAsking(false)}>No</button>
+          </div>
+        )}
+    </div>
   );
 }

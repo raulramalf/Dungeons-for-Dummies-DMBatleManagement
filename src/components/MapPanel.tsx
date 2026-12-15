@@ -25,7 +25,7 @@ import type { WallMode } from "../state/ui";
 import type { Combatant, ImageAdjust, Feature, FeatureKind, MapDef, Shape, Template, Terrain, Token } from "../state/types";
 import { NumInput } from "./NumInput";
 import { adjKey, drawAdjusted } from "../state/imageAdjust";
-import { ImageAdjustPanel, MapNameField } from "./ImageAdjustPanel";
+import { ConvertPanel, ImageAdjustPanel, MapNameField } from "./ImageAdjustPanel";
 
 const Map3D = lazy(() => import("../map3d/Map3D"));
 
@@ -522,6 +522,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             <div className="map-toolbar">
               <MapNameField map={map} />
               {map.imageKey && !map.sample && <ImageAdjustPanel map={map} />}
+              <ConvertPanel map={map} />
               <label className="toggle"><input type="checkbox" checked={map.showGrid} onChange={(e) => updateMap(map.id, { showGrid: e.target.checked })} />Cuadrícula</label>
               <label className="toggle"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />Ajustar a casilla</label>
               <label className="toggle">Columnas

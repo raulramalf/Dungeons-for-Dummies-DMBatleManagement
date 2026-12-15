@@ -56,6 +56,7 @@ export function useMenus(a: MenuActions): Menu[] {
       { label: "Mapas de ejemplo…", icon: "map", run: () => ui.set({ samples: true }) },
       { label: "Subir una imagen…", icon: "image", run: () => ui.set({ uploadTick: ui.uploadTick + 1 }) },
       { label: "Tablero vacío", icon: "grid", run: () => ui.set({ blankTick: ui.blankTick + 1 }) },
+      { label: "Convertir en mapa editable", icon: "wand", disabled: !map || !!map.terrain || !!map.sample, run: () => map && b.traceImageMap(map.id), hint: "El mapa de imagen pasa a suelos y muros editables, con la imagen de plantilla" },
       { sep: true },
       { label: "Niebla de guerra", icon: "cloud", checked: !!map?.fogEnabled, disabled: !hasMap, run: () => map && b.updateMap(map.id, { fogEnabled: !map.fogEnabled }) },
       { label: "Revelar todo", icon: "sun", disabled: !map?.fogEnabled, run: () => map && b.setFogAll(map.id, true) },

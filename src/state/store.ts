@@ -75,6 +75,8 @@ interface Actions {
   addEditableSample(name: string, cols: number, rows: number, ed: Editable): string;
   /** Convierte un mapa de imagen en uno editable: suelo de losas y la imagen como plantilla para calcar. */
   traceImageMap(mapId: string): void;
+  /** Vuelve a la imagen original de un mapa convertido (se pierde lo pintado). Solo si conserva su imagen. */
+  untraceMap(mapId: string): void;
   /** Hace editable un mapa de ejemplo que ya está en la batalla (conserva fichas, niebla y puertas abiertas). */
   makeEditable(mapId: string, ed: Editable): void;
   createMap(o: { name: string; cols: number; rows: number; kind: GenKind; seed?: number; building?: Building }): string;
@@ -309,7 +311,16 @@ export const useBattle = create<BattleStore>()(
         },
 
         traceImageMap: (mapId) => set((s) => ({
-          maps: s.maps.map((m) => (m.id !== mapId || !m.imageKey || m.terrain || m.sample ? m : { ...m, terrain: emptyTerrain(m.cols, m.rows, 2, 0), underlay: 0.5 })),
+          // Un mapa de imagen conserva su imagen como plantilla; un tablero vacío empieza con suelo y sin plantilla.
+          maps: s.maps.map((m) => (m.id !== mapId || m.terrain || m.sample ? m : { ...m, terrain: emptyTerrain(m.cols, m.rows, 2, 0), ...(m.imageKey ? { underlay: 0.5 } : {}) })),
+        })),
+
+        untraceMap: (mapId) => set((s) => ({
+          maps: s.maps.map((m) => {
+            if (m.id !== mapId || !m.terrain || !m.imageKey || m.building || m.sample) return m;
+            const { terrain: _t, underlay: _u, ...rest } = m; void _t; void _u;
+            return rest;
+          }),
         })),
 
         makeEditable: (mapId, ed) => set((s) => ({

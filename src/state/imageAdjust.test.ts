@@ -32,7 +32,7 @@ import { buildExport, parseImport, type ExportSource } from "./transfer";
 describe("mapa de imagen editable", () => {
   beforeEach(() => { useBattle.getState().resetBattle(); });
 
-  it("convierte solo mapas de imagen: pone un suelo editable y deja la imagen de plantilla", () => {
+  it("convierte un mapa de imagen o un tablero vacío: suelo editable y, si hay imagen, plantilla", () => {
     const s = useBattle.getState();
     const img = s.addMap({ name: "Cripta", imageKey: "map-x", cols: 6, rows: 4 });
     const blank = s.addMap({ name: "Vacío", imageKey: null, cols: 6, rows: 4 });
@@ -43,10 +43,26 @@ describe("mapa de imagen editable", () => {
     expect(new Set(m(img).terrain!.mat)).toEqual(new Set([2]));
     expect(m(img).imageKey).toBe("map-x");
     expect(m(img).underlay).toBe(0.5);
-    expect(m(blank).terrain).toBeUndefined();            // sin imagen no hay nada que calcar
+    expect(m(blank).terrain?.mat).toHaveLength(24);       // un tablero vacío también se convierte, pero sin plantilla
+    expect(m(blank).underlay).toBeUndefined();
     const before = m(img).terrain;
     useBattle.getState().traceImageMap(img);              // ya editable: no se rehace
     expect(m(img).terrain).toBe(before);
+  });
+
+  it("se puede volver a la imagen: quita lo pintado y conserva fichas y objetos; un tablero vacío no vuelve", () => {
+    const img = useBattle.getState().addMap({ name: "Cripta", imageKey: "map-x", cols: 6, rows: 4 });
+    const blank = useBattle.getState().addMap({ name: "Vacío", imageKey: null, cols: 6, rows: 4 });
+    for (const id of [img, blank]) useBattle.getState().traceImageMap(id);
+    useBattle.getState().addFeature(img, { kind: "door", name: "Puerta", x: 1, y: 1, w: 1, h: 1 });
+    useBattle.getState().untraceMap(img);
+    useBattle.getState().untraceMap(blank);
+    const m = (id: string) => useBattle.getState().maps.find((x) => x.id === id)!;
+    expect(m(img).terrain).toBeUndefined();
+    expect(m(img).underlay).toBeUndefined();
+    expect(m(img).imageKey).toBe("map-x");
+    expect(m(img).features).toHaveLength(1);
+    expect(m(blank).terrain).toBeDefined();              // sin imagen no hay a qué volver
   });
 
   it("los ajustes y la plantilla viajan en el archivo y un archivo hostil se acota", () => {
