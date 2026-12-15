@@ -7,6 +7,7 @@ import { PortraitPicker } from "./Portrait";
 import { TokenLookDialog } from "./TokenLookDialog";
 import { Icon } from "./Icon";
 import { SheetDialog, SheetView } from "./SheetView";
+import { QuickDice } from "./RollTray";
 
 export function ActiveCombatant() {
   const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait } = useBattle();
@@ -25,27 +26,30 @@ export function ActiveCombatant() {
     <div className="active-card">
       <div className="active-head">
         <PortraitPicker c={c} size="lg" />
-        <div>
+        <div className="active-id">
           <p className="eyebrow">{other ? "Ficha de" : "Turno de"}</p>
-          <h2 className="active-name">{c.name}</h2>
-          {c.imageKey && <button className="btn-link" onClick={() => setPortrait(c.id, null)}>Quitar imagen</button>}
-          <button className="btn-link" onClick={() => setLook(true)}><Icon n="settings" size={14} /> Tamaño e imagen de la ficha</button>
-          {look && <TokenLookDialog id={c.id} onClose={() => setLook(false)} />}
+          <h2 className="active-name" title={c.name}>{c.name}</h2>
+          <div className="active-meta">
+            <span className="stat-chip"><Icon n="shield" size={14} /> CA <strong className="num">{c.ac}</strong></span>
+            <span className="stat-chip"><Icon n="d20" size={14} /> Iniciativa <strong className="num">{c.initiative}</strong></span>
+          </div>
         </div>
+        <div className="active-tools">
+          <button className="btn-icon" onClick={() => setLook(true)} aria-label="Tamaño e imagen de la ficha" title="Tamaño e imagen de la ficha"><Icon n="settings" /></button>
+          {c.imageKey && <button className="btn-icon" onClick={() => setPortrait(c.id, null)} aria-label="Quitar la imagen" title="Quitar la imagen"><Icon n="trash" /></button>}
+        </div>
+        {look && <TokenLookDialog id={c.id} onClose={() => setLook(false)} />}
       </div>
       {other && (
         <button className="btn-link back-turn" onClick={() => useUi.getState().set({ selectedId: null })}>
           <Icon n="prev" size={14} /> Volver al turno de {active?.name}
         </button>
       )}
-      <div className="stats">
-        <span>CA <strong className="num">{c.ac}</strong></span>
-        <span>Iniciativa <strong className="num">{c.initiative}</strong></span>
-      </div>
       <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
       <SheetView sheet={c.sheet} who={c.name} />
       <button className="btn-link" onClick={() => setSheetOpen(true)}><Icon n="edit" size={14} /> {c.sheet?.length ? "Editar ataques y rasgos" : "Añadir ataques y rasgos"}</button>
       {sheetOpen && <SheetDialog id={c.id} edit onClose={() => setSheetOpen(false)} />}
+      <QuickDice who={c.name} initMod={c.initMod} />
 
       <div className="hp-controls">
         <div className="quick">

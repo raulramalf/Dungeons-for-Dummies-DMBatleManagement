@@ -16,6 +16,20 @@ const detail = (r: RollEntry) => {
 };
 const title = (r: RollEntry) => (r.kind === "check" && r.label ? r.label : KIND[r.kind]);
 
+/** Dados siempre a mano en la ficha del combatiente: un toque tira, y la bandeja enseña el resultado. */
+export function QuickDice({ who, initMod }: { who: string; initMod?: number }) {
+  const roll = useRolls((s) => s.roll);
+  return (
+    <div className="quick-dice" role="group" aria-label={`Dados de ${who}`}>
+      <p className="eyebrow">Dados</p>
+      <div className="chips">
+        {FREE.map((d) => <button key={d} className="chip" onClick={() => roll(who, { kind: "dice", n: 1, d, mod: 0 })} aria-label={`Tirar un d${d}`}>d{d}</button>)}
+        {initMod !== undefined && <button className="chip" onClick={() => roll(who, { kind: "check", n: 1, d: 20, mod: initMod, label: "Iniciativa" })} aria-label={`Tirar iniciativa, ${initMod >= 0 ? "+" : ""}${initMod}`}>Iniciativa {initMod >= 0 ? "+" : ""}{initMod}</button>}
+      </div>
+    </div>
+  );
+}
+
 /** Dados libres: n d(caras) + modificador. */
 function FreeDice() {
   const roll = useRolls((s) => s.roll);

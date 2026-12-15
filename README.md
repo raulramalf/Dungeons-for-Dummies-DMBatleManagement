@@ -295,3 +295,7 @@ Al pulsar el icono de un combatiente (su avatar en la lista de iniciativa, o su 
 
 Mesas, sillas, barriles, cajas, pilares, camas, estanterías, antorchas, escombros, árboles, arbustos, rocas y cofres usan modelos reales de [KayKit](https://kaylousberg.com) (Kay Lousberg), licencia **CC0**: *Dungeon Remastered* y *Medieval Hexagon Pack*. Están en `public/models/` (con sus licencias), se cargan bajo demanda, se comparten entre copias y se guardan para usar sin conexión. Si un modelo no carga, el objeto se dibuja con formas simples. Los suelos, los muros y el resto de objetos (puertas, escaleras, altares, estatuas, hogueras…) siguen siendo procedurales.
 
+
+## Créditos de iconos
+
+Los iconos temáticos (dados, armas, mobiliario, mapas…) proceden de [game-icons.net](https://game-icons.net) (Lorc, Delapouite y colaboradores), con licencia [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Se incluyen recortados en `src/components/gameIcons.ts`. El resto de iconos de acción (flechas, cerrar, editar…) son propios.

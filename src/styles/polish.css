@@ -101,3 +101,57 @@ dialog .dialog-head { margin-bottom: .25rem; }
 .set-row { align-items: start; } .set-row > label:first-child, .set-row > span:first-child { padding-top: .55rem; }
 .new-map .eyebrow { margin-top: 1.1rem; } .new-map .eyebrow:first-child { margin-top: .2rem; }
 .palette-search input, .palette-search input:hover, .palette-search input:focus { border: 0; background: transparent; box-shadow: none; outline: none; }
+
+/* --- Dados: bandeja compacta y dados rápidos en la ficha --- */
+.roll-tray { width: min(21rem, 94vw); gap: .6rem; padding: .75rem .9rem; border: 1px solid var(--linea); box-shadow: var(--sombra-2); border-radius: 16px; }
+.roll-tray .chips { gap: .35rem; }
+.roll-tray .chip, .quick-dice .chip { min-height: 36px; padding: 0 .6rem; min-width: 2.5rem; justify-content: center; }
+.roll-tray .chip[aria-pressed="true"], .quick-dice .chip:active { background: rgba(229, 80, 77, .22); border-color: var(--c-oro); color: var(--t-principal); }
+.roll-big { padding: .4rem 0; }
+.quick-dice { margin: .6rem 0 .2rem; } .quick-dice .eyebrow { margin-bottom: .4rem; }
+
+
+/* ── Panel lateral: una sola tarjeta, turno compacto, pestañas y cuerpo con scroll propio ── */
+.side { overflow: visible; max-height: none; position: sticky; top: .75rem; height: calc(100dvh - var(--top-h, 8.5rem) - 1.5rem); min-height: 22rem; }
+.side-card { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: .75rem; gap: .6rem; overflow: hidden; }
+.side-card > * { min-width: 0; }
+.side-card .tabbar { margin: 0; flex: 0 0 auto; overflow-x: auto; scrollbar-width: none; }
+.side-card .tab { padding: 0 .75rem; flex: 1 1 auto; justify-content: center; white-space: nowrap; }
+.side-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: .15rem; display: flex; flex-direction: column; gap: .6rem; }
+
+.turn-banner { all: unset; box-sizing: border-box; display: grid; gap: .3rem; padding: .6rem .75rem; border-radius: 12px; cursor: pointer; flex: 0 0 auto;
+  background: rgba(229, 80, 77, .1); box-shadow: inset 0 0 0 1px rgba(229, 80, 77, .4); transition: background var(--t-rapida); }
+.turn-banner:hover { background: rgba(229, 80, 77, .17); }
+.turn-banner:focus-visible { outline: 2px solid var(--c-acento, var(--c-oro)); outline-offset: 2px; }
+.turn-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.turn-name { font-weight: 700; font-size: 1.1rem; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.turn-ac { display: inline-flex; align-items: center; gap: .25rem; color: var(--t-secundario); font-size: .85rem; }
+.turn-empty { margin: 0; }
+
+/* Ficha del combatiente */
+.active-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; }
+.active-head .avatar-lg { width: 60px; height: 60px; font-size: 1.2rem; }
+.active-id { min-width: 0; }
+.active-name { font-size: 1.3rem; line-height: 1.2; margin: 0 0 .35rem; overflow-wrap: anywhere; }
+.active-meta { display: flex; flex-wrap: wrap; gap: .35rem; }
+.stat-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .55rem; border-radius: 999px; background: rgba(255, 255, 255, .07); font-size: .8rem; color: var(--t-secundario); }
+.stat-chip strong { color: var(--t-principal); font-size: .95rem; }
+.active-tools { display: flex; flex-direction: column; gap: .3rem; }
+
+/* Fila de iniciativa en dos zonas: el nombre nunca queda aplastado por los botones */
+.init-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: start; gap: .5rem; padding: .55rem .6rem; }
+.init-row > .init-input { align-self: center; }
+.init-row > .avatar { align-self: center; }
+.init-body { display: grid; gap: .35rem; min-width: 0; }
+.init-title { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; min-width: 0; }
+.init-title .init-name { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; line-height: 1.2; }
+.init-title .init-ac { display: inline-flex; align-items: center; gap: .2rem; flex: 0 0 auto; }
+.init-actions { display: flex; gap: .25rem; flex-wrap: wrap; }
+.init-actions .btn-icon { width: 32px; height: 32px; min-width: 32px; padding: 0; justify-content: center; }
+.init-actions .btn-icon.dim { opacity: .55; }
+@media (pointer: coarse) { .init-actions .btn-icon { width: 40px; height: 40px; min-width: 40px; } }
+
+@media (max-width: 1049px) { .side { position: static; height: auto; min-height: 0; } .side-card { overflow: visible; } .side-body { overflow: visible; } }
+
+/* Iconos de game-icons: siluetas rellenas, algo más grandes para que se lean igual que los de trazo */
+.ico-fill { flex: 0 0 auto; }

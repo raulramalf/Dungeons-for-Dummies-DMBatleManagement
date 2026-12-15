@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+import { GAME_ICONS } from "./gameIcons";
 
 /**
  * Iconos propios (trazo uniforme de 1,8 sobre una rejilla de 24), en lugar de emojis.
@@ -108,6 +109,11 @@ const P: Record<string, string> = {
 export type IconName = keyof typeof P | string;
 
 export function Icon({ n, size = 18, ...rest }: { n: IconName; size?: number } & Omit<SVGProps<SVGSVGElement>, "name">) {
+  // Los iconos temáticos (dados, armas, mobiliario…) son siluetas rellenas de game-icons; los de acción, trazo propio.
+  const g = GAME_ICONS[n];
+  if (g) {
+    return <svg className="ico ico-fill" width={size} height={size} viewBox="0 0 512 512" fill="currentColor" aria-hidden focusable="false" {...rest} dangerouslySetInnerHTML={{ __html: g }} />;
+  }
   const d = P[n] ?? P.circle;
   return (
     <svg className="ico" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -117,4 +123,4 @@ export function Icon({ n, size = 18, ...rest }: { n: IconName; size?: number } &
   );
 }
 
-export const hasIcon = (n: string) => n in P;
+export const hasIcon = (n: string) => n in P || n in GAME_ICONS;

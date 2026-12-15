@@ -6,6 +6,8 @@ import { isCinematic } from "./state/presets";
 import { useFullscreen } from "./fullscreen";
 import { InitiativeList } from "./components/InitiativeList";
 import { ActiveCombatant } from "./components/ActiveCombatant";
+import { TurnBanner } from "./components/TurnBanner";
+import { useUi } from "./state/ui";
 import { NarrationPanel, NarrationView } from "./components/NarrationPanel";
 import { LogPanel } from "./components/LogPanel";
 import { MapPanel } from "./components/MapPanel";
@@ -76,11 +78,21 @@ export function App() {
     ro.observe(bar);
     return () => ro.disconnect();
   }, [mapOnlyNow, presentingNow]);
-  const [tab, setTab] = useState<"initiative" | "narration" | "log">("initiative");
+  type Tab = "initiative" | "sheet" | "narration" | "log";
+  const [tab, setTab] = useState<Tab>("initiative");
+  const selectedId = useUi((s) => s.selectedId);
+  // Elegir un combatiente (lista o mapa) abre su ficha; quitar la selección vuelve a la lista.
+  useEffect(() => { if (selectedId) setTab("sheet"); else setTab((t) => (t === "sheet" ? "initiative" : t)); }, [selectedId]);
 
   // Panel lateral: lo que esté activo en «Vista» (iniciativa, narración, registro) como pestañas; el turno activo siempre arriba.
-  const tabs = ([["initiative", "Iniciativa", modules.initiative], ["narration", "Narración", modules.narration], ["log", "Registro", modules.log]] as const).filter(([, , on]) => on);
+  const tabs = ([["initiative", "Iniciativa", modules.initiative], ["sheet", "Ficha", modules.active], ["narration", "Narración", modules.narration], ["log", "Registro", modules.log]] as const).filter(([, , on]) => on);
   const curTab = tabs.some(([id]) => id === tab) ? tab : tabs[0]?.[0];
+  const onTabKey = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const i = tabs.findIndex(([id]) => id === curTab);
+    const n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    if (n) { setTab(n[0]); e.preventDefault(); }
+  };
   const mapVisible = (modules.map || mapOnlyNow) && !(presentingNow && !hasMap);
   const showSide = !mapOnlyNow && (modules.active || tabs.length > 0);
 
@@ -105,20 +117,25 @@ export function App() {
       </header>}
 
       <main className={`workspace${showSide && mapVisible ? "" : " single"}${cinematic ? " cine" : ""}`}>
-        {mapVisible && <section className="card col-map"><MapPanel presenting={presentingNow} />{!presentingNow && <QuickBar />}</section>}
+        {mapVisible && <section className="card col-map"><MapPanel presenting={presentingNow} />{!presentingNow && hasMap && <QuickBar />}</section>}
         {showSide && (
           <aside className="side">
-            {modules.active && <section className="card"><ActiveCombatant /></section>}
-            {tabs.length > 0 && (
-              <section className="card side-tabs">
-                <div className="tabbar" role="tablist" aria-label="Panel">
-                  {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={curTab === id} className={`tab${curTab === id ? " on" : ""}`} onClick={() => setTab(id)}>{label}</button>)}
+            <section className="card side-card">
+              {modules.active && <TurnBanner onOpen={() => setTab("sheet")} />}
+              {tabs.length > 0 && (
+                <div className="tabbar" role="tablist" aria-label="Panel lateral" onKeyDown={onTabKey}>
+                  {tabs.map(([id, label]) => (
+                    <button key={id} id={`tab-${id}`} role="tab" aria-selected={curTab === id} aria-controls="side-panel" tabIndex={curTab === id ? 0 : -1} className={`tab${curTab === id ? " on" : ""}`} onClick={() => setTab(id)}>{label}</button>
+                  ))}
                 </div>
+              )}
+              <div className="side-body" id="side-panel" role="tabpanel" aria-labelledby={curTab ? `tab-${curTab}` : undefined}>
                 {curTab === "initiative" && <><InitiativeList /><AddCombatant /></>}
+                {curTab === "sheet" && <ActiveCombatant />}
                 {curTab === "narration" && (cinematic ? <NarrationView /> : <NarrationPanel />)}
                 {curTab === "log" && <LogPanel />}
-              </section>
-            )}
+              </div>
+            </section>
           </aside>
         )}
       </main>

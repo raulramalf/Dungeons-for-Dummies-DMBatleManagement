@@ -54,19 +54,23 @@ export function InitiativeList() {
           >
             <InitiativeInput id={c.id} value={c.initiative} />
             <PortraitPicker c={c} onSelect={() => pick(c.id)} />
-            <span className="init-main">
-              <span className="init-name">
-                <span className="kind-ico" aria-hidden><Icon n={KIND_ICON[c.kind]} size={16} /></span> {c.revealed ? c.name : "???"}
-              </span>
+            <div className="init-body">
+              <div className="init-title">
+                <span className="init-name" title={c.revealed ? c.name : "Nombre oculto"}>
+                  <span className="kind-ico" aria-hidden><Icon n={KIND_ICON[c.kind]} size={16} /></span> {c.revealed ? c.name : "???"}
+                </span>
+                <span className="init-ac num" title="Clase de armadura"><Icon n="shield" size={13} /> {c.ac}</span>
+              </div>
               <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
-            </span>
-            <span className="init-ac num" title="Clase de armadura">CA {c.ac}</span>
-            <button className={`btn-icon${c.sheet?.length ? "" : " dim"}`} onClick={() => setSheetId(c.id)} aria-label={`Ataques y rasgos de ${c.name}`} title="Ataques y rasgos"><Icon n="scroll" /></button>
-            <button className="btn-icon" onClick={() => setLookId(c.id)} aria-label={`Tamaño e imagen de la ficha de ${c.name}`} title="Tamaño e imagen de la ficha"><Icon n="settings" /></button>
-            <button className="btn-icon" onClick={() => toggleReveal(c.id)} aria-label={c.revealed ? "Ocultar nombre" : "Mostrar nombre"}>
-              <Icon n={c.revealed ? "eye" : "eyeoff"} />
-            </button>
-            <button className="btn-icon danger" onClick={() => removeCombatant(c.id)} aria-label={`Quitar ${c.name}`}><Icon n="close" /></button>
+              <div className="init-actions">
+                <button className={`btn-icon${c.sheet?.length ? "" : " dim"}`} onClick={() => setSheetId(c.id)} aria-label={`Ataques y rasgos de ${c.name}`} title="Ataques y rasgos"><Icon n="scroll" /></button>
+                <button className="btn-icon" onClick={() => setLookId(c.id)} aria-label={`Tamaño e imagen de la ficha de ${c.name}`} title="Tamaño e imagen de la ficha"><Icon n="settings" /></button>
+                <button className="btn-icon" onClick={() => toggleReveal(c.id)} aria-label={c.revealed ? `Ocultar el nombre de ${c.name}` : `Mostrar el nombre de ${c.name}`} title={c.revealed ? "Ocultar nombre" : "Mostrar nombre"}>
+                  <Icon n={c.revealed ? "eye" : "eyeoff"} />
+                </button>
+                <button className="btn-icon danger" onClick={() => removeCombatant(c.id)} aria-label={`Quitar a ${c.name}`} title="Quitar de la batalla"><Icon n="close" /></button>
+              </div>
+            </div>
           </li>
         );
       })}
