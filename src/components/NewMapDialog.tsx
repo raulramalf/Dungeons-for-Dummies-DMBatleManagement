@@ -3,6 +3,7 @@ import { useBattle } from "../state/store";
 import { DUNGEON_SIZES, GEN_OPTIONS, generateMap, type GenKind } from "../state/mapGen";
 import { MAX_SIZE, MIN_SIZE, clampSize } from "../state/terrain";
 import { drawTerrain } from "../state/terrainDraw";
+import { Icon } from "./Icon";
 
 /** Asistente de «Nuevo mapa»: tipo de mapa, tamaño (el que quieras) y una vista previa antes de crearlo. */
 export function NewMapDialog({ onClose }: { onClose: () => void }) {
@@ -62,7 +63,7 @@ export function NewMapDialog({ onClose }: { onClose: () => void }) {
         <div className="nm-prev">
           <p className="eyebrow">Vista previa</p>
           <canvas ref={prev} aria-label="Vista previa del mapa" />
-          {kind !== "blank" && kind !== "room" && kind !== "tavern" && <button className="btn" onClick={() => setSeed(Math.floor(Math.random() * 1e6))}>🎲 Otro distinto</button>}
+          {kind !== "blank" && kind !== "room" && kind !== "tavern" && <button className="btn" onClick={() => setSeed(Math.floor(Math.random() * 1e6))}><Icon n="cube" /> Otro distinto</button>}
           <p className="hint">Después lo puedes cambiar todo con el editor: suelos, alturas, objetos y más plantas.</p>
         </div>
       </div>

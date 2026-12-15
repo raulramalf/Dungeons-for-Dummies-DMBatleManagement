@@ -4,6 +4,7 @@ import { ImportError, MAX_FILE_BYTES, parseImport, type Parsed, type Scope } fro
 import { applyImport, exportToFile, type ImportMode } from "../state/transferIO";
 import { useEncounters } from "../state/encounters";
 import { useScenes } from "../state/scenes";
+import { Icon } from "./Icon";
 
 type Mode = ImportMode;
 
@@ -11,8 +12,8 @@ const SCOPES: { id: Scope; label: string; help: string }[] = [
   { id: "all", label: "Todo", help: "Batalla, mapas, fichas, niebla, plantillas, encuentros y escenas guardados e imágenes." },
   { id: "maps", label: "Solo mapas", help: "Mapas con su niebla y escala, para reutilizarlos en otra batalla." },
   { id: "battle", label: "Solo batalla", help: "Combatientes, turno, narración y registro (sin mapas)." },
-  { id: "encounters", label: "Solo encuentros", help: "Tus encuentros guardados (📚), con sus mapas e imágenes, para llevarlos a otro dispositivo." },
-  { id: "scenes", label: "Solo escenas", help: "Tus escenas de narración guardadas (🎞)." },
+  { id: "encounters", label: "Solo encuentros", help: "Tus encuentros guardados (biblioteca), con sus mapas e imágenes, para llevarlos a otro dispositivo." },
+  { id: "scenes", label: "Solo escenas", help: "Tus escenas de narración guardadas (escenas)." },
 ];
 
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
@@ -90,7 +91,7 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
       <div className="dialog-body">
         <header className="dialog-head">
           <h2 className="panel-title">Datos: exportar e importar</h2>
-          <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar">✕</button>
+          <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar"><Icon n="close" /></button>
         </header>
 
         <section>
@@ -103,7 +104,7 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
               </label>
             ))}
           </div>
-          <button className="btn btn-primary" onClick={doExport} disabled={busy || scopeEmpty}>⬇ Descargar archivo</button>
+          <button className="btn btn-primary" onClick={doExport} disabled={busy || scopeEmpty}><Icon n="download" /> Descargar archivo</button>
           {scopeEmpty && <span className="hint"> No hay nada de esto que exportar todavía.</span>}
         </section>
 
@@ -111,7 +112,7 @@ export function DataDialog({ onClose }: { onClose: () => void }) {
           <h3 className="dialog-sub">Importar</h3>
           <p className="hint">Elige un archivo <code>.dfd.json</code> exportado desde esta app. Se revisa antes de aplicar nada.</p>
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={onFile} />
-          <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}>⬆ Elegir archivo…</button>
+          <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}><Icon n="upload" /> Elegir archivo…</button>
 
           {parsed && sum && (
             <div className="import-preview">

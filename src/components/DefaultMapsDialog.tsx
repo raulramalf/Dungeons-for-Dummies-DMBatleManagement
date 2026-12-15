@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useBattle } from "../state/store";
 import { saveImage } from "../state/images";
 import { DEFAULT_MAPS, renderDefaultMap, thumbnail, type DefaultMap } from "../state/defaultMaps";
+import { Icon } from "./Icon";
 
 /** Mapas de ejemplo, dibujados por código: se rasterizan y se añaden como un mapa normal. */
 export function DefaultMapsDialog({ onClose }: { onClose: () => void }) {
@@ -30,7 +31,7 @@ export function DefaultMapsDialog({ onClose }: { onClose: () => void }) {
       <div className="dialog-body">
         <header className="dialog-head">
           <h2 className="panel-title">Mapas de ejemplo</h2>
-          <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar">✕</button>
+          <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar"><Icon n="close" /></button>
         </header>
         <p className="hint">Se añaden como un mapa más: fichas, niebla, medir… Además tienen muros con volumen en 3D y salas que puedes ocultar o revelar de una vez.</p>
         <ul className="sample-maps">
@@ -41,7 +42,7 @@ export function DefaultMapsDialog({ onClose }: { onClose: () => void }) {
                 <strong>{m.name}</strong> <small className="num">{m.cols}×{m.rows}</small>
                 <p>{m.description}</p>
                 <button className="btn btn-primary" disabled={busy !== null} onClick={() => add(m)}>
-                  {busy === m.id ? "Creando…" : "＋ Añadir"}
+                  {busy === m.id ? "Creando…" : "Añadir"}
                 </button>
               </div>
             </li>

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useBattle } from "../state/store";
 import { buildEncounter, instantiate, useEncounters, type Encounter, type InitiativeLoad } from "../state/encounters";
+import { Icon } from "./Icon";
 
 type Msg = { kind: "ok" | "error"; text: string } | null;
 
-const KIND_ICON = { pc: "🛡", ally: "🤝", enemy: "☠" } as const;
+const KIND_ICON = { pc: "shield", ally: "ally", enemy: "skull" } as const;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const when = (iso: string) => new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
 
@@ -19,7 +20,7 @@ export function EncounterDialog({ onClose }: { onClose: () => void }) {
       <div className="dialog-body">
         <header className="dialog-head">
           <h2 className="panel-title">Encuentros guardados</h2>
-          <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar">✕</button>
+          <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar"><Icon n="close" /></button>
         </header>
 
         <section>
@@ -54,9 +55,8 @@ function EncounterRow({ enc, onDone }: { enc: Encounter; onDone: (m: Msg) => voi
   };
   const del = () => { if (confirm(`¿Borrar el encuentro «${enc.name}»? No se puede deshacer.`)) remove(enc.id); };
 
-  const summary = Object.entries(
-    enc.combatants.reduce<Record<string, number>>((a, c) => ({ ...a, [KIND_ICON[c.kind]]: (a[KIND_ICON[c.kind]] ?? 0) + 1 }), {}),
-  ).map(([k, n]) => `${k} ${n}`).join("  ");
+  const count = (k: "pc" | "ally" | "enemy") => enc.combatants.filter((c) => c.kind === k).length;
+  const summary = [["pc", "PJ"], ["ally", "aliados"], ["enemy", "enemigos"]].map(([k, l]) => [count(k as "pc"), l] as const).filter(([n]) => n > 0).map(([n, l]) => `${n} ${l}`).join(", ");
 
   return (
     <li className="pick-row enc-row">
@@ -69,8 +69,8 @@ function EncounterRow({ enc, onDone }: { enc: Encounter; onDone: (m: Msg) => voi
         </select>
         {enc.map && <label className="toggle"><input type="checkbox" checked={withMap} onChange={(e) => setWithMap(e.target.checked)} />Con mapa</label>}
         <button className="btn btn-primary" onClick={load}>Cargar</button>
-        <button className="btn" onClick={ren} aria-label={`Renombrar ${enc.name}`}>✎</button>
-        <button className="btn btn-danger" onClick={del} aria-label={`Borrar ${enc.name}`}>🗑</button>
+        <button className="btn" onClick={ren} aria-label={`Renombrar ${enc.name}`}><Icon n="edit" /></button>
+        <button className="btn btn-danger" onClick={del} aria-label={`Borrar ${enc.name}`}><Icon n="trash" /></button>
       </div>
     </li>
   );
@@ -108,7 +108,7 @@ function SaveForm({ onDone }: { onDone: (m: Msg) => void }) {
           <li key={c.id} className="pick-row">
             <label className="pick-main check">
               <input type="checkbox" checked={!off.has(c.id)} onChange={(e) => { const n = new Set(off); if (e.target.checked) n.delete(c.id); else n.add(c.id); setOff(n); }} />
-              <span><strong>{KIND_ICON[c.kind]} {c.name}</strong><small>{c.maxHp} PG · CA {c.ac}</small></span>
+              <span><strong><Icon n={KIND_ICON[c.kind]} size={15} /> {c.name}</strong><small>{c.maxHp} PG · CA {c.ac}</small></span>
             </label>
           </li>
         ))}

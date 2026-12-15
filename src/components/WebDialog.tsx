@@ -8,6 +8,7 @@ import { characterItem, enemyItem, planCombatants, type ImportItem, type Initiat
 import { copyPortraits } from "../api/portraits";
 import type { WebCampaign, WebCampaignSummary, WebEnemy } from "../api/types";
 import { useBattle } from "../state/store";
+import { Icon } from "./Icon";
 
 type Tab = "connection" | "import" | "chronicle";
 type Msg = { kind: "ok" | "error"; text: string } | null;
@@ -48,7 +49,7 @@ export function WebDialog({ onClose }: { onClose: () => void }) {
       <div className="dialog-body">
         <header className="dialog-head">
           <h2 className="panel-title">Web de Dungeons for Dummies</h2>
-          <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar">✕</button>
+          <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar"><Icon n="close" /></button>
         </header>
 
         <div className="tabs" role="tablist">
@@ -201,7 +202,7 @@ function BestiaryPicker({ busy, onAdd }: { busy: boolean; onAdd: (items: ImportI
       <ul className="pick-list">
         {shown.map((e) => (
           <li key={e.id} className="pick-row">
-            <span className="pick-main"><span><strong>{e.nombre}</strong>{e.esBoss && " 👑"}</span><small>CR {e.cr || "?"} · {e.pg} PG · CA {e.ca}</small></span>
+            <span className="pick-main"><span><strong>{e.nombre}</strong>{e.esBoss && <> <Icon n="crown" size={14} /></>}</span><small>CR {e.cr || "?"} · {e.pg} PG · CA {e.ca}</small></span>
             <input className="num qty" type="number" min={0} max={50} value={qty[e.id] ?? 0} aria-label={`Cantidad de ${e.nombre}`}
               onChange={(ev) => setQty({ ...qty, [e.id]: Math.min(50, Math.max(0, Number(ev.target.value) || 0)) })} />
           </li>
@@ -286,7 +287,7 @@ function CampaignPicker({ busy, campaigns, error, onReload, onAdd, existing }: {
               <ul className="pick-list">
                 {campaign.enemigos.map((e) => (
                   <li key={e.id} className="pick-row">
-                    <span className="pick-main"><span><strong>{e.nombre}</strong>{e.esBoss && " 👑"}</span><small>CR {e.cr || "?"} · {e.pg} PG · CA {e.ca}{e.notasDm ? ` · ${e.notasDm}` : ""}</small></span>
+                    <span className="pick-main"><span><strong>{e.nombre}</strong>{e.esBoss && <> <Icon n="crown" size={14} /></>}</span><small>CR {e.cr || "?"} · {e.pg} PG · CA {e.ca}{e.notasDm ? ` · ${e.notasDm}` : ""}</small></span>
                     <input className="num qty" type="number" min={0} max={50} value={qty[e.id] ?? 0} aria-label={`Cantidad de ${e.nombre}`}
                       onChange={(ev) => setQty({ ...qty, [e.id]: Math.min(50, Math.max(0, Number(ev.target.value) || 0)) })} />
                   </li>

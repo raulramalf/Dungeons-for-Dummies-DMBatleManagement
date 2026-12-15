@@ -167,3 +167,9 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
    ✅ Conexión con la web: importar bestiario y campañas (personajes y enemigos) y devolver la crónica a `sesiones`.
 5. ✅ Plantillas de combate guardadas («📚 Encuentros»).
    ✅ Devolver los PG finales de los personajes a la ficha de la web.
+
+## Aspecto (v2)
+
+Interfaz neutra y plana, inspirada en D&D Beyond Maps: paleta gris con un único acento rojo, **iconos propios en SVG** (`src/components/Icon.tsx`, sin emojis)
+y un **raíl vertical de herramientas** sobre el borde izquierdo del mapa (con tooltip). La tipografía de grimorio (Cinzel) queda solo para la narración
+que leen los jugadores.

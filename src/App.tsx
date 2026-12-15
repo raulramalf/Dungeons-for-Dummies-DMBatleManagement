@@ -16,6 +16,7 @@ import { DataDialog } from "./components/DataDialog";
 import { WebDialog } from "./components/WebDialog";
 import { EncounterDialog } from "./components/EncounterDialog";
 import { PlayersControl } from "./components/PlayersControl";
+import { Icon } from "./components/Icon";
 
 const MODULE_LABELS: Record<ModuleId, string> = {
   map: "Mapa",
@@ -77,17 +78,17 @@ export function App() {
   return (
     <div className={`app${presentingNow ? " presenting" : ""}${mapOnlyNow ? " map-only" : ""}`}>
       {!mapOnlyNow && <header className="topbar">
-        <h1 className="brand">Gestor de batalla</h1>
+        <h1 className="brand"><Icon n="d20" size={22} /> Gestor de batalla</h1>
         <div className="round" aria-live="polite">Ronda <strong>{round}</strong></div>
         <div className="turnctl">
-          <button className="btn" onClick={prevTurn} aria-label="Turno anterior">◀</button>
-          <button className="btn btn-primary btn-lg" onClick={nextTurn}>{started ? "Siguiente turno ▶" : "Empezar combate ▶"}</button>
-          <button className="btn" onClick={undo} disabled={past.length === 0} title="Deshacer el último cambio del combate">↶</button>
+          <button className="btn" onClick={prevTurn} aria-label="Turno anterior"><Icon n="prev" /></button>
+          <button className="btn btn-primary btn-lg" onClick={nextTurn}>{started ? "Siguiente turno" : "Empezar combate"} <Icon n="next" /></button>
+          <button className="btn" onClick={undo} disabled={past.length === 0} title="Deshacer el último cambio del combate" aria-label="Deshacer"><Icon n="undo" /></button>
         </div>
         <div className="topbar-actions">
           <PlayersControl />
           <details className="menu-more">
-            <summary className="btn">⋯ Más</summary>
+            <summary className="btn" aria-label="Más opciones"><Icon n="more" /> Menú</summary>
             <div className="menu-pop" onClick={closeMenu}>
               <p className="eyebrow">Qué se ve</p>
               <div className="presets" role="group" aria-label="Vista">
@@ -101,12 +102,12 @@ export function App() {
                 ))}
               </div>
               <p className="eyebrow">Acciones</p>
-              {cinematic && <button className="btn" onClick={() => setPresenting(true)} title="Oculta los controles (Esc para volver)">🎬 Presentar</button>}
-              {hasMap && <button className="btn" onClick={() => setMapOnly(true)} title="El mapa ocupa toda la ventana (Esc para volver)">🗺 Solo mapa</button>}
-              <button className="btn" onClick={() => setShowEnc(true)}>📚 Encuentros guardados</button>
-              <button className="btn" onClick={() => setShowWeb(true)}>🔗 Conectar con la web</button>
-              <button className="btn" onClick={() => setShowData(true)}>💾 Exportar / importar</button>
-              {fs.supported && <button className="btn" onClick={fs.toggle} aria-pressed={fs.active}>{fs.active ? "⤡ Salir de pantalla completa" : "⤢ Pantalla completa"}</button>}
+              {cinematic && <button className="btn" onClick={() => setPresenting(true)} title="Oculta los controles (Esc para volver)"><Icon n="clapper" /> Presentar</button>}
+              {hasMap && <button className="btn" onClick={() => setMapOnly(true)} title="El mapa ocupa toda la ventana (Esc para volver)"><Icon n="map" /> Solo mapa</button>}
+              <button className="btn" onClick={() => setShowEnc(true)}><Icon n="book" /> Encuentros guardados</button>
+              <button className="btn" onClick={() => setShowWeb(true)}><Icon n="link" /> Conectar con la web</button>
+              <button className="btn" onClick={() => setShowData(true)}><Icon n="save" /> Exportar / importar</button>
+              {fs.supported && <button className="btn" onClick={fs.toggle} aria-pressed={fs.active}><Icon n={fs.active ? "exitfull" : "full"} /> {fs.active ? "Salir de pantalla completa" : "Pantalla completa"}</button>}
               <InstallButton />
               <button className="btn btn-danger" onClick={() => confirm("¿Vaciar la batalla actual?") && resetBattle()}>Vaciar batalla</button>
             </div>
@@ -136,8 +137,8 @@ export function App() {
       {showWeb && <WebDialog onClose={() => setShowWeb(false)} />}
       {showEnc && <EncounterDialog onClose={() => setShowEnc(false)} />}
       {presentingNow && <div className="present-nav"><SceneNav compact /></div>}
-      {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}>✕ Salir de la presentación</button>}
-      {mapOnlyNow && <button className="btn map-only-exit" onClick={() => setMapOnly(false)}>✕ Salir de «Solo mapa»</button>}
+      {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}><Icon n="close" /> Salir de la presentación</button>}
+      {mapOnlyNow && <button className="btn map-only-exit" onClick={() => setMapOnly(false)}><Icon n="close" /> Salir de «Solo mapa»</button>}
       <PwaToasts />
     </div>
   );

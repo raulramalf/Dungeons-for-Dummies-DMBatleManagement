@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
+import { Icon } from "./components/Icon";
 
 interface InstallEvent extends Event {
   prompt(): Promise<void>;
@@ -36,14 +37,14 @@ export function InstallButton() {
   if (ev) {
     return (
       <button className="btn" onClick={async () => { await ev.prompt(); await ev.userChoice; setEv(null); }}>
-        ⬇ Instalar app
+        <Icon n="install" /> Instalar app
       </button>
     );
   }
   if (isIos) {
     return (
       <>
-        <button className="btn" onClick={() => setShowIosHint((v) => !v)} aria-expanded={showIosHint}>⬇ Instalar</button>
+        <button className="btn" onClick={() => setShowIosHint((v) => !v)} aria-expanded={showIosHint}><Icon n="install" /> Instalar</button>
         {showIosHint && (
           <p className="hint ios-hint" role="note">
             En Safari: toca «Compartir» y luego «Añadir a pantalla de inicio».
@@ -79,7 +80,7 @@ export function PwaToasts() {
           <button className="btn" onClick={() => setNeedRefresh(false)}>Luego</button>
         </>
       ) : (
-        <span>✔ Lista para usar sin conexión.</span>
+        <span><Icon n="check" /> Lista para usar sin conexión.</span>
       )}
     </div>
   );

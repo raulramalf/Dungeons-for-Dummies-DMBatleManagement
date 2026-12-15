@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { useBattle } from "../state/store";
 import { HpBar } from "./HpBar";
 import { PortraitPicker } from "./Portrait";
+import { Icon } from "./Icon";
 
-const KIND_ICON = { pc: "🛡", ally: "🤝", enemy: "☠" } as const;
+const KIND_ICON = { pc: "shield", ally: "ally", enemy: "skull" } as const;
 
 /** Iniciativa editable: se confirma al salir del campo o con Enter (así la fila no salta de sitio al teclear). */
 function InitiativeInput({ id, value }: { id: string; value: number }) {
@@ -45,15 +46,15 @@ export function InitiativeList() {
             <PortraitPicker c={c} />
             <span className="init-main">
               <span className="init-name">
-                <span aria-hidden>{KIND_ICON[c.kind]}</span> {c.revealed ? c.name : "???"}
+                <span className="kind-ico" aria-hidden><Icon n={KIND_ICON[c.kind]} size={16} /></span> {c.revealed ? c.name : "???"}
               </span>
               <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
             </span>
             <span className="init-ac num" title="Clase de armadura">CA {c.ac}</span>
             <button className="btn-icon" onClick={() => toggleReveal(c.id)} aria-label={c.revealed ? "Ocultar nombre" : "Mostrar nombre"}>
-              {c.revealed ? "👁" : "🙈"}
+              <Icon n={c.revealed ? "eye" : "eyeoff"} />
             </button>
-            <button className="btn-icon danger" onClick={() => removeCombatant(c.id)} aria-label={`Quitar ${c.name}`}>✕</button>
+            <button className="btn-icon danger" onClick={() => removeCombatant(c.id)} aria-label={`Quitar ${c.name}`}><Icon n="close" /></button>
           </li>
         );
       })}

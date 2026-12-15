@@ -13,9 +13,9 @@ export const FEATURE_LABEL: Record<FeatureKind, string> = {
   bookshelf: "Estantería", statue: "Estatua", altar: "Altar", brazier: "Brasero", well: "Pozo", rug: "Alfombra", stairs: "Escalera",
 };
 export const FEATURE_ICON: Record<FeatureKind, string> = {
-  door: "🚪", trapdoor: "🕳", chest: "🧰", gate: "⛓",
-  pillar: "🏛", table: "🪑", chair: "💺", barrel: "🛢", crate: "📦", tree: "🌲", bush: "🌿", rock: "🪨", bed: "🛏",
-  bookshelf: "📚", statue: "🗿", altar: "⛩", brazier: "🔥", well: "⭕", rug: "🟥", stairs: "🪜",
+  door: "door", trapdoor: "trapdoor", chest: "chest", gate: "gate",
+  pillar: "pillar", table: "table", chair: "chair", barrel: "barrel", crate: "crate", tree: "tree", bush: "bush", rock: "rock", bed: "bed",
+  bookshelf: "shelf", statue: "statue", altar: "altar", brazier: "brazier", well: "well", rug: "rug", stairs: "stairs",
 };
 /** Lo que se abre y se cierra. */
 export const isOpenable = (k: FeatureKind): k is OpenKind => (OPEN_KINDS as string[]).includes(k);

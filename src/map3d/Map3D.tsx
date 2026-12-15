@@ -12,6 +12,7 @@ import { getPortrait } from "./portraits";
 import { camBus } from "../sync";
 import { isPlayerView } from "../view";
 import { KIND_COLOR, SPRITE_H, SPRITE_W, drawTokenArt, tokenSignature, type TokenArt } from "./tokenArt";
+import { Icon } from "../components/Icon";
 
 export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" | "terrain";
 /** Muros de los mapas de ejemplo: altos (con volumen), bajos (no tapan las fichas) u ocultos. */
@@ -127,7 +128,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     clearGroup(world); groundTex?.dispose(); groundTex = null; ground = null; fogMesh = null; fogTex = null; fogCv = null; fogRevealed = null; fogKey = "";
     const { cols, rows } = m;
     // mesa de madera
-    const table = new THREE.Mesh(new THREE.BoxGeometry(cols + 6, 0.4, rows + 6), new THREE.MeshBasicMaterial({ color: 0x241309 }));
+    const table = new THREE.Mesh(new THREE.BoxGeometry(cols + 6, 0.4, rows + 6), new THREE.MeshBasicMaterial({ color: 0x1b1c22 }));
     table.position.set(cols / 2, m.terrain ? TABLE_Y : -0.21, rows / 2); world.add(table);
     const plane = new THREE.PlaneGeometry(cols, rows); plane.rotateX(-Math.PI / 2); plane.translate(cols / 2, 0, rows / 2);
     ground = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ color: 0x2a2230 }));
@@ -755,10 +756,10 @@ export default function Map3D(props: Map3DProps) {
         <div className="map3d-hud" role="group" aria-label="Cámara">
           <button className="btn-icon" onClick={cam("left")} aria-label="Girar a la izquierda" title="Girar a la izquierda">⟲</button>
           <button className="btn-icon" onClick={cam("right")} aria-label="Girar a la derecha" title="Girar a la derecha">⟳</button>
-          <button className="btn-icon" onClick={cam("in")} aria-label="Acercar" title="Acercar">＋</button>
+          <button className="btn-icon" onClick={cam("in")} aria-label="Acercar" title="Acercar"><Icon n="plus" /></button>
           <button className="btn-icon" onClick={cam("out")} aria-label="Alejar" title="Alejar">−</button>
-          <button className="btn-icon" onClick={cam("top")} aria-label="Vista cenital" title="Vista cenital">⌖</button>
-          <button className="btn-icon" onClick={cam("reset")} aria-label="Restablecer cámara" title="Restablecer cámara">⌂</button>
+          <button className="btn-icon" onClick={cam("top")} aria-label="Vista cenital" title="Vista cenital"><Icon n="target" /></button>
+          <button className="btn-icon" onClick={cam("reset")} aria-label="Restablecer cámara" title="Restablecer cámara"><Icon n="home" /></button>
         </div>
       )}
     </div>

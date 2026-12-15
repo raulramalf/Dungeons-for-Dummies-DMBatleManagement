@@ -2,12 +2,13 @@ import { useBattle } from "../state/store";
 import { history, useEditor, type EditShape, type EditTool } from "../state/editor";
 import { MATERIALS, MAX_H, MIN_H, heightLabel } from "../state/terrain";
 import type { MapDef, Terrain } from "../state/types";
+import { Icon } from "./Icon";
 
-const TOOLS: { id: EditTool; label: string; hint: string }[] = [
-  { id: "paint", label: "🖌 Suelo", hint: "Pinta el material elegido sin cambiar la altura." },
-  { id: "height", label: "⛰ Altura", hint: "Fija la altura de las casillas (tarimas, escalones, fosos)." },
-  { id: "wall", label: "🧱 Muro", hint: "Levanta un muro de 2 casillas de alto." },
-  { id: "erase", label: "🧽 Borrar", hint: "Deja las casillas vacías (sin suelo)." },
+const TOOLS: { id: EditTool; label: string; icon: string; hint: string }[] = [
+  { id: "paint", label: "Suelo", icon: "brush", hint: "Pinta el material elegido sin cambiar la altura." },
+  { id: "height", label: "Altura", icon: "mountain", hint: "Fija la altura de las casillas (tarimas, escalones, fosos)." },
+  { id: "wall", label: "Muro", icon: "brick", hint: "Levanta un muro de 2 casillas de alto." },
+  { id: "erase", label: "Borrar", icon: "eraser", hint: "Deja las casillas vacías (sin suelo)." },
 ];
 const SHAPES: { id: EditShape; label: string; hint: string }[] = [
   { id: "brush", label: "Pincel", hint: "Arrastra para pintar." },
@@ -31,7 +32,7 @@ export function TerrainBar({ map }: { map: MapDef }) {
   return (
     <div className="area-bar terrain-bar">
       <div className="chips" role="group" aria-label="Herramienta de terreno">
-        {TOOLS.map((t) => <button key={t.id} className="chip" aria-pressed={ed.tool === t.id} title={t.hint} onClick={() => ed.set({ tool: t.id })}>{t.label}</button>)}
+        {TOOLS.map((t) => <button key={t.id} className="chip" aria-pressed={ed.tool === t.id} title={t.hint} onClick={() => ed.set({ tool: t.id })}><Icon n={t.icon} size={16} /> {t.label}</button>)}
         <span className="sep" aria-hidden />
         {SHAPES.map((s) => <button key={s.id} className="chip" aria-pressed={ed.shape === s.id} title={s.hint} onClick={() => ed.set({ shape: s.id })}>{s.label}</button>)}
         {ed.shape === "brush" && (
@@ -42,8 +43,8 @@ export function TerrainBar({ map }: { map: MapDef }) {
           </label>
         )}
         <span className="sep" aria-hidden />
-        <button className="btn" onClick={undo} disabled={!ed.canUndo} title="Deshacer el último trazo">↶</button>
-        <button className="btn" onClick={redo} disabled={!ed.canRedo} title="Rehacer">↷</button>
+        <button className="btn" onClick={undo} disabled={!ed.canUndo} title="Deshacer el último trazo" aria-label="Deshacer"><Icon n="undo" /></button>
+        <button className="btn" onClick={redo} disabled={!ed.canRedo} title="Rehacer" aria-label="Rehacer"><Icon n="redo" /></button>
       </div>
       {showMat && (
         <div className="mat-palette" role="radiogroup" aria-label="Material">
@@ -57,9 +58,9 @@ export function TerrainBar({ map }: { map: MapDef }) {
       )}
       {ed.tool === "height" && (
         <div className="height-ctl">
-          <button className="btn" onClick={() => ed.set({ level: Math.max(MIN_H, ed.level - 1) })} aria-label="Bajar altura">−</button>
+          <button className="btn" onClick={() => ed.set({ level: Math.max(MIN_H, ed.level - 1) })} aria-label="Bajar altura"><Icon n="minus" /></button>
           <strong className="num" aria-live="polite">{heightLabel(ed.level, map.cellDist, map.unit)}</strong>
-          <button className="btn" onClick={() => ed.set({ level: Math.min(MAX_H, ed.level + 1) })} aria-label="Subir altura">＋</button>
+          <button className="btn" onClick={() => ed.set({ level: Math.min(MAX_H, ed.level + 1) })} aria-label="Subir altura"><Icon n="plus" /></button>
           <small className="hint">Cada nivel son {map.cellDist / 2} {map.unit === "m" ? "m" : "pies"}. Negativo = foso. Puedes llegar de {MIN_H} a +{MAX_H}.</small>
         </div>
       )}
@@ -82,8 +83,8 @@ export function FloorsBar({ map }: { map: MapDef }) {
     <div className="floors-bar" role="group" aria-label="Plantas">
       <span className="eyebrow" title="Cada planta es un mapa enlazado del mismo edificio">Plantas</span>
       {floors.map((m) => <button key={m.id} className="chip" aria-pressed={m.id === map.id} title={m.name} onClick={() => setActive(m.id)}>{label(m)}</button>)}
-      <button className="btn" onClick={() => addFloor(map.id, 1)} title="Añade una planta encima, del mismo tamaño y vacía">＋ Arriba</button>
-      <button className="btn" onClick={() => addFloor(map.id, -1)} title="Añade un sótano debajo">＋ Sótano</button>
+      <button className="btn" onClick={() => addFloor(map.id, 1)} title="Añade una planta encima, del mismo tamaño y vacía"><Icon n="plus" /> Arriba</button>
+      <button className="btn" onClick={() => addFloor(map.id, -1)} title="Añade un sótano debajo"><Icon n="plus" /> Sótano</button>
     </div>
   );
 }

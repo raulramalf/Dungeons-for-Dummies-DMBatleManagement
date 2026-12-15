@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { savePortrait } from "../state/images";
 import { useBattle } from "../state/store";
 import type { Kind } from "../state/types";
+import { Icon } from "./Icon";
 
 export function AddCombatant() {
   const add = useBattle((s) => s.addCombatant);
@@ -52,7 +53,7 @@ export function AddCombatant() {
       <label>CA <input className="num" type="number" min={0} value={ac} onChange={num(setAc)} /></label>
       <label>× <input className="num" type="number" min={1} max={20} value={copies} onChange={num((n) => setCopies(Math.min(20, Math.max(1, n))))} /></label>
       <button type="button" className="btn" onClick={() => fileRef.current?.click()} aria-label="Elegir imagen de la ficha">
-        🖼 {image ? image.name.slice(0, 14) : "Imagen"}
+        <Icon n="image" /> {image ? image.name.slice(0, 14) : "Imagen"}
       </button>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
       <button className="btn btn-primary" type="submit">Añadir</button>

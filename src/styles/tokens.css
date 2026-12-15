@@ -1,25 +1,26 @@
 /* Tokens alineados con la web (paleta «Carmesí y oro», ver docs/paleta-sugerida.md de la web). */
 :root {
   color-scheme: dark;
-  --c-fondo: #150609;
-  --c-fondo-alt: #0e0407;
-  --c-superficie: #211016;
-  --c-superficie-2: #2b1520;
-  --c-superficie-3: #371c28;
-  --c-rojo: #b8232a;
-  --c-rojo-osc: #9d1f23;
-  --c-rojo-claro: #f0686b;
-  --c-oro: #d9b13b;
-  --c-oro-claro: #f0c24b;
+  --c-fondo: #17181c;
+  --c-fondo-alt: #111216;
+  --c-superficie: #1e1f25;
+  --c-superficie-2: #272832;
+  --c-superficie-3: #353642;
+  --c-rojo: #d6403f;
+  --c-rojo-osc: #b53433;
+  --c-rojo-claro: #ff7b78;
+  --c-oro: #e5504d;
+  --c-oro-claro: #ff9a97;
   --c-verde-claro: #7fcf8a;
   --c-arcano-claro: #8fb0f0;
   --c-peligro: #ff7a7a;
-  --t-principal: #f4ece6;
-  --t-secundario: #c2b4ab;
-  --t-tenue: #a39489;
+  --t-principal: #eeeef2;
+  --t-secundario: #b4b6c2;
+  --t-tenue: #9396a4;
 
-  --f-titulo: "Cinzel Variable", "Cinzel", Georgia, serif;
+  --f-titulo: "Inter Variable", system-ui, sans-serif;
+  --f-fantasia: "Cinzel Variable", "Cinzel", Georgia, serif; /* solo para la narración que leen los jugadores */
   --f-ui: "Inter Variable", system-ui, sans-serif;
-  --radio: 12px;
+  --radio: 10px;
   --tap: 44px; /* tamaño mínimo táctil */
 }

@@ -9,6 +9,7 @@ import { Portrait } from "./Portrait";
 import { DefaultMapsDialog } from "./DefaultMapsDialog";
 import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Room } from "../state/defaultMaps";
 import { DECOR_KINDS, FEATURE_ICON, FEATURE_LABEL, MAX_DECOR_SIDE, MAX_FEATURE_LEN, OPEN_KINDS, defaultFeatureName, featureAt, hasLength, isOpenable, isResizable, mapFeatures, placeRect } from "../state/features";
+import { Icon } from "./Icon";
 import { useEditor, history } from "../state/editor";
 import { floorLabel, floorsOf } from "../state/floors";
 import { WALL, WALL_HEIGHT, VOID, floodIdx, idx, patchTerrain, rectBorderIdx, rectIdx } from "../state/terrain";
@@ -179,14 +180,14 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
     if (f && isOpenable(f.kind)) toggleFeature(map.id, id);
   };
 
-  const TOOLS: { id: Tool; label: string; needsFog?: boolean; needsTerrain?: boolean }[] = [
-    { id: "terrain", label: "✏ Editar mapa", needsTerrain: true },
-    { id: "move", label: "✋ Mover" },
-    { id: "measure", label: "📏 Medir" },
-    { id: "area", label: "✦ Áreas" },
-    { id: "feature", label: "🚪 Objetos" },
-    { id: "reveal", label: "☀ Revelar", needsFog: true },
-    { id: "hide", label: "☁ Ocultar", needsFog: true },
+  const TOOLS: { id: Tool; label: string; icon: string; needsFog?: boolean; needsTerrain?: boolean }[] = [
+    { id: "terrain", label: "Editar mapa", icon: "pencil", needsTerrain: true },
+    { id: "move", label: "Mover", icon: "hand" },
+    { id: "measure", label: "Medir", icon: "ruler" },
+    { id: "area", label: "Áreas de conjuro", icon: "blast" },
+    { id: "feature", label: "Objetos", icon: "door" },
+    { id: "reveal", label: "Revelar niebla", icon: "sun", needsFog: true },
+    { id: "hide", label: "Ocultar con niebla", icon: "cloud", needsFog: true },
   ];
 
   return (
@@ -199,18 +200,18 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
         )}
         {map?.terrain && <FloorsBar map={map} />}
         <details className="addmenu">
-          <summary className="btn" title="Crear o añadir un mapa">＋ Mapa</summary>
+          <summary className="btn" title="Crear o añadir un mapa"><Icon n="plus" /> Mapa</summary>
           <div className="addmenu-pop" onClick={(e) => { if ((e.target as HTMLElement).closest("button")) (e.currentTarget.parentElement as HTMLDetailsElement).open = false; }}>
-            <button className="btn btn-primary" onClick={() => setNewMap(true)}>✨ Nuevo mapa editable<small>Mazmorra, cueva, bosque… del tamaño que quieras</small></button>
-            <button className="btn" onClick={() => setSamples(true)}>🗺 Mapas de ejemplo<small>Cuatro mapas listos para jugar</small></button>
-            <button className="btn" onClick={() => fileRef.current?.click()}>🖼 Subir una imagen<small>Tu propio mapa ya dibujado</small></button>
-            <button className="btn" onClick={() => addMap({ name: `Tablero ${maps.length + 1}`, imageKey: null, cols: 24, rows: 16 })}>▦ Tablero vacío<small>Cuadrícula sin dibujo</small></button>
+            <button className="btn btn-primary" onClick={() => setNewMap(true)}><Icon n="wand" /> Nuevo mapa editable<small>Mazmorra, cueva, bosque… del tamaño que quieras</small></button>
+            <button className="btn" onClick={() => setSamples(true)}><Icon n="map" /> Mapas de ejemplo<small>Cuatro mapas listos para jugar</small></button>
+            <button className="btn" onClick={() => fileRef.current?.click()}><Icon n="image" /> Subir una imagen<small>Tu propio mapa ya dibujado</small></button>
+            <button className="btn" onClick={() => addMap({ name: `Tablero ${maps.length + 1}`, imageKey: null, cols: 24, rows: 16 })}><Icon n="grid" /> Tablero vacío<small>Cuadrícula sin dibujo</small></button>
           </div>
         </details>
         {gl && (
           <div className="seg" role="group" aria-label="Vista del mapa">
-            <button className={`btn${view === "3d" ? " on" : ""}`} aria-pressed={view === "3d"} onClick={() => chooseView("3d")}>🎲 3D</button>
-            <button className={`btn${view === "2d" ? " on" : ""}`} aria-pressed={view === "2d"} onClick={() => chooseView("2d")}>▦ 2D</button>
+            <button className={`btn${view === "3d" ? " on" : ""}`} aria-pressed={view === "3d"} onClick={() => chooseView("3d")}><Icon n="cube" /> 3D</button>
+            <button className={`btn${view === "2d" ? " on" : ""}`} aria-pressed={view === "2d"} onClick={() => chooseView("2d")}><Icon n="grid" /> 2D</button>
           </div>
         )}
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
@@ -222,12 +223,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
 
       {map && !presenting && (
         <>
-          <div className="map-toolbar tools" role="toolbar" aria-label="Herramientas del mapa">
-            {TOOLS.filter((t) => (!t.needsFog || fogOn) && (!t.needsTerrain || !!map.terrain)).map((t) => (
-              <button key={t.id} className="btn" aria-pressed={effectiveTool === t.id} onClick={() => setTool(t.id)}>
-                {t.label}
-              </button>
-            ))}
+          <div className="map-toolbar tools-opts">
             {(effectiveTool === "reveal" || effectiveTool === "hide") && (
               <label className="toggle">Pincel
                 <select value={brush} onChange={(e) => setBrush(Number(e.target.value))} aria-label="Tamaño del pincel">
@@ -260,17 +256,26 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             <h3>Empieza con un mapa</h3>
             <p className="hint">Elige cómo quieres tu primer mapa. Después podrás colocar fichas, abrir puertas y enseñarlo a los jugadores.</p>
             <div className="map-empty-cards">
-              <button className="empty-card primary" onClick={() => setNewMap(true)}><span aria-hidden>✨</span><strong>Crear un mapa</strong><small>Mazmorra, cueva, bosque, taberna… con suelos, alturas y objetos que tú editas</small></button>
-              <button className="empty-card" onClick={() => setSamples(true)}><span aria-hidden>🗺</span><strong>Mapa de ejemplo</strong><small>Cuatro mapas listos para jugar en un toque</small></button>
-              <button className="empty-card" onClick={() => fileRef.current?.click()}><span aria-hidden>🖼</span><strong>Subir una imagen</strong><small>Tu propio mapa ya dibujado (PNG, JPG…)</small></button>
+              <button className="empty-card primary" onClick={() => setNewMap(true)}><span aria-hidden><Icon n="wand" size={30} /></span><strong>Crear un mapa</strong><small>Mazmorra, cueva, bosque, taberna… con suelos, alturas y objetos que tú editas</small></button>
+              <button className="empty-card" onClick={() => setSamples(true)}><span aria-hidden><Icon n="map" size={30} /></span><strong>Mapa de ejemplo</strong><small>Cuatro mapas listos para jugar en un toque</small></button>
+              <button className="empty-card" onClick={() => fileRef.current?.click()}><span aria-hidden><Icon n="image" size={30} /></span><strong>Subir una imagen</strong><small>Tu propio mapa ya dibujado (PNG, JPG…)</small></button>
             </div>
           </div>
         )
       ) : (
         <div className={`map-body${presenting ? " solo" : ""}`}>
+          {!presenting && map && (
+            <div className="tool-rail" role="toolbar" aria-label="Herramientas del mapa" aria-orientation="vertical">
+              {TOOLS.filter((t) => (!t.needsFog || fogOn) && (!t.needsTerrain || !!map.terrain)).map((t) => (
+                <button key={t.id} className="rail-btn" aria-pressed={effectiveTool === t.id} onClick={() => setTool(t.id)} title={t.label} aria-label={t.label}>
+                  <Icon n={t.icon} size={22} /><span className="rail-tip">{t.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {selFeatureObj && effectiveTool === "feature" && (
             <div className="area-selected feature-float">
-                  <strong>{FEATURE_ICON[selFeatureObj.kind]} {FEATURE_LABEL[selFeatureObj.kind]}</strong>
+                  <strong><Icon n={FEATURE_ICON[selFeatureObj.kind]} size={16} /> {FEATURE_LABEL[selFeatureObj.kind]}</strong>
                   <label className="toggle">Nombre
                     <input key={selFeatureObj.id} type="text" maxLength={40} defaultValue={selFeatureObj.name}
                       onBlur={(e) => updateFeature(map.id, selFeatureObj.id, { name: e.target.value })}
@@ -429,7 +434,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               <div className="chips" role="group" aria-label="Objetos que se abren">
                 {OPEN_KINDS.map((k) => (
                   <button key={k} className="chip" aria-pressed={featDraft.kind === k} onClick={() => setFeatDraft({ ...featDraft, kind: k })}>
-                    {FEATURE_ICON[k]} {FEATURE_LABEL[k]}
+                    <Icon n={FEATURE_ICON[k]} size={16} /> {FEATURE_LABEL[k]}
                   </button>
                 ))}
               </div>
@@ -437,7 +442,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               <div className="chips" role="group" aria-label="Mobiliario y decorado">
                 {DECOR_KINDS.map((k) => (
                   <button key={k} className="chip" aria-pressed={featDraft.kind === k} onClick={() => setFeatDraft({ ...featDraft, kind: k })}>
-                    {FEATURE_ICON[k]} {FEATURE_LABEL[k]}
+                    <Icon n={FEATURE_ICON[k]} size={16} /> {FEATURE_LABEL[k]}
                   </button>
                 ))}
               </div>
@@ -453,8 +458,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                     </label>
                     <label className="toggle">Dirección
                       <select value={featDraft.vertical ? "v" : "h"} onChange={(e) => setFeatDraft({ ...featDraft, vertical: e.target.value === "v" })}>
-                        <option value="h">Horizontal ↔</option>
-                        <option value="v">Vertical ↕</option>
+                        <option value="h">Horizontal</option>
+                        <option value="v">Vertical</option>
                       </select>
                     </label>
                   </>
@@ -518,7 +523,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               <ul className="tray-list">
                 {unplaced.map((c) => (
                   <li key={c.id}>
-                    <button className={`btn tray-btn kind-${c.kind}`} onClick={() => placeToken(c.id)}>＋ {c.name}</button>
+                    <button className={`btn tray-btn kind-${c.kind}`} onClick={() => placeToken(c.id)}><Icon n="plus" size={15} /> {c.name}</button>
                   </li>
                 ))}
               </ul>
@@ -535,11 +540,11 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                         {floors.length > 1 && (
                           <select className="floor-pick" value="" aria-label={`Mover a ${c?.name} a otra planta`} title="Mover a otra planta"
                             onChange={(e) => { if (e.target.value) moveTokenToFloor(t.id, e.target.value); }}>
-                            <option value="">↕</option>
+                            <option value="">Planta…</option>
                             {floors.filter((m) => m.id !== map.id).map((m) => <option key={m.id} value={m.id}>{floorLabel(m)} · {m.name}</option>)}
                           </select>
                         )}
-                        <button className="btn-icon danger" onClick={() => removeToken(t.id)} aria-label={`Quitar ficha de ${c?.name}`}>✕</button>
+                        <button className="btn-icon danger" onClick={() => removeToken(t.id)} aria-label={`Quitar ficha de ${c?.name}`}><Icon n="close" /></button>
                       </li>
                     );
                   })}
@@ -808,7 +813,7 @@ function MapBoard({
             aria-pressed={openIds.has(f.id)} aria-label={`${f.name}: ${openIds.has(f.id) ? "abierta" : "cerrada"}`}
             title={`${f.name} (${openIds.has(f.id) ? "abierta" : "cerrada"}) — toca para ${openIds.has(f.id) ? "cerrar" : "abrir"}`}
             onClick={() => onToggleFeature(f.id)}
-          ><span aria-hidden>{FEATURE_ICON[f.kind]}</span></button>
+          ><span aria-hidden><Icon n={FEATURE_ICON[f.kind]} size={16} /></span></button>
         ))}
         {tokens.map((t) => {
           const c = combatants.find((x) => x.id === t.combatantId);
@@ -834,7 +839,7 @@ function MapBoard({
               aria-label={showHp ? `${label}, ${c.hp} de ${c.maxHp} PV` : label}
             >
               <span className="token-face"><Portrait c={c} /></span>
-              {out && <span className="token-skull" aria-hidden>☠</span>}
+              {out && <span className="token-skull" aria-hidden><Icon n="skull" size={22} /></span>}
               {showHp && <span className="token-hp" style={{ width: `${Math.max(0, (c.hp / c.maxHp) * 100)}%` }} />}
             </div>
           );
@@ -896,7 +901,7 @@ function RoomsBar({ map, view3d, walls, onWalls, onToggle, onFeature }: {
             <button key={r.id} className={`chip room-${st}`} aria-pressed={st === "visible"}
               title={st === "visible" ? "Ocultar esta sala" : "Revelar esta sala"}
               onClick={() => onToggle(r, st !== "visible")}>
-              {st === "visible" ? "👁" : st === "hidden" ? "🚫" : "◐"} {r.name}
+              <Icon n={st === "visible" ? "eye" : "eyeoff"} size={15} /> {r.name}
             </button>
           );
         })}
@@ -908,7 +913,7 @@ function RoomsBar({ map, view3d, walls, onWalls, onToggle, onFeature }: {
             {features.map((f) => (
               <button key={f.id} className={`chip feature-chip${open.has(f.id) ? " is-open" : ""}`} aria-pressed={open.has(f.id)}
                 title={open.has(f.id) ? "Cerrar" : "Abrir"} onClick={() => onFeature(f.id)}>
-                {FEATURE_ICON[f.kind]} {f.hidden ? "🙈 " : ""}{f.name}{f.kind === "stairs" ? " · ir" : ` · ${open.has(f.id) ? "abierta" : "cerrada"}`}
+                <Icon n={FEATURE_ICON[f.kind]} size={15} /> {f.hidden ? <Icon n="eyeoff" size={14} /> : null}{f.name}{f.kind === "stairs" ? " · ir" : ` · ${open.has(f.id) ? "abierta" : "cerrada"}`}
               </button>
             ))}
           </div>

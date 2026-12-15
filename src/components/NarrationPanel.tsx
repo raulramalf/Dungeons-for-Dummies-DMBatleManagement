@@ -3,6 +3,7 @@ import { useBattle } from "../state/store";
 import { useScenes } from "../state/scenes";
 import { SceneDialog, SceneNav } from "./SceneDialog";
 import { DEFAULT_READ_SIZE, READ_SIZES, parseReadSize, stepReadSize } from "../state/presets";
+import { Icon } from "./Icon";
 
 /** Botón «Escenas (N)» que abre el diálogo de escenas guardadas. */
 function ScenesButton() {
@@ -10,7 +11,7 @@ function ScenesButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="btn" onClick={() => setOpen(true)}>🎞 Escenas{count > 0 ? ` (${count})` : ""}</button>
+      <button className="btn" onClick={() => setOpen(true)}><Icon n="film" /> Escenas{count > 0 ? ` (${count})` : ""}</button>
       {open && <SceneDialog onClose={() => setOpen(false)} />}
     </>
   );
@@ -66,7 +67,7 @@ export function NarrationView() {
     return (
       <div>
         <NarrationPanel />
-        <p><button className="btn btn-primary" onClick={() => setEditing(false)}>✔ Listo</button></p>
+        <p><button className="btn btn-primary" onClick={() => setEditing(false)}><Icon n="check" /> Listo</button></p>
       </div>
     );
   }
@@ -79,7 +80,7 @@ export function NarrationView() {
         <ScenesButton />
         <button className="btn" onClick={() => change(-1)} disabled={size === 0} aria-label="Texto más pequeño">A−</button>
         <button className="btn" onClick={() => change(1)} disabled={size === READ_SIZES.length - 1} aria-label="Texto más grande">A+</button>
-        <button className="btn" onClick={() => setEditing(true)}>✎ Editar</button>
+        <button className="btn" onClick={() => setEditing(true)}><Icon n="edit" /> Editar</button>
       </div>
       {empty ? (
         <p className="narr-empty">Sin narración. Pulsa «Editar» para escribir la escena.</p>

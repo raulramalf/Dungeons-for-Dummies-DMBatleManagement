@@ -124,7 +124,7 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .board-wrap { overflow: auto; background: var(--c-fondo-alt); border-radius: var(--radio); }
 .board {
   position: relative; width: min(100%, calc(65vh * var(--cols) / var(--rows))); margin: 0 auto;
-  background-color: #1b1218; background-size: 100% 100%; background-repeat: no-repeat;
+  background-color: #1b1c22; background-size: 100% 100%; background-repeat: no-repeat;
   touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .board.grid-on::after {
@@ -314,7 +314,7 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .map-body.solo { grid-template-columns: minmax(0, 1fr); }
 
 /* --- Mapa 3D --- */
-.map3d-wrap { position: relative; min-width: 0; border-radius: var(--radio); overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #2b1a22, #0d0709); }
+.map3d-wrap { position: relative; min-width: 0; border-radius: var(--radio); overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #2a2c36, #0e0f13); }
 .map3d { position: relative; width: 100%; height: clamp(380px, 64vh, 760px); touch-action: none; }
 .map3d-wrap.presenting .map3d { height: clamp(440px, 80vh, 900px); }
 .map3d-hud { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .25rem; padding: .25rem; background: rgba(15,6,9,.72); border: 1px solid var(--c-borde, #3a2327); border-radius: 10px; }
@@ -475,3 +475,50 @@ html.players-root, html.players-root body { background: #000; overflow: hidden; 
 /* Selector de planta en cada fila de «En el mapa» */
 .floor-pick { background: var(--c-superficie-2); color: var(--t-primario); border: 1px solid var(--c-borde, #3a2a2a); border-radius: 8px; min-height: 36px; padding: 0 6px; font: inherit; cursor: pointer; }
 .floor-pick:focus-visible { outline: 2px solid var(--c-oro-claro); outline-offset: 1px; }
+
+/* =====================================================================
+   Aspecto «herramienta»: neutro, plano y compacto (referencia: D&D Beyond Maps).
+   Iconos propios en lugar de emojis; el color de acento solo marca lo activo.
+   ===================================================================== */
+.ico { flex: none; vertical-align: -.2em; }
+body { font-size: 15px; letter-spacing: 0; }
+.brand { font-family: var(--f-ui); font-size: 1.05rem; font-weight: 700; color: var(--t-principal); display: inline-flex; align-items: center; gap: .5rem; }
+.brand .ico { color: var(--c-oro); }
+.topbar { background: var(--c-fondo-alt); border-bottom: 1px solid var(--c-superficie-3); padding-block: .45rem; gap: .75rem; }
+.card { background: var(--c-superficie); border: 1px solid var(--c-superficie-3); }
+.btn { border-radius: 8px; font-weight: 600; background: var(--c-superficie-2); border-color: var(--c-superficie-3); display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+.btn:hover:not(:disabled) { background: var(--c-superficie-3); }
+.btn[aria-pressed="true"], .btn.on { background: var(--c-superficie-3); border-color: var(--c-oro); color: var(--t-principal); }
+.btn-primary { background: var(--c-oro); border-color: var(--c-oro); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--c-rojo-osc); }
+.btn-icon { display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
+.btn-icon:hover { background: var(--c-superficie-2); color: var(--t-principal); }
+.chip { display: inline-flex; align-items: center; gap: .35rem; border-radius: 8px; }
+.chip[aria-pressed="true"] { background: var(--c-superficie-3); border-color: var(--c-oro); color: var(--t-principal); }
+.tab[aria-selected="true"], .tab.on { color: var(--t-principal); border-bottom-color: var(--c-oro); }
+.active-name { font-family: var(--f-ui); font-weight: 700; color: var(--t-principal); }
+.map-empty h3, .dialog-sub { font-family: var(--f-ui); color: var(--t-principal); }
+.rooms-sum { font-family: var(--f-ui); letter-spacing: 0; }
+.kind-ico { display: inline-flex; vertical-align: middle; color: var(--t-secundario); }
+/* la narración de los jugadores conserva el aire de grimorio */
+.narr-title, .narr-text, .players-narration h1, .cine .col-side input, .cine .col-side textarea { font-family: var(--f-fantasia); }
+.narr-title, .players-narration h1 { color: #f0d9a4; }
+
+/* Raíl de herramientas: columna de iconos sobre el borde izquierdo del mapa */
+.tool-rail { position: absolute; left: .6rem; top: .6rem; z-index: 7; display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  background: rgba(23,24,28,.92); border: 1px solid var(--c-superficie-3); border-radius: 12px; backdrop-filter: blur(4px); box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+.rail-btn { position: relative; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 9px;
+  background: transparent; color: var(--t-secundario); cursor: pointer; }
+.rail-btn:hover { background: var(--c-superficie-2); color: var(--t-principal); }
+.rail-btn[aria-pressed="true"] { background: var(--c-oro); color: #fff; }
+.rail-tip { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); white-space: nowrap; padding: .3rem .55rem; border-radius: 6px;
+  background: #0c0c0f; color: var(--t-principal); font-size: .8rem; font-weight: 600; pointer-events: none; opacity: 0; transition: opacity .12s; }
+.rail-btn:hover .rail-tip, .rail-btn:focus-visible .rail-tip { opacity: 1; }
+.tools-opts:empty { display: none; }
+.map-toolbar.tools-opts { margin-bottom: .5rem; }
+.floor-pick { background: var(--c-superficie-2); border-color: var(--c-superficie-3); }
+.map-empty-cards .empty-card .ico, .empty-card span .ico { color: var(--c-oro); }
+.players-blank span { color: var(--t-tenue); display: inline-flex; }
+.token-skull { display: inline-flex; color: #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.pick-main strong .ico, .enc-row .ico { color: var(--t-secundario); }
+@media (max-width: 800px) { .tool-rail { top: .4rem; left: .4rem; } .rail-btn { width: 40px; height: 40px; } }

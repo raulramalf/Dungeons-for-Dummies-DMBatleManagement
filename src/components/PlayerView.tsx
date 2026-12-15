@@ -3,6 +3,7 @@ import { useBattle } from "../state/store";
 import { useScreen } from "../sync";
 import { MapPanel } from "./MapPanel";
 import { Portrait } from "./Portrait";
+import { Icon } from "./Icon";
 
 /** Lo que ven los jugadores: solo lectura, sin herramientas, siguiendo en vivo la consola del DM. */
 export function PlayerView() {
@@ -14,7 +15,7 @@ export function PlayerView() {
 
   return (
     <div className="app players">
-      {mode === "blank" && <div className="players-blank" aria-label="Pantalla en pausa"><span>⚔</span></div>}
+      {mode === "blank" && <div className="players-blank" aria-label="Pantalla en pausa"><span><Icon n="d20" size={72} /></span></div>}
       {mode === "live" && (
         <>
           {order.length > 0 && (
@@ -28,7 +29,7 @@ export function PlayerView() {
               ))}
             </ol>
           )}
-          {hasMap ? <section className="players-map"><MapPanel presenting /></section> : <div className="players-blank"><span>⚔</span></div>}
+          {hasMap ? <section className="players-map"><MapPanel presenting /></section> : <div className="players-blank"><span><Icon n="d20" size={72} /></span></div>}
           {narration.title && (
             <div className="players-caption"><strong>{narration.title}</strong></div>
           )}

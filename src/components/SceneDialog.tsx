@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useBattle } from "../state/store";
 import { defaultSceneName, matchesScene, useScenes } from "../state/scenes";
+import { Icon } from "./Icon";
 
 const preview = (t: string) => { const l = t.trim().replace(/\s+/g, " "); return l.length > 90 ? `${l.slice(0, 90)}…` : l; };
 
@@ -30,7 +31,7 @@ export function SceneDialog({ onClose }: { onClose: () => void }) {
       <div className="dialog-body">
         <header className="dialog-head">
           <h2 className="panel-title">Escenas de narración</h2>
-          <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar">✕</button>
+          <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar"><Icon n="close" /></button>
         </header>
 
         <section>
@@ -45,10 +46,10 @@ export function SceneDialog({ onClose }: { onClose: () => void }) {
                       <small>{preview(s.title ? `${s.title} — ${s.text}` : s.text) || "(vacía)"}</small></span>
                     <div className="enc-actions">
                       <button className="btn btn-primary" onClick={() => { show(s.id); setMsg(`Mostrando «${s.name}».`); }}>Mostrar</button>
-                      <button className="btn" onClick={() => move(s.id, -1)} disabled={i === 0} aria-label={`Subir ${s.name}`}>↑</button>
-                      <button className="btn" onClick={() => move(s.id, 1)} disabled={i === scenes.length - 1} aria-label={`Bajar ${s.name}`}>↓</button>
-                      <button className="btn" onClick={() => ren(s.id, s.name)} aria-label={`Renombrar ${s.name}`}>✎</button>
-                      <button className="btn btn-danger" onClick={() => del(s.id, s.name)} aria-label={`Borrar ${s.name}`}>🗑</button>
+                      <button className="btn" onClick={() => move(s.id, -1)} disabled={i === 0} aria-label={`Subir ${s.name}`}><Icon n="up" /></button>
+                      <button className="btn" onClick={() => move(s.id, 1)} disabled={i === scenes.length - 1} aria-label={`Bajar ${s.name}`}><Icon n="down" /></button>
+                      <button className="btn" onClick={() => ren(s.id, s.name)} aria-label={`Renombrar ${s.name}`}><Icon n="edit" /></button>
+                      <button className="btn btn-danger" onClick={() => del(s.id, s.name)} aria-label={`Borrar ${s.name}`}><Icon n="trash" /></button>
                     </div>
                   </li>
                 ))}
@@ -86,9 +87,9 @@ export function SceneNav({ compact = false }: { compact?: boolean }) {
   const i = scenes.findIndex((s) => s.id === currentId);
   return (
     <div className={`scene-nav${compact ? " compact" : ""}`} role="group" aria-label="Escenas">
-      <button className="btn" onClick={() => step(-1)} disabled={i === 0} aria-label="Escena anterior">◀</button>
+      <button className="btn" onClick={() => step(-1)} disabled={i === 0} aria-label="Escena anterior"><Icon n="prev" /></button>
       <span className="scene-nav-label" aria-live="polite">{i >= 0 ? `${i + 1}/${scenes.length} · ${scenes[i].name}` : `${scenes.length} ${scenes.length === 1 ? "escena" : "escenas"}`}</span>
-      <button className="btn" onClick={() => step(1)} disabled={i === scenes.length - 1} aria-label="Escena siguiente">▶</button>
+      <button className="btn" onClick={() => step(1)} disabled={i === scenes.length - 1} aria-label="Escena siguiente"><Icon n="next" /></button>
     </div>
   );
 }
