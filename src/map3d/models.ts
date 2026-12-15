@@ -56,6 +56,22 @@ export function ensureModel(path: string): { root: THREE.Group; size: THREE.Vect
     undefined, () => { cache.set(path, { state: "error" }); });
   return null;
 }
+/** Piezas de un modelo con su transformación ya aplicada a la geometría (para instanciarlas por miles). null si aún no ha cargado. */
+const partsCache = new Map<string, { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] }[]>();
+export function modelParts(path: string): { parts: { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] }[]; size: THREE.Vector3 } | null {
+  const m = ensureModel(path); if (!m) return null;
+  let p = partsCache.get(path);
+  if (!p) {
+    m.root.updateMatrixWorld(true); p = [];
+    m.root.traverse((o) => {
+      const me = o as THREE.Mesh; if (!me.isMesh) return;
+      const g = me.geometry.clone().applyMatrix4(me.matrixWorld); g.userData.shared = true;
+      p!.push({ geometry: g, material: me.material });
+    });
+    partsCache.set(path, p);
+  }
+  return { parts: p, size: m.size };
+}
 export const modelsPending = (): boolean => [...cache.values()].some((e) => e.state === "loading");
 
 /** Escala uniforme para que un modelo de tamaño `size` quepa en w × d (y, si se pide, en una altura máxima). Con `rotate`, prueba también girado 90°. */

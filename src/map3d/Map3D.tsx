@@ -4,7 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadImage } from "../state/images";
 import { DEFAULT_MAPS, roomCellSet, roomCellsOf, seenThroughFog, type Feature, type WallPiece } from "../state/defaultMaps";
 import { isOpenable, mapFeatures } from "../state/features";
-import { groundY, matOf, maxTop, topY, type Material } from "../state/terrain";
+import { groundY, isWallMat, matOf, maxTop, topY, type Material } from "../state/terrain";
 import { areaInCells, cellAt, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
 import { cellOfToken, measure } from "../state/measure";
 import { sizeOf, snapCenter } from "../state/look";
@@ -25,7 +25,7 @@ export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" |
 /** Muros de los mapas de ejemplo: altos (con volumen), bajos (no tapan las fichas) u ocultos. */
 export type { WallMode } from "../state/ui";
 import type { WallMode } from "../state/ui";
-import { chestModel, decorModel, ensureModel, ghostify, modelInstance, onModelsLoaded } from "./models";
+import { chestModel, decorModel, ensureModel, ghostify, modelInstance, modelParts, onModelsLoaded } from "./models";
 
 export interface Map3DProps {
   measureMode: MeasureMode;
@@ -88,6 +88,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const world = new THREE.Group(); scene.add(world);        // suelo, rejilla, niebla
   const tokenLayer = new THREE.Group(); scene.add(tokenLayer);
   const terrainLayer = new THREE.Group(); scene.add(terrainLayer);
+  const modelLayer = new THREE.Group(); scene.add(modelLayer); // suelos y muros con modelos reales, encima del terreno de cajas
   const wallLayer = new THREE.Group(); scene.add(wallLayer);
   const featLayer = new THREE.Group(); scene.add(featLayer);
   const areaLayer = new THREE.Group(); scene.add(areaLayer);
@@ -259,7 +260,71 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     paintSide(cv.getContext("2d")!, mt, S);
     const tex = toTexture(cv); tex.wrapS = THREE.RepeatWrapping; terrTex.set(key, tex); return tex;
   };
-  const clearTerrain = () => { for (const c of [...terrainLayer.children]) { terrainLayer.remove(c); const im = c as THREE.InstancedMesh; (Array.isArray(im.material) ? im.material : [im.material]).forEach((x) => x.dispose()); im.geometry.dispose(); im.dispose?.(); } terrainHits = []; };
+  /** Suelos de piedra, madera y tierra y caras de muro con modelos KayKit (instanciados). El terreno de cajas queda debajo: sirve para apuntar y de respaldo mientras cargan. */
+  let curMap: MapDef | null = null, modelTimer = 0;
+  const FLOORS: Record<number, { files: [string, number][]; turn: boolean; tint: number }> = {
+    1: { files: [["floor_tile_small", 74], ["floor_tile_small_broken_A", 10], ["floor_tile_small_broken_B", 8], ["floor_tile_small_weeds_A", 5], ["floor_tile_small_weeds_B", 3]], turn: true, tint: 1 },
+    2: { files: [["floor_tile_small", 80], ["floor_tile_small_broken_A", 10], ["floor_tile_small_broken_B", 10]], turn: true, tint: 1.1 },
+    11: { files: [["floor_tile_small", 92], ["floor_tile_small_broken_A", 8]], turn: true, tint: 1.55 },
+    12: { files: [["floor_tile_small", 70], ["floor_tile_small_broken_A", 14], ["floor_tile_small_broken_B", 10], ["floor_tile_small_weeds_A", 6]], turn: true, tint: 0.82 },
+    3: { files: [["floor_wood_small", 88], ["floor_wood_small_dark", 12]], turn: false, tint: 1 },
+    5: { files: [["floor_dirt_small_A", 30], ["floor_dirt_small_B", 30], ["floor_dirt_small_C", 20], ["floor_dirt_small_D", 20]], turn: true, tint: 1 },
+  };
+  const WALLS: [string, number][] = [["wall", 86], ["wall_cracked", 14]];
+  const pickFile = (list: [string, number][], r: number): string => { let a = r * 100; for (const [f, w] of list) { if ((a -= w) < 0) return f; } return list[0][0]; };
+  const clearModelLayer = () => { for (const c of [...modelLayer.children]) { modelLayer.remove(c); const o = c as THREE.InstancedMesh & THREE.LineSegments; if (o.isInstancedMesh) o.dispose(); else { o.geometry?.dispose(); (o.material as THREE.Material)?.dispose(); } } };
+  const buildTerrainModels = (m: MapDef) => {
+    clearModelLayer();
+    const t = m.terrain; if (!t || !P.models) return;
+    const { cols, rows } = m; const walls = new Map<string, { mat: THREE.Matrix4; tint: number }[]>(); const floors = new Map<string, { mat: THREE.Matrix4; tint: number }[]>();
+    const put = (g: Map<string, { mat: THREE.Matrix4; tint: number }[]>, f: string, mat: THREE.Matrix4, tint: number) => { const a = g.get(f) ?? []; a.push({ mat, tint }); g.set(f, a); };
+    const rnd = (x: number, y: number, k: number) => { let h = Math.imul(x * 73856093 ^ y * 19349663 ^ k * 83492791, 2654435761); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+    const D = new THREE.Object3D(); const grid: number[] = [];
+    const sizeOfFile = (f: string) => modelParts(`dungeon/${f}.glb`)?.size ?? null;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const i = y * cols + x, id = t.mat[i]; if (id === 0) continue;
+      const top = topY(id, t.h[i]);
+      if (id === 13) { // muro de ladrillo: una pieza de pared en cada cara que da a un suelo
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+          const ni = ny * cols + nx, nm = t.mat[ni]; if (isWallMat(nm)) continue;
+          const y0 = Math.max(nm === 0 ? 0 : topY(nm, t.h[ni]), 0), hh = top - y0 - 0.004; if (hh < 0.12) continue;
+          const f = pickFile(WALLS, rnd(x, y, dx * 3 + dy + 7)), sz = sizeOfFile(f) ?? { x: 4, y: 4, z: 1 };
+          D.position.set(x + 0.5 + dx * (0.5 + 0.004 - 0.15), y0, y + 0.5 + dy * (0.5 + 0.004 - 0.15));
+          D.rotation.set(0, Math.atan2(dx, dy), 0); D.scale.set(1 / sz.x, hh / sz.y, 0.3 / sz.z); D.updateMatrix();
+          put(walls, f, D.matrix.clone(), 0.9 + rnd(x, y, 3) * 0.2);
+        }
+        continue;
+      }
+      const fl = FLOORS[id]; if (!fl) continue;
+      const f = pickFile(fl.files, rnd(x, y, 11)), sz = sizeOfFile(f) ?? { x: 2, y: 0.15, z: 2 }, s = 1 / Math.max(sz.x, sz.z);
+      D.position.set(x + 0.5, top + 0.003 - sz.y * s, y + 0.5); D.rotation.set(0, fl.turn ? Math.floor(rnd(x, y, 5) * 4) * Math.PI / 2 : 0, 0); D.scale.setScalar(s); D.updateMatrix();
+      put(floors, f, D.matrix.clone(), fl.tint * (0.92 + rnd(x, y, 9) * 0.16));
+      if (m.showGrid) { const e = top + 0.009; grid.push(x, e, y, x + 1, e, y, x + 1, e, y, x + 1, e, y + 1, x + 1, e, y + 1, x, e, y + 1, x, e, y + 1, x, e, y); }
+    }
+    const col = new THREE.Color();
+    const make = (g: Map<string, { mat: THREE.Matrix4; tint: number }[]>) => {
+      for (const [f, list] of g) {
+        const mp = modelParts(`dungeon/${f}.glb`); if (!mp) continue; // aún cargando: al llegar, se reconstruye
+        for (const part of mp.parts) {
+          const im = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+          list.forEach((it, k) => { im.setMatrixAt(k, it.mat); im.setColorAt(k, col.setRGB(it.tint, it.tint, it.tint)); });
+          im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = false;
+          im.castShadow = false; im.receiveShadow = true; modelLayer.add(im);
+        }
+      }
+    };
+    // Los modelos que faltan por cargar se piden ya; mientras tanto se ve el terreno de cajas.
+    for (const f of new Set([...Object.values(FLOORS).flatMap((fl) => fl.files.map(([n]) => n)), ...WALLS.map(([n]) => n)])) ensureModel(`dungeon/${f}.glb`);
+    make(walls); make(floors);
+    if (grid.length) {
+      const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(grid, 3));
+      const ln = new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false })); ln.frustumCulled = false; modelLayer.add(ln);
+    }
+    mark();
+  };
+  const scheduleModelBuild = () => { if (modelTimer) return; modelTimer = window.setTimeout(() => { modelTimer = 0; if (curMap?.terrain) buildTerrainModels(curMap); }, 60); };
+  const clearTerrain = () => { clearModelLayer(); curMap = null; for (const c of [...terrainLayer.children]) { terrainLayer.remove(c); const im = c as THREE.InstancedMesh; (Array.isArray(im.material) ? im.material : [im.material]).forEach((x) => x.dispose()); im.geometry.dispose(); im.dispose?.(); } terrainHits = []; };
   const buildTerrain = (m: MapDef) => {
     clearTerrain();
     if (!m.terrain) { mark(); return; }
@@ -271,6 +336,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       const k = `${id}|${v}`; const b = buckets.get(k) ?? { id, v, cells: [] }; b.cells.push(i); buckets.set(k, b);
     }
     const geo = new THREE.BoxGeometry(1, 1, 1); const dummy = new THREE.Object3D(); const col = new THREE.Color();
+    curMap = m;
     for (const { id, v, cells } of buckets.values()) {
       const mt = matOf(id);
       const top = matTexture(mt, m.showGrid, v);
@@ -290,6 +356,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       terrainLayer.add(im); terrainHits.push({ mesh: im, cells });
     }
     if (P.relief) addContactShadows(m);
+    buildTerrainModels(m);
     if (fogMesh) fogMesh.position.y = maxTop(t) + 0.04;
     mark();
   };
@@ -858,7 +925,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   // ---------------------------------------------------------------- bucle, tamaño y API
   let updateQueued = false;
   const scheduleUpdate = () => { if (updateQueued) return; updateQueued = true; queueMicrotask(() => { updateQueued = false; if (!disposed) api.update(); }); };
-  const unsubModels = onModelsLoaded(() => { featKey = ""; scheduleUpdate(); }); // al llegar un modelo, se reconstruyen los objetos
+  const unsubModels = onModelsLoaded(() => { featKey = ""; scheduleUpdate(); scheduleModelBuild(); }); // al llegar un modelo, se reconstruyen los objetos
 
   const resize = () => {
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
@@ -945,7 +1012,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       else { camera.position.sub(controls.target).multiplyScalar(action === "in" ? 0.8 : 1.25).add(controls.target); controls.update(); markCam(); }
     },
     dispose() {
-      unsubCam(); unsubQuality(); unsubModels();
+      unsubCam(); unsubQuality(); unsubModels(); if (modelTimer) clearTimeout(modelTimer); clearModelLayer();
       disposed = true; cancelAnimationFrame(raf); ro.disconnect();
       host.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey); endGesture();
       controls.dispose(); groundTex?.dispose();
