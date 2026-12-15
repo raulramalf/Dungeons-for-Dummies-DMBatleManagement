@@ -126,14 +126,13 @@ function ConnectionTab({ onConnected }: { onConnected: () => void }) {
 // ------------------------------------------------------------------ Importar
 
 const MODES: { id: InitiativeMode; label: string }[] = [
-  { id: "roll", label: "Tirar d20 + modificador" },
   { id: "mod", label: "Solo el modificador" },
   { id: "zero", label: "Dejar en 0 (la escribo yo)" },
 ];
 
 function ImportTab({ campaigns, campaignsError, onReload }: { campaigns: WebCampaignSummary[] | null; campaignsError: string; onReload: () => void }) {
   const [source, setSource] = useState<"bestiary" | "characters" | "campaign">("bestiary");
-  const [mode, setMode] = useState<InitiativeMode>("roll");
+  const [mode, setMode] = useState<InitiativeMode>("mod");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const addCombatant = useBattle((s) => s.addCombatant);

@@ -11,6 +11,9 @@ export const MAX_DICE = 50, MAX_SIDES = 1000;
 const ABILITIES: Record<string, string> = { fue: "Fuerza", des: "Destreza", con: "Constitución", int: "Inteligencia", sab: "Sabiduría", car: "Carisma" };
 const abilityOf = (w: string) => ABILITIES[w.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").slice(0, 3)] ?? w;
 
+// Habilidades de la ficha («Atletismo +5», «Percepción +3»), con la iniciativa: tiran un d20 con ese bonificador.
+const SKILLS = "Atletismo|Acrobacias|Sigilo|Prestidigitaci[oó]n|Arcana|Historia|Investigaci[oó]n|Naturaleza|Religi[oó]n|Medicina|Percepci[oó]n|Perspicacia|Supervivencia|Trato con animales|Enga[ñn]o|Intimidaci[oó]n|Actuaci[oó]n|Persuasi[oó]n|Iniciativa";
+
 const SIGN = String.raw`[+\-−]\s?\d{1,2}`;
 const END = String.raw`(?=\s*(?:al ataque|al impacto|para (?:impactar|golpear|atacar)|to hit|contra (?:la )?CA|vs\.? ?CA|·|,|;|\.|\)|$))`;
 // 1) dados «2d8+4»  2) característica «Des +3» (salvación o habilidad)
@@ -18,9 +21,14 @@ const END = String.raw`(?=\s*(?:al ataque|al impacto|para (?:impactar|golpear|at
 const RE = new RegExp(
   String.raw`(?<dn>\d{1,2})\s*d\s*(?<ds>\d{1,4})(?:\s*(?<sg>[+\-−])\s*(?<dm>\d{1,3}))?` +
   String.raw`|\b(?<ab>Fue(?:rza)?|Des(?:treza)?|Con(?:stituci[oó]n)?|Int(?:eligencia)?|Sab(?:idur[ií]a)?|Car(?:isma)?)\b\.?\s*(?<abm>${SIGN})\b` +
+  // «FUE 17 (+3)»: la puntuación seguida de su modificador entre paréntesis (sección «Características»).
+  String.raw`|\b(?<ab2>Fue|Des|Con|Int|Sab|Car)\s+\d{1,2}\s*\((?<ab2m>${SIGN})\)` +
+  // «Competencia +2» es un dato, no una tirada: se reconoce solo para no convertirlo en bonificador de ataque.
+  String.raw`|\b(?<nr>Competencia)\s*${SIGN}` +
+  String.raw`|(?<![\p{L}])(?<sk>${SKILLS})\s*(?<skm>${SIGN})\b` +
   String.raw`|(?<![\dd])(?<atk>${SIGN})${END}` +
   String.raw`|(?<=(?:ataque|impactar|golpear|bonificador)[^+\-−\d\n]{0,40})(?<atk2>${SIGN})`,
-  "gim",
+  "gimu",
 );
 
 const num = (s: string) => Number(s.replace(/\s/g, "").replace("−", "-"));
@@ -39,6 +47,10 @@ export function tokenize(text: string): Seg[] {
       if (n >= 1 && n <= MAX_DICE && d >= 2 && d <= MAX_SIDES) roll = { kind: "damage", n, d, mod };
     } else if (g.ab !== undefined) {
       roll = { kind: "check", n: 1, d: 20, mod: num(g.abm), label: abilityOf(g.ab) };
+    } else if (g.ab2 !== undefined) {
+      roll = { kind: "check", n: 1, d: 20, mod: num(g.ab2m), label: abilityOf(g.ab2) };
+    } else if (g.sk !== undefined) {
+      roll = { kind: "check", n: 1, d: 20, mod: num(g.skm), label: g.sk.charAt(0).toUpperCase() + g.sk.slice(1) };
     } else if (g.atk !== undefined || g.atk2 !== undefined) {
       roll = { kind: "attack", n: 1, d: 20, mod: num((g.atk ?? g.atk2)!) };
     }

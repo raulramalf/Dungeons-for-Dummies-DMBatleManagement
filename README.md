@@ -263,3 +263,9 @@ En **Archivo → Conectar con la web → Importar** hay tres orígenes: **Enemig
 - **Dados libres:** d4, d6, d8, d10, d12, d20 y d100 con número de dados y modificador (**Combate → Tirar dados…**).
 - **Iniciativa:** **Combate → Tirar iniciativa de todos / de los enemigos** vuelve a tirar d20 + el modificador guardado al importar de la web (los creados a mano usan 0).
 - **Registro:** los ataques con objetivo y el daño aplicado se anotan solos; «Anotar todo» añade el resto. Las anotaciones no entran en el deshacer.
+
+## Importar personajes: estadísticas completas e iniciativa fija
+
+- **Estadísticas:** al importar un personaje de la web, su ficha de consulta trae las seis características con su modificador, las salvaciones y las habilidades con el bonificador ya sumado (la competencia incluida, marcada con `*`), la CA, la iniciativa, la velocidad, la competencia y los idiomas. «FUE 17 (+3)», «Fue +5» y «Atletismo +5» son botones de dado (d20 con ese bonificador).
+- **Iniciativa:** la importación ya no tira dados. Por defecto usa solo el modificador, o 0 si prefieres escribirla tú. La tirada aleatoria sigue en **Combate → Tirar iniciativa**.
+- Requiere la versión de la web con las estadísticas en la API (`ApiPresenter::estadisticas`).

@@ -89,4 +89,22 @@ describe("impacto contra la CA", () => {
     expect(hitOf({ total: 2, nat: 20 }, 30)).toBe("crit");
     expect(hitOf({ total: 30, nat: 1 }, 5)).toBe("miss");
   });
+
+  it("las habilidades de la ficha («Percepción +3*») y la iniciativa son tiradas de d20", () => {
+    const texto = "Atletismo +5* · Percepción +3* · Sigilo +1 · Trato con animales -1 · Iniciativa +1";
+    const rolls = tokenize(texto).flatMap((s) => (s.roll ? [s.roll] : []));
+    expect(rolls.map((r) => [r.label, r.mod])).toEqual([
+      ["Atletismo", 5], ["Percepción", 3], ["Sigilo", 1], ["Trato con animales", -1], ["Iniciativa", 1],
+    ]);
+    expect(rolls.every((r) => r.kind === "check" && r.d === 20)).toBe(true);
+  });
+
+  it("la ficha completa de un personaje solo marca como tirada lo que lo es", () => {
+    const sec = "FUE 17 (+3) · DES 12 (+1) · CON 15 (+2) · INT 8 (-1) · SAB 12 (+1) · CAR 10 (+0)";
+    const car = tokenize(sec).flatMap((s) => (s.roll ? [s.roll] : [])); // «FUE 17 (+3)»: tira un d20 con el modificador
+    expect(car.map((r) => [r.label, r.mod])).toEqual([["Fuerza", 3], ["Destreza", 1], ["Constitución", 2], ["Inteligencia", -1], ["Sabiduría", 1], ["Carisma", 0]]);
+    const sal = tokenize("Fue +5* · Des +1 · Con +4* · Int -1 · Sab +1 · Car +0").filter((s) => s.roll);
+    expect(sal).toHaveLength(6);
+    expect(tokenize("Competencia +2 · CA 15").filter((s) => s.roll)).toHaveLength(0);
+  });
 });
