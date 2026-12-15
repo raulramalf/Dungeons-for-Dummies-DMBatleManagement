@@ -5,7 +5,7 @@ import { duplicateCharacters, hpPayload, linkedPcs } from "../api/hpSync";
 import { normalizeBaseUrl, resolveImageUrl } from "../api/url";
 import { buildChronicle } from "../api/chronicle";
 import { characterItem, enemyItem, planCombatants, type ImportItem, type InitiativeMode } from "../api/importPlan";
-import { copyPortraits } from "../api/portraits";
+import { copyPortraitsReport, explainFails } from "../api/portraits";
 import type { WebCampaign, WebCampaignSummary, WebCharacter, WebEnemy } from "../api/types";
 import { useBattle } from "../state/store";
 import { Icon } from "./Icon";
@@ -162,11 +162,13 @@ function ImportTab({ campaigns, campaignsError, onReload }: { campaigns: WebCamp
       const base = useWeb.getState().baseUrl;
       const withUrl = items.map((i) => ({ ...i, imageUrl: resolveImageUrl(base, i.imageUrl) }));
       const urls = withUrl.flatMap((i) => (i.imageUrl ? [i.imageUrl] : []));
-      const keys = await copyPortraits(urls);
+      const report = await copyPortraitsReport(urls);
+      const keys: Record<string, string | null> = Object.fromEntries(Object.entries(report).map(([u, r]) => [u, "key" in r ? r.key : null]));
       const failed = Object.values(keys).filter((k) => k === null).length;
+      const why = explainFails(Object.values(report));
       const planned = planCombatants(withUrl, useBattle.getState().combatants.map((c) => c.name), mode, keys);
       planned.forEach((c) => addCombatant(c));
-      setMsg({ kind: "ok", text: `Añadidos ${planned.length} combatientes${failed ? `. ${failed} ${failed === 1 ? "imagen no se pudo copiar" : "imágenes no se pudieron copiar"}` : ""}.` });
+      setMsg({ kind: "ok", text: `Añadidos ${planned.length} combatientes${failed ? `. ${failed} ${failed === 1 ? "imagen no se pudo copiar" : "imágenes no se pudieron copiar"}${why ? ` (${why})` : ""}` : ""}.` });
     } catch (e) { setMsg({ kind: "error", text: errText(e) }); } finally { setBusy(false); }
   };
 
