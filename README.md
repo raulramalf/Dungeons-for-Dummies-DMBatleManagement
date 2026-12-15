@@ -63,7 +63,8 @@ npm run build      # typecheck + build de producción
   madera, hierba, tierra, arena, agua, lava, nieve, alfombra, mármol, adoquín, muro) y **altura** (−4 a +12 niveles; cada nivel es medio paso
   de casilla): tarimas, escalones, fosos y muros reales en 3D. Herramientas: Suelo, Altura, Muro, Borrar; formas: pincel, rectángulo, marco y bote;
   deshacer y rehacer por trazo. **Plantas**: «＋ Planta arriba» y «＋ Sótano» crean mapas enlazados del mismo edificio; una **escalera** puede
-  llevar a otra planta (un toque con «Mover» y los jugadores la siguen). **Objetos**: puertas (también **dobles**), trampillas, cofres, rejas y
+  llevar a otra planta: al tocarla, **las fichas que están encima viajan con ella** y aparecen junto a la escalera de vuelta (o en la misma casilla);
+  los jugadores la siguen. Cualquier ficha se puede enviar a otra planta del edificio con el selector ↕ de «En el mapa». **Objetos**: puertas (también **dobles**), trampillas, cofres, rejas y
   mobiliario (columna, mesa, silla, barril, caja, árbol, arbusto, roca, cama, estantería, estatua, altar, brasero, pozo, alfombra, escalera) con tamaño y giro;
   cualquiera se puede marcar **oculto a los jugadores** (el DM lo ve en fantasma). Todo va en la exportación (con ids nuevos al importar).
 - **Pantalla de jugadores en otra ventana** («📺 Jugadores»): abre `?view=players` en una ventana aparte, que arrastras a la tele o al

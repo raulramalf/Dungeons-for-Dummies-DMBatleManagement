@@ -10,6 +10,7 @@ import { DefaultMapsDialog } from "./DefaultMapsDialog";
 import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Room } from "../state/defaultMaps";
 import { DECOR_KINDS, FEATURE_ICON, FEATURE_LABEL, MAX_DECOR_SIDE, MAX_FEATURE_LEN, OPEN_KINDS, defaultFeatureName, featureAt, hasLength, isOpenable, isResizable, mapFeatures, placeRect } from "../state/features";
 import { useEditor, history } from "../state/editor";
+import { floorLabel, floorsOf } from "../state/floors";
 import { WALL, WALL_HEIGHT, VOID, floodIdx, idx, patchTerrain, rectBorderIdx, rectIdx } from "../state/terrain";
 import { drawTerrain } from "../state/terrainDraw";
 import { TerrainBar, FloorsBar } from "./MapEditor";
@@ -67,7 +68,7 @@ function useTerrainImage(map: MapDef | null): string | null {
  */
 export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const { maps, activeMapId, tokens, combatants, turnIndex,
-    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setRoomVisible, toggleFeature, addFeature, updateFeature, removeFeature, clearFeatures,
+    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setRoomVisible, toggleFeature, travelStairs, moveTokenToFloor, addFeature, updateFeature, removeFeature, clearFeatures,
     addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle();
   const map = maps.find((m) => m.id === activeMapId) ?? null;
   const bgImage = useMapImage(map?.imageKey ?? null);
@@ -123,6 +124,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
         .filter((t) => pointInArea(areaInCells(selected, map), t.x * map.cols, t.y * map.rows))
         .map((t) => combatants.find((c) => c.id === t.combatantId)?.name ?? "?")
     : [];
+  const floors = map ? floorsOf(maps, map) : [];
   const placed = new Set(mapTokens.map((t) => t.combatantId));
   const unplaced = combatants.filter((c) => !placed.has(c.id));
   const activeId = combatants[turnIndex]?.id;
@@ -173,7 +175,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const onToggleObj = (id: string) => {
     if (!map) return;
     const f = mapFeatures(map).find((x) => x.id === id);
-    if (f?.kind === "stairs") { if (f.link && maps.some((m) => m.id === f.link)) setActiveMap(f.link); return; }
+    if (f?.kind === "stairs") { if (f.link) travelStairs(map.id, id); return; }
     if (f && isOpenable(f.kind)) toggleFeature(map.id, id);
   };
 
@@ -504,7 +506,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
           </details>
 
           {map.sample || (map.features?.length ?? 0) > 0 ? (
-        <RoomsBar map={map} view3d={view === "3d" && gl} walls={walls} onWalls={chooseWalls} onFeature={(id) => toggleFeature(map.id, id)}
+        <RoomsBar map={map} view3d={view === "3d" && gl} walls={walls} onWalls={chooseWalls} onFeature={onToggleObj}
           onToggle={(r, visible) => setRoomVisible(map.id, r.cells.map(([x, y]) => `${x},${y}`), visible)} />
           ) : null}
 
@@ -530,6 +532,13 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                     return (
                       <li key={t.id} className="tray-row">
                         <span>{c?.name}</span>
+                        {floors.length > 1 && (
+                          <select className="floor-pick" value="" aria-label={`Mover a ${c?.name} a otra planta`} title="Mover a otra planta"
+                            onChange={(e) => { if (e.target.value) moveTokenToFloor(t.id, e.target.value); }}>
+                            <option value="">↕</option>
+                            {floors.filter((m) => m.id !== map.id).map((m) => <option key={m.id} value={m.id}>{floorLabel(m)} · {m.name}</option>)}
+                          </select>
+                        )}
                         <button className="btn-icon danger" onClick={() => removeToken(t.id)} aria-label={`Quitar ficha de ${c?.name}`}>✕</button>
                       </li>
                     );

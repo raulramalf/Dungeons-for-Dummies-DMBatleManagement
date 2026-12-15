@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { isPlayerView } from "../view";
 import { clampSize, resizeTerrain } from "./terrain";
 import { generateMap, type GenKind } from "./mapGen";
+import { cellCenter, cellOf, landingCell, tokensOn } from "./floors";
+import { mapFeatures } from "./features";
 import { brushCells, cellKey } from "./geometry";
 import type { Instance } from "./encounters";
 import type { ImportData } from "./transfer";
@@ -59,6 +61,10 @@ interface Actions {
   updateMap(id: string, patch: Partial<Omit<MapDef, "id">>): void;
   /** Crea un mapa editable (suelos, materiales y alturas por casilla) a partir de una plantilla generada. Devuelve su id. */
   createMap(o: { name: string; cols: number; rows: number; kind: GenKind; seed?: number; building?: Building }): string;
+  /** Lleva una ficha a otra planta del mismo edificio, junto a la escalera que vuelve (o en la misma casilla). Devuelve false si no se puede. */
+  moveTokenToFloor(tokenId: string, mapId: string): boolean;
+  /** Sube o baja por una escalera enlazada: las fichas que están sobre ella viajan a la otra planta y esa planta pasa a ser la activa. */
+  travelStairs(mapId: string, featureId: string): boolean;
   /** Sustituye el terreno de un mapa editable (el editor lo usa tras cada trazo). */
   setTerrain(mapId: string, terrain: Terrain): void;
   /** Añade una planta (arriba +1 o sótano -1) al edificio del mapa, del mismo tamaño y vacía. Devuelve su id. */
@@ -270,6 +276,32 @@ export const useBattle = create<BattleStore>()(
             activeMapId: id,
           }));
           return id;
+        },
+
+        moveTokenToFloor: (tokenId, mapId) => {
+          const s = get(), t = s.tokens.find((x) => x.id === tokenId);
+          const from = t && s.maps.find((m) => m.id === t.mapId), dest = s.maps.find((m) => m.id === mapId);
+          if (!t || !from || !dest || from.id === dest.id || !from.building || from.building.id !== dest.building?.id) return false;
+          const others = s.tokens.filter((x) => x.mapId === dest.id).map((x) => cellOf(dest, x));
+          const c = landingCell(dest, mapFeatures(dest), from.id, cellOf(from, t), others);
+          set({ tokens: s.tokens.map((x) => (x.id === tokenId ? { ...x, mapId: dest.id, ...cellCenter(dest, c) } : x)) });
+          return true;
+        },
+
+        travelStairs: (mapId, featureId) => {
+          const s = get(), from = s.maps.find((m) => m.id === mapId);
+          const f = from && mapFeatures(from).find((x) => x.id === featureId);
+          const dest = f?.link ? s.maps.find((m) => m.id === f.link) : undefined;
+          if (!from || !f || f.kind !== "stairs" || !dest || !from.building || from.building.id !== dest.building?.id) return false;
+          const travelers = tokensOn(s.tokens, from, f);
+          let tokens = s.tokens;
+          for (const t of travelers) {
+            const others = tokens.filter((x) => x.mapId === dest.id).map((x) => cellOf(dest, x));
+            const c = landingCell(dest, mapFeatures(dest), from.id, cellOf(from, t), others);
+            tokens = tokens.map((x) => (x.id === t.id ? { ...x, mapId: dest.id, ...cellCenter(dest, c) } : x));
+          }
+          set({ tokens, activeMapId: dest.id });
+          return true;
         },
 
         setTerrain: (mapId, terrain) =>
