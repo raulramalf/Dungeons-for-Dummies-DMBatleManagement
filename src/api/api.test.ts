@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeBaseUrl, resolveImageUrl } from "./url";
-import { parseBestiary, parseCampaign, parseCampaignList } from "./parse";
+import { parseBestiary, parseCampaign, parseCampaignList, parseCharacters } from "./parse";
 import { characterItem, enemyItem, planCombatants, rollInitiative } from "./importPlan";
 import { buildChronicle } from "./chronicle";
 import { duplicateCharacters, hpPayload, linkedPcs } from "./hpSync";
@@ -163,5 +163,25 @@ describe("PG finales → ficha de la web", () => {
     const file = buildExport(src, "all", {});
     expect(JSON.stringify(file)).not.toContain("characterId");
     expect(file.battle?.combatants[0].name).toBe("Thordak");
+  });
+});
+
+describe("personajes propios", () => {
+  const raw = { personajes: [
+    { id: 1, nombre: "Orlo", nivel: 2, pg_maximos: 12, pg_actuales: 12, ca: 11, campana_id: null },
+    { id: 2, nombre: "Thordak", nivel: 3, pg_maximos: 34, pg_actuales: 20, ca: 17, campana_id: 5 },
+    { id: "x", nombre: "roto" }, { id: 3, nombre: "" },
+  ] };
+  it("filtra entradas rotas y conserva la campaña", () => {
+    const l = parseCharacters(raw);
+    expect(l.map((c) => c.nombre)).toEqual(["Orlo", "Thordak"]);
+    expect(l[0].campanaId).toBeNull();
+    expect(l[1].campanaId).toBe(5);
+    expect(parseCharacters(null)).toEqual([]);
+  });
+  it("solo enlaza con la ficha si pertenece a una campaña", () => {
+    const [orlo, thordak] = parseCharacters(raw);
+    expect(characterItem(orlo).web).toBeUndefined();
+    expect(characterItem(thordak).web).toEqual({ campaignId: 5, characterId: 2 });
   });
 });

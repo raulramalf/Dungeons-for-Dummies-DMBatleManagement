@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { ApiError, request } from "./client";
-import { parseBestiary, parseCampaign, parseCampaignList } from "./parse";
-import type { WebCampaign, WebCampaignSummary, WebEnemy } from "./types";
+import { parseBestiary, parseCampaign, parseCampaignList, parseCharacters } from "./parse";
+import type { WebCampaign, WebCampaignSummary, WebCharacter, WebEnemy } from "./types";
 
 /**
  * Conexión con la web. El token vive solo en este dispositivo (nunca en los archivos de exportación)
@@ -66,6 +66,7 @@ export async function logout(): Promise<void> {
 }
 
 export const fetchBestiary = (): Promise<WebEnemy[]> => authed(async (b, t) => parseBestiary(await request(b, "/bestiario", { token: t })));
+export const fetchCharacters = (): Promise<WebCharacter[]> => authed(async (b, t) => parseCharacters(await request(b, "/personajes", { token: t })));
 export const fetchCampaigns = (): Promise<WebCampaignSummary[]> => authed(async (b, t) => parseCampaignList(await request(b, "/campanas", { token: t })));
 export const fetchCampaign = (id: number): Promise<WebCampaign> => authed(async (b, t) => {
   const c = parseCampaign(await request(b, `/campanas/${id}`, { token: t }));

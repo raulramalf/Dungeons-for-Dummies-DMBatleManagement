@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
-import { fetchBestiary, fetchCampaign, fetchCampaigns, isConnected, login, logout, createSession, appendChronicle, pushHp, useWeb } from "../api/connection";
+import { fetchBestiary, fetchCampaign, fetchCharacters, fetchCampaigns, isConnected, login, logout, createSession, appendChronicle, pushHp, useWeb } from "../api/connection";
 import { duplicateCharacters, hpPayload, linkedPcs } from "../api/hpSync";
 import { normalizeBaseUrl, resolveImageUrl } from "../api/url";
 import { buildChronicle } from "../api/chronicle";
 import { characterItem, enemyItem, planCombatants, type ImportItem, type InitiativeMode } from "../api/importPlan";
 import { copyPortraits } from "../api/portraits";
-import type { WebCampaign, WebCampaignSummary, WebEnemy } from "../api/types";
+import type { WebCampaign, WebCampaignSummary, WebCharacter, WebEnemy } from "../api/types";
 import { useBattle } from "../state/store";
 import { Icon } from "./Icon";
 
@@ -132,7 +132,7 @@ const MODES: { id: InitiativeMode; label: string }[] = [
 ];
 
 function ImportTab({ campaigns, campaignsError, onReload }: { campaigns: WebCampaignSummary[] | null; campaignsError: string; onReload: () => void }) {
-  const [source, setSource] = useState<"bestiary" | "campaign">("bestiary");
+  const [source, setSource] = useState<"bestiary" | "characters" | "campaign">("bestiary");
   const [mode, setMode] = useState<InitiativeMode>("roll");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
@@ -159,7 +159,8 @@ function ImportTab({ campaigns, campaignsError, onReload }: { campaigns: WebCamp
   return (
     <section>
       <div className="chips" role="tablist" aria-label="Origen">
-        <button className="chip" role="tab" aria-pressed={source === "bestiary"} onClick={() => { setSource("bestiary"); setMsg(null); }}>Mi bestiario</button>
+        <button className="chip" role="tab" aria-pressed={source === "bestiary"} onClick={() => { setSource("bestiary"); setMsg(null); }}>Enemigos (bestiario)</button>
+        <button className="chip" role="tab" aria-pressed={source === "characters"} onClick={() => { setSource("characters"); setMsg(null); }}>Personajes</button>
         <button className="chip" role="tab" aria-pressed={source === "campaign"} onClick={() => { setSource("campaign"); setMsg(null); }}>Una campaña</button>
       </div>
 
@@ -169,11 +170,49 @@ function ImportTab({ campaigns, campaignsError, onReload }: { campaigns: WebCamp
         </select>
       </label>
 
-      {source === "bestiary"
-        ? <BestiaryPicker busy={busy} onAdd={run} />
+      {source === "bestiary" ? <BestiaryPicker busy={busy} onAdd={run} />
+        : source === "characters" ? <CharacterPicker busy={busy} onAdd={run} existing={combatants.map((c) => c.name.toLowerCase())} />
         : <CampaignPicker busy={busy} campaigns={campaigns} error={campaignsError} onReload={onReload} onAdd={run} existing={combatants.map((c) => c.name.toLowerCase())} />}
       <Message msg={msg} />
     </section>
+  );
+}
+
+/** Todos los personajes que el DM puede usar: los suyos y los de las campañas que dirige. */
+function CharacterPicker({ busy, onAdd, existing }: { busy: boolean; onAdd: (items: ImportItem[]) => void; existing: string[] }) {
+  const [chars, setChars] = useState<WebCharacter[] | null>(null);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const load = useCallback(async () => {
+    setError(""); setChars(null);
+    try { setChars(await fetchCharacters()); } catch (e) { setError(errText(e)); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const shown = useMemo(() => (chars ?? []).filter((c) => c.nombre.toLowerCase().includes(query.trim().toLowerCase())), [chars, query]);
+  if (error) return <div><p role="alert" className="error">{error}</p><button className="btn" onClick={load}>Reintentar</button></div>;
+  if (!chars) return <p className="hint" role="status">Cargando personajes…</p>;
+  if (chars.length === 0) return <p className="empty">No tienes personajes en la web. Crea uno allí o únete a una campaña.</p>;
+  const chosen = chars.filter((c) => picked.has(c.id));
+  return (
+    <>
+      <input className="full" type="search" placeholder="Buscar personaje…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar personaje" />
+      <ul className="pick-list">
+        {shown.map((p) => (
+          <li key={p.id} className="pick-row">
+            <label className="pick-main check">
+              <input type="checkbox" checked={picked.has(p.id)} onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(p.id); else n.delete(p.id); setPicked(n); }} />
+              <span><strong>{p.nombre}</strong>{existing.includes(p.nombre.toLowerCase()) && <em> · ya en la batalla</em>}
+                <small>{[p.raza, p.clase].filter(Boolean).join(" ")} nv. {p.nivel} · {p.pgActuales}/{p.pgMaximos} PG · CA {p.ca}{p.campanaId ? "" : " · sin campaña (no devuelve PG)"}</small></span>
+            </label>
+          </li>
+        ))}
+        {shown.length === 0 && <li className="empty">Sin resultados.</li>}
+      </ul>
+      <button className="btn btn-primary" disabled={busy || chosen.length === 0} onClick={() => onAdd(chosen.map((c) => characterItem(c)))}>
+        {busy ? "Añadiendo…" : `Añadir a la batalla (${chosen.length})`}
+      </button>
+    </>
   );
 }
 

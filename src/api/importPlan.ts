@@ -19,12 +19,12 @@ export const enemyItem = (e: WebEnemy, count: number): ImportItem => ({
   name: e.nombre, kind: "enemy", hp: e.pg, maxHp: e.pg, tempHp: 0, ac: e.ca, initMod: e.iniciativa, imageUrl: e.imagenUrl, count,
 });
 
-export const characterItem = (c: WebCharacter, campaignId: number): ImportItem => {
+export const characterItem = (c: WebCharacter, campaignId: number | null = c.campanaId ?? null): ImportItem => {
   // Sin PG máximos en la ficha (personaje sin estadísticas) se usa 1 para no crear un combatiente roto.
   const maxHp = Math.max(1, c.pgMaximos);
   return {
     name: c.nombre, kind: "pc", maxHp, hp: Math.min(maxHp, c.pgActuales), tempHp: c.pgTemporales, ac: c.ca,
-    initMod: c.iniciativa, imageUrl: c.avatarUrl, count: 1, web: { campaignId, characterId: c.id },
+    initMod: c.iniciativa, imageUrl: c.avatarUrl, count: 1, ...(campaignId ? { web: { campaignId, characterId: c.id } } : {}),
   };
 };
 

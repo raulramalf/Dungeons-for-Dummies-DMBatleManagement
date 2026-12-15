@@ -38,6 +38,7 @@ export const parseCharacter = (r: Obj): WebCharacter | null => {
     pgMaximos: max, pgActuales: int(r.pg_actuales, 0, Math.max(max, 9999), 0), pgTemporales: int(r.pg_temporales, 0, 9999, 0),
     ca: int(r.ca, 0, 99, 10), iniciativa: int(r.iniciativa, -10, 20, 0),
     avatarUrl: typeof r.avatar_url === "string" ? r.avatar_url : null,
+    campanaId: idOf(r.campana_id) || null,
   };
 };
 
@@ -50,6 +51,10 @@ const compact = <T,>(xs: (T | null)[]): T[] => xs.filter((x): x is T => x !== nu
 
 export function parseBestiary(raw: unknown): WebEnemy[] {
   return compact(list(isObj(raw) ? raw.enemigos : [], 1000).map(parseEnemy));
+}
+
+export function parseCharacters(raw: unknown): WebCharacter[] {
+  return compact(list(isObj(raw) ? raw.personajes : [], 500).map(parseCharacter));
 }
 
 export function parseCampaignList(raw: unknown): WebCampaignSummary[] {

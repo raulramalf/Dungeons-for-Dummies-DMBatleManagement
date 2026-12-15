@@ -244,3 +244,6 @@ La pantalla de jugadores puede estar en **otro aparato** (una tele con navegador
 - **Zoom del mapa 2D:** botones, rueda, pellizco y teclas `+ − 0`; se desplaza arrastrando el fondo con «Mover».
 - **Medir:** dos toques (A y B) en 2D y 3D, o arrastrar. Modo «Radio de zona» cuenta las fichas dentro.
 - **Calidad del 3D:** Auto / Alta / Media / Baja (menú Vista o Ajustes). Auto baja sola si los fotogramas van lentos. Las sombras se recalculan solo cuando algo cambia.
+
+## Importar personajes y enemigos de la web
+En **Archivo → Conectar con la web → Importar** hay tres orígenes: **Enemigos (bestiario)**, **Personajes** (los tuyos y los de las campañas que diriges, con búsqueda) y **Una campaña** (sus personajes y los enemigos asignados). Un personaje que pertenece a una de tus campañas queda enlazado para devolverle sus PG al terminar; uno sin campaña se importa igual, pero no devuelve PG. Necesita `GET /api/v1/personajes` en la web.
