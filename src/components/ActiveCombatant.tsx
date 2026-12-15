@@ -5,6 +5,7 @@ import { HpBar } from "./HpBar";
 import { PortraitPicker } from "./Portrait";
 import { TokenLookDialog } from "./TokenLookDialog";
 import { Icon } from "./Icon";
+import { SheetView } from "./SheetView";
 
 export function ActiveCombatant() {
   const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait } = useBattle();
@@ -31,6 +32,7 @@ export function ActiveCombatant() {
         <span>Iniciativa <strong className="num">{c.initiative}</strong></span>
       </div>
       <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
+      <SheetView sheet={c.sheet} />
 
       <div className="hp-controls">
         <div className="quick">

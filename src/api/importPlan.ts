@@ -11,12 +11,14 @@ export interface ImportItem {
   initMod: number;
   imageUrl: string | null;
   count: number;
+  /** Ataques, rasgos… para consultar durante el combate. */
+  sheet?: { t: string; x: string }[];
   /** Personaje de campaña: de dónde viene, para poder devolverle los PG. */
   web?: { campaignId: number; characterId: number };
 }
 
 export const enemyItem = (e: WebEnemy, count: number): ImportItem => ({
-  name: e.nombre, kind: "enemy", hp: e.pg, maxHp: e.pg, tempHp: 0, ac: e.ca, initMod: e.iniciativa, imageUrl: e.imagenUrl, count,
+  name: e.nombre, kind: "enemy", hp: e.pg, maxHp: e.pg, tempHp: 0, ac: e.ca, initMod: e.iniciativa, imageUrl: e.imagenUrl, count, sheet: e.ficha,
 });
 
 export const characterItem = (c: WebCharacter, campaignId: number | null = c.campanaId ?? null): ImportItem => {
@@ -24,7 +26,7 @@ export const characterItem = (c: WebCharacter, campaignId: number | null = c.cam
   const maxHp = Math.max(1, c.pgMaximos);
   return {
     name: c.nombre, kind: "pc", maxHp, hp: Math.min(maxHp, c.pgActuales), tempHp: c.pgTemporales, ac: c.ca,
-    initMod: c.iniciativa, imageUrl: c.avatarUrl, count: 1, ...(campaignId ? { web: { campaignId, characterId: c.id } } : {}),
+    initMod: c.iniciativa, imageUrl: c.avatarUrl, count: 1, sheet: c.ficha, ...(campaignId ? { web: { campaignId, characterId: c.id } } : {}),
   };
 };
 
@@ -34,7 +36,7 @@ export const rollInitiative = (mode: InitiativeMode, mod: number, rng: () => num
   return Math.floor(rng() * 20) + 1 + mod;
 };
 
-type NewCombatant = Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "imageKey" | "web">>;
+type NewCombatant = Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "imageKey" | "web" | "sheet">>;
 
 /**
  * Convierte los elementos en combatientes: los duplicados se numeran («Goblin 1», «Goblin 2»…) y los que
@@ -66,6 +68,7 @@ export function planCombatants(
         hp: it.hp, maxHp: it.maxHp, tempHp: it.tempHp, ac: it.ac,
         imageKey: it.imageUrl ? (imageKeys[it.imageUrl] ?? null) : null,
         ...(it.web ? { web: it.web } : {}),
+        ...(it.sheet?.length ? { sheet: it.sheet } : {}),
       });
     }
   }

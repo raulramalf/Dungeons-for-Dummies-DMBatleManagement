@@ -153,3 +153,13 @@ describe("enlace de unión", () => {
     expect(normalizeCode(" ab cd-23 45 ")).toBe("ABCD2345");
   });
 });
+
+describe("ficha de consulta", () => {
+  it("no sale del dispositivo del DM", () => {
+    const c = { ...comb(), sheet: [{ t: "Acciones", x: "Maza +6" }], web: { campaignId: 1, characterId: 2 } } as Combatant;
+    const f = filterCombatant(c);
+    expect(f.sheet).toBeUndefined();
+    expect(f.web).toBeNull();
+    expect(JSON.stringify(f)).not.toContain("Maza");
+  });
+});

@@ -393,3 +393,17 @@ describe("tamaño de ficha e imagen", () => {
     expect(out).toMatchObject({ size: 3, imgScale: 2 });
   });
 });
+
+describe("ficha de consulta en el archivo", () => {
+  it("viaja con el combatiente y un archivo manipulado no puede colar basura", () => {
+    const s0 = src(); s0.combatants = [{ ...s0.combatants[1], sheet: [{ t: "Acciones", x: "Mordisco +4" }] }];
+    expect(roundtrip("battle", s0).data.battle!.combatants[0].sheet).toEqual([{ t: "Acciones", x: "Mordisco +4" }]);
+    const raw = JSON.parse(JSON.stringify(buildExport(s0, "battle", imgs)));
+    raw.battle.combatants[0].sheet = [{ t: "ok", x: "y".repeat(9000) }, { t: 1, x: "mal" }, "roto", ...Array.from({ length: 40 }, (_, i) => ({ t: `T${i}`, x: "z" }))];
+    const sh = parseImport(JSON.stringify(raw)).data.battle!.combatants[0].sheet!;
+    expect(sh).toHaveLength(12);
+    expect(sh[0].x).toHaveLength(1800);
+    raw.battle.combatants[0].sheet = "no es una lista";
+    expect("sheet" in parseImport(JSON.stringify(raw)).data.battle!.combatants[0]).toBe(false);
+  });
+});

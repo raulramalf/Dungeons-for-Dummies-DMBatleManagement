@@ -18,6 +18,8 @@ export interface Combatant {
   size?: number;
   /** Escala y desplazamiento de la imagen dentro de la ficha (1, 0, 0 por defecto). */
   imgScale?: number; imgX?: number; imgY?: number;
+  /** Ficha de consulta (ataques, rasgos…). Solo la ve el DM. */
+  sheet?: import("./sheet").Section[];
   /** Si viene de la ficha de una campaña en la web: permite devolverle los PG al terminar. Nunca se exporta. */
   web?: { campaignId: number; characterId: number } | null;
 }
@@ -138,6 +140,7 @@ export interface Template {
 export interface EncounterCombatant {
   name: string; kind: Kind; initiative: number; maxHp: number; ac: number; imageKey: string | null; revealed: boolean;
   size?: number; imgScale?: number; imgX?: number; imgY?: number;
+  sheet?: import("./sheet").Section[];
 }
 export type EncounterMap = Omit<MapDef, "id"> & {
   /** Fichas: índice en `combatants` y posición (fracción 0–1). */

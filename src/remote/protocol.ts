@@ -18,7 +18,8 @@ export function rawSnapshot(state: Raw): Raw {
 
 /** Un enemigo solo deja ver si está en pie; lo que no se ha revelado va como «???» y sin retrato. */
 export function filterCombatant(c: Combatant): Combatant {
-  let out: Combatant = c.web ? { ...c, web: null } : c;
+  // La ficha (ataques, rasgos) y el vínculo con la web son del DM: no salen de su dispositivo.
+  let out: Combatant = c.web || c.sheet ? { ...c, web: null, sheet: undefined } : c;
   if (c.kind === "enemy") out = { ...out, hp: c.hp > 0 ? 1 : 0, maxHp: 1, tempHp: 0, ac: 0 };
   if (!c.revealed) out = { ...out, name: "???", imageKey: null };
   return out;

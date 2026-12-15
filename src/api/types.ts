@@ -5,6 +5,7 @@ export interface WebEnemy {
   esBoss: boolean; imagenUrl: string | null;
   /** Solo en enemigos asignados a una campaña. */
   notasDm?: string | null;
+  ficha?: { t: string; x: string }[];
 }
 export interface WebCharacter {
   id: number; nombre: string; clase: string; raza: string; nivel: number;
@@ -12,6 +13,7 @@ export interface WebCharacter {
   avatarUrl: string | null;
   /** Campaña (que dirige el DM) a la que pertenece, si procede: permite devolverle los PG. */
   campanaId?: number | null;
+  ficha?: { t: string; x: string }[];
 }
 export interface WebSession { id: number; numero: number; titulo: string; estado: string }
 export interface WebCampaignSummary { id: number; nombre: string; estado: string; personajes: number; enemigos: number; sesiones: number }

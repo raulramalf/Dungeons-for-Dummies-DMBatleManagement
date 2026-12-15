@@ -31,7 +31,7 @@ export interface Battle {
 }
 
 interface Actions {
-  addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed" | "imageKey" | "web">>): void;
+  addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed" | "imageKey" | "web" | "sheet">>): void;
   removeCombatant(id: string): void;
   setInitiative(id: string, value: number): void;
   damage(id: string, amount: number): void;

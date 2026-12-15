@@ -247,3 +247,5 @@ La pantalla de jugadores puede estar en **otro aparato** (una tele con navegador
 
 ## Importar personajes y enemigos de la web
 En **Archivo → Conectar con la web → Importar** hay tres orígenes: **Enemigos (bestiario)**, **Personajes** (los tuyos y los de las campañas que diriges, con búsqueda) y **Una campaña** (sus personajes y los enemigos asignados). Un personaje que pertenece a una de tus campañas queda enlazado para devolverle sus PG al terminar; uno sin campaña se importa igual, pero no devuelve PG. Necesita `GET /api/v1/personajes` en la web.
+
+**Ataques y rasgos:** al importar, cada combatiente trae su ficha de consulta. Enemigos: rasgos especiales, acciones, acciones adicionales, reacciones, acciones legendarias, resistencias, inmunidades, vulnerabilidades y sentidos. Personajes: ataques, trucos y dotes. Se ve en el panel del combatiente activo (plegable) y con el icono de pergamino de cada fila de la iniciativa. Es solo del DM: no se envía a la ventana de jugadores ni a otro dispositivo. Viaja en los archivos de exportación y en los encuentros guardados.

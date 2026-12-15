@@ -185,3 +185,24 @@ describe("personajes propios", () => {
     expect(characterItem(thordak).web).toEqual({ campaignId: 5, characterId: 2 });
   });
 });
+
+describe("ficha de ataques y rasgos", () => {
+  it("llega a la batalla como secciones saneadas", () => {
+    const [e] = parseBestiary({ enemigos: [{ id: 1, nombre: "Ogro", pg: 59, ca: 11, ficha: [
+      { t: "Acciones", x: "Maza. +6, 2d8+4" }, { t: "", x: "sin título" }, { t: "Vacía", x: "  " }, { t: 5, x: "malo" }, "roto",
+    ] }] });
+    expect(e.ficha).toEqual([{ t: "Acciones", x: "Maza. +6, 2d8+4" }]);
+    const [c] = planCombatants([enemyItem(e, 1)], [], "zero", {});
+    expect(c.sheet).toEqual([{ t: "Acciones", x: "Maza. +6, 2d8+4" }]);
+  });
+  it("sin ficha no añade la clave", () => {
+    const [e] = parseBestiary({ enemigos: [{ id: 2, nombre: "Rata", pg: 1, ca: 10 }] });
+    const [c] = planCombatants([enemyItem(e, 1)], [], "zero", {});
+    expect("sheet" in c).toBe(false);
+  });
+  it("acota el número de secciones y su tamaño", () => {
+    const [e] = parseBestiary({ enemigos: [{ id: 3, nombre: "X", pg: 1, ficha: Array.from({ length: 30 }, (_, i) => ({ t: `T${i}`, x: "y".repeat(5000) })) }] });
+    expect(e.ficha).toHaveLength(12);
+    expect(e.ficha![0].x).toHaveLength(1800);
+  });
+});

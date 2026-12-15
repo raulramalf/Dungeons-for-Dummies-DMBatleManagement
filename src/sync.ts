@@ -48,7 +48,8 @@ function snapshot() {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(useBattle.getState())) {
     if (typeof v === "function" || k === "past" || k === "log" || k === "modules") continue;
-    out[k] = v;
+    // La ficha de consulta (ataques, rasgos…) es solo del DM.
+    out[k] = k === "combatants" && Array.isArray(v) ? v.map((c) => (c && c.sheet ? { ...c, sheet: undefined } : c)) : v;
   }
   return out;
 }

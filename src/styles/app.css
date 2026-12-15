@@ -639,3 +639,9 @@ body { font-size: .9375rem; letter-spacing: 0; }
 .mb-chk { color: var(--c-oro); width: 1rem; }
 .mb-pop > .btn { margin-top: .3rem; }
 @media (max-width: 700px) { .mb-btn { padding: 0 .5rem; } .mb-pop { position: fixed; left: .5rem; right: .5rem; top: auto; max-width: none; } }
+
+/* Ficha de consulta (ataques, rasgos…) */
+.sheet { display: grid; gap: .3rem; margin: .5rem 0; }
+.sheet details { background: var(--c-superficie-2, rgba(255,255,255,.04)); border: 1px solid var(--c-superficie-3); border-radius: 8px; padding: .1rem .6rem; }
+.sheet summary { cursor: pointer; min-height: var(--tap, 40px); display: flex; align-items: center; font-weight: 600; }
+.sheet p { margin: 0 0 .6rem; white-space: pre-wrap; font-size: .92rem; line-height: 1.45; }

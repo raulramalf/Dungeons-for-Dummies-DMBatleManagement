@@ -1,3 +1,4 @@
+import { cleanSheet } from "../state/sheet";
 import type { WebCampaign, WebCampaignSummary, WebCharacter, WebEnemy, WebSession } from "./types";
 
 /**
@@ -25,6 +26,7 @@ export const parseEnemy = (r: Obj): WebEnemy | null => {
     pg: int(r.pg, 1, 9999, 1), ca: int(r.ca, 0, 99, 10), iniciativa: int(r.iniciativa, -10, 20, 0),
     esBoss: r.es_boss === true, imagenUrl: typeof r.imagen_url === "string" ? r.imagen_url : null,
     notasDm: typeof r.notas_dm === "string" ? r.notas_dm.slice(0, 500) : null,
+    ficha: cleanSheet(r.ficha),
   };
 };
 
@@ -39,6 +41,7 @@ export const parseCharacter = (r: Obj): WebCharacter | null => {
     ca: int(r.ca, 0, 99, 10), iniciativa: int(r.iniciativa, -10, 20, 0),
     avatarUrl: typeof r.avatar_url === "string" ? r.avatar_url : null,
     campanaId: idOf(r.campana_id) || null,
+    ficha: cleanSheet(r.ficha),
   };
 };
 
