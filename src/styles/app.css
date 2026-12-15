@@ -72,11 +72,19 @@ textarea { padding: .6rem .7rem; resize: vertical; }
   text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0 0 .5rem;
 }
 
-.initiative { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .4rem; }
+.initiative { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; }
 .init-row {
-  display: flex; align-items: center; gap: .6rem; padding: .4rem .6rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .2rem; padding: .35rem .4rem; min-width: 0;
   background: var(--c-superficie-2); border-radius: 10px; border-left: 4px solid var(--c-superficie-3);
 }
+/* Los controles no se encogen; el nombre sí (con puntos suspensivos), así la fila nunca ensancha el panel. */
+.init-row > .btn-icon, .init-row > .init-ac, .init-row > .init-input { flex: 0 0 auto; }
+.init-row > .btn-icon { min-width: max(26px, 1.7rem); width: max(26px, 1.7rem); height: max(26px, 1.7rem); padding: 0; justify-content: center; }
+.init-row > .init-ac { font-size: .8rem; }
+.init-row > .avatar { width: 34px; height: 34px; min-width: 34px; font-size: .75rem; flex: 0 0 auto; }
+.init-row > .init-input { width: 2.6ch; min-width: 32px; height: 34px; font-size: 1.15rem; }
+/* El nombre ocupa el resto; si no caben todos los controles en una línea, bajan a la siguiente en lugar de salirse. */
+.init-row > .init-main { flex: 1 1 0; min-width: 4.5ch; }
 .init-row.kind-enemy { border-left-color: var(--c-rojo-claro); }
 .init-row.kind-pc { border-left-color: var(--c-verde-claro); }
 .init-row.kind-ally { border-left-color: var(--c-arcano-claro); }
@@ -256,7 +264,7 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 
 /* ---- Iniciativa editable ---- */
 .init-input {
-  width: 3.2ch; min-width: 44px; height: 44px; padding: 0; text-align: center; border-color: transparent; background: transparent;
+  width: 3ch; min-width: 36px; height: 38px; padding: 0; text-align: center; border-color: transparent; background: transparent;
   font-size: 1.3rem; font-weight: 700; color: var(--c-oro-claro);
 }
 .init-input:hover, .init-input:focus { background: var(--c-fondo-alt); border-color: var(--c-superficie-3); }
@@ -429,7 +437,9 @@ html.players-root, html.players-root body { background: #000; overflow: hidden; 
 .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: .75rem; padding: .75rem; overflow: auto; align-items: start; }
 .workspace.single { grid-template-columns: minmax(0, 1fr); }
 .workspace .col-map { grid-column: auto; padding: .6rem; overflow: visible; }
-.side { display: flex; flex-direction: column; gap: .75rem; position: sticky; top: 0; max-height: calc(100dvh - var(--top-h, 8.5rem) - 1.5rem); overflow: auto; min-width: 0; }
+.side { display: flex; flex-direction: column; gap: .75rem; position: sticky; top: 0; max-height: calc(100dvh - var(--top-h, 8.5rem) - 1.5rem); overflow-y: auto; overflow-x: hidden; min-width: 0; }
+.side > *, .side .card { min-width: 0; max-width: 100%; }
+.side .chips, .side .cond-grid, .side .quick, .side .dmg-row { flex-wrap: wrap; }
 /* Cada tarjeta conserva su altura: si no caben, el panel se desplaza en vez de comprimirlas y pisarse. */
 .side > * { flex: 0 0 auto; }
 .side .card { overflow: visible; }

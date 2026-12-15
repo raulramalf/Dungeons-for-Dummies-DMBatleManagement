@@ -11,7 +11,7 @@ export function SheetView({ sheet, open = false, who = "" }: { sheet?: Section[]
   return (
     <div className="sheet">
       {sheet.map((s, i) => (
-        <details key={i} open={open || (/acciones|ataques/i.test(s.t) && i < 2)}>
+        <details key={i} open={open || /caracter|salvaci|habilidad|combate|acciones|ataques/i.test(s.t)}>
           <summary>{s.t}</summary>
           <DiceText text={s.x} who={who} />
         </details>
