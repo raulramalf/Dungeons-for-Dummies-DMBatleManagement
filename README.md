@@ -200,3 +200,12 @@ que leen los jugadores.
 - **Cómo se convierten:** el suelo sale de mirar de qué color está pintada cada casilla del ejemplo y se pasa al material más parecido (con una lista de materiales posibles por mapa). Las salas del ejemplo marcan dónde hay suelo; lo de alrededor queda como muro o vacío. Las piezas con volumen (pilares, mesas, barriles, árboles…) pasan a ser objetos.
 - **Mapas antiguos:** un mapa de ejemplo que ya tuvieras en la batalla muestra el botón «Hacer editable». Conserva fichas, niebla, puertas abiertas y tus objetos.
 - **Exportar e importar:** las salas del mapa viajan en el archivo (con límites y saneado).
+
+## Presets de castillo, cripta y templo
+
+Se eligen en «＋ Mapa → Nuevo mapa editable». Cada uno es un mapa de terreno normal (se edita, se le añaden plantas…) y «Otro distinto» cambia los detalles con otra semilla.
+
+- **Castillo (56×44, mín. 44×34):** foso con puente de madera, portón con rastrillo, muralla con cuatro torres con estancia y puerta, patio de armas con pozo y puestos, y un torreón con sala del trono (estrado en dos niveles), armería y biblioteca.
+- **Cripta (44×36, mín. 30×28):** nave con alfombra y columnas, reja al sepulcro, criptas laterales con sarcófagos, estatuas y ofrendas, una puerta secreta oculta (la ves tú; los jugadores no) y la cámara del señor con estrado, tesoro oculto y un pozo a la cripta inferior.
+- **Templo (48×36, mín. 40×28):** pórtico con columnas, nave con alfombra, bancos y estatuas, pilas de agua, ábside con altar en tres niveles, sacristía y archivo, y jardín alrededor.
+- Por debajo del tamaño mínimo se crea una sala en su lugar.

@@ -4,7 +4,7 @@ import { VOID, WALL, WALL_HEIGHT, clampSize, emptyTerrain, idx, patchTerrain, re
 import { fitRect, isResizable } from "./features";
 
 /** Mapas de partida del editor, generados por código y con semilla: el mismo tamaño y semilla dan siempre el mismo mapa. */
-export type GenKind = "blank" | "room" | "dungeon" | "cave" | "forest" | "tavern";
+export type GenKind = "blank" | "room" | "dungeon" | "cave" | "forest" | "tavern" | "castle" | "crypt" | "temple";
 export interface GenOption { id: GenKind; name: string; desc: string; cols: number; rows: number }
 export const GEN_OPTIONS: GenOption[] = [
   { id: "blank", name: "En blanco", desc: "Todo vacío: lo dibujas tú desde cero.", cols: 30, rows: 20 },
@@ -13,6 +13,9 @@ export const GEN_OPTIONS: GenOption[] = [
   { id: "cave", name: "Cueva", desc: "Cavernas irregulares con charcas y rocas.", cols: 44, rows: 32 },
   { id: "forest", name: "Bosque", desc: "Claros, camino de tierra, arroyo y árboles.", cols: 44, rows: 32 },
   { id: "tavern", name: "Taberna", desc: "Salón con barra, mesas, chimenea, bodega y escalera.", cols: 30, rows: 22 },
+  { id: "castle", name: "Castillo", desc: "Foso, murallas con torres, patio de armas y un torreón con sala del trono (mín. 44×34).", cols: 56, rows: 44 },
+  { id: "crypt", name: "Cripta", desc: "Nave con criptas laterales, sarcófagos, una puerta secreta y la cámara del señor (mín. 30×28).", cols: 44, rows: 36 },
+  { id: "temple", name: "Templo", desc: "Pórtico con columnas, nave con alfombra, altar elevado, pilas de agua y sacristías (mín. 40×28).", cols: 48, rows: 36 },
 ];
 /** Tamaños sugeridos para la mazmorra. */
 export const DUNGEON_SIZES: { name: string; cols: number; rows: number }[] = [
@@ -34,6 +37,9 @@ export function generateMap(kind: GenKind, cols: number, rows: number, seed = 1)
     case "cave": return cave(cols, rows, rng);
     case "forest": return forest(cols, rows, rng);
     case "tavern": return tavern(cols, rows);
+    case "castle": return cols >= 44 && rows >= 34 ? castle(cols, rows, rng) : room(cols, rows);
+    case "crypt": return cols >= 30 && rows >= 28 ? crypt(cols, rows, rng) : room(cols, rows);
+    case "temple": return cols >= 40 && rows >= 28 ? temple(cols, rows, rng) : room(cols, rows);
   }
 }
 
@@ -240,4 +246,165 @@ function tavern(cols: number, rows: number): Generated {
 }
 
 /** Aplica un terreno generado a unas casillas sin pasar por el almacén (útil para pruebas). */
+// ------------------------------------------------------------------------------------------------ castillo, cripta y templo
+/** Muro alrededor de todo lo transitable: las casillas vacías pegadas a un suelo pasan a muro. */
+function wrapWalls(b: Builder, h = WALL_HEIGHT) {
+  const walk = (x: number, y: number) => { const m = b.mat(x, y); return m !== VOID && m !== WALL; };
+  const cells: [number, number][] = [];
+  for (let y = 0; y < b.rows; y++) for (let x = 0; x < b.cols; x++) {
+    if (b.mat(x, y) !== VOID) continue;
+    let near = false;
+    for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && walk(x + dx, y + dy)) { near = true; break; }
+    if (near) cells.push([x, y]);
+  }
+  for (const [x, y] of cells) b.set(x, y, WALL, h);
+}
+const clampN = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+function castle(cols: number, rows: number, rng: () => number): Generated {
+  const b = new Builder(cols, rows, 4);                               // hierba
+  const m = clampN(Math.floor(Math.min(cols, rows) / 10), 1, 4), moat = 2;
+  b.fill(m, m, cols - 2 * m, rows - 2 * m, 7, -1);                    // foso
+  const wx = m + moat, wy = m + moat, ww = cols - 2 * (m + moat), wh = rows - 2 * (m + moat);
+  b.fill(wx, wy, ww, wh, WALL, 6);                                    // muralla
+  const ix = wx + 2, iy = wy + 2, iw = ww - 4, ih = wh - 4;
+  b.fill(ix, iy, iw, ih, 12, 0);                                      // patio de armas
+  const cx = Math.floor(cols / 2);
+  // Portón: paso por la muralla, rastrillo y puente de madera sobre el foso.
+  b.fill(cx - 2, wy + wh - 2, 4, 2, 12, 0); b.fill(cx - 2, wy + wh, 4, moat, 3, 0);
+  b.add("door", "Portón", cx - 2, wy + wh - 2, 4, 1, { double: true });
+  b.add("gate", "Rastrillo", cx - 2, wy + wh - 1, 4, 1);
+  // Cuatro torres de esquina con una estancia dentro y su puerta al patio.
+  const t = 8;
+  const towers: [number, number, boolean][] = [[wx, wy, true], [wx + ww - t, wy, false], [wx, wy + wh - t, true], [wx + ww - t, wy + wh - t, false]];
+  towers.forEach(([tx, ty, left], i) => {
+    b.fill(tx, ty, t, t, WALL, 8); b.fill(tx + 2, ty + 2, t - 4, t - 4, 2, 0);
+    const dx = left ? tx + t - 2 : tx;
+    b.fill(dx, ty + 3, 2, 1, 2, 0); b.add("door", "Puerta de la torre", left ? dx + 1 : dx, ty + 3, 1, 1);
+    b.add("brazier", "Brasero", tx + 3, ty + 3);
+    if (i % 2 === 0) b.add("chest", "Cofre de la torre", tx + 2, ty + 2, 1, 1, { hidden: rng() < 0.4 });
+    else b.add("barrel", "Barril", tx + 2, ty + t - 3);
+  });
+  // Torreón al norte: sala del trono en el centro, armería y biblioteca a los lados.
+  const kw = clampN(Math.round(iw * 0.5), 20, iw - 2 * (t + 1)), kh = clampN(Math.round(ih * 0.5), 14, ih - 6);
+  const kx = cx - Math.floor(kw / 2), ky = iy + 1;
+  b.fill(kx, ky, kw, kh, WALL, 5); b.fill(kx + 1, ky + 1, kw - 2, kh - 2, 11, 0);
+  b.fill(cx - 1, ky + kh - 1, 2, 1, 11, 0); b.add("door", "Puertas del torreón", cx - 1, ky + kh - 1, 2, 1, { double: true });
+  b.fill(cx - 3, ky + 1, 6, 4, 11, 1); b.fill(cx - 2, ky + 1, 4, 2, 11, 2);   // estrado en dos escalones
+  b.add("altar", "Trono", cx - 1, ky + 1, 2, 1);
+  b.fill(cx - 1, ky + 5, 2, kh - 6, 10, 0);                                 // alfombra hasta el trono
+  for (let y = ky + 4; y < ky + kh - 3; y += 4) { b.add("pillar", "Columna", kx + 3, y); b.add("pillar", "Columna", kx + kw - 4, y); }
+  b.add("brazier", "Brasero", cx - 4, ky + 5); b.add("brazier", "Brasero", cx + 3, ky + 5);
+  for (let x = kx + 5; x < kx + kw - 4; x += 5) b.add("torch", "Antorcha", x, ky + 1);
+  if (kw >= 26) {
+    const lx = kx + 7, rx = kx + kw - 8, my = ky + Math.floor(kh / 2);
+    b.fill(lx, ky + 1, 1, kh - 2, WALL, 5); b.fill(rx, ky + 1, 1, kh - 2, WALL, 5);
+    b.fill(lx, my, 1, 2, 11, 0); b.fill(rx, my, 1, 2, 11, 0);
+    b.add("door", "Puerta de la armería", lx, my, 1, 2); b.add("door", "Puerta de la biblioteca", rx, my, 1, 2);
+    b.add("crate", "Caja", kx + 1, ky + 1); b.add("crate", "Caja", kx + 2, ky + 1); b.add("barrel", "Barril", kx + 1, ky + kh - 2);
+    b.add("chest", "Arcón de armas", kx + 3, ky + kh - 2);
+    b.add("bookshelf", "Estantería", rx + 1, ky + 1, 2, 1); b.add("bookshelf", "Estantería", rx + 4, ky + 1, 2, 1);
+    b.add("table", "Mesa de estudio", rx + 2, ky + kh - 4, 2, 2); b.add("chair", "Silla", rx + 1, ky + kh - 4);
+  }
+  // Patio: pozo, puestos de mercado, barriles y antorchas en la muralla.
+  const py = ky + kh + 2;
+  b.add("well", "Pozo", cx - 1, py + 1);
+  for (const sx of [ix + 10, ix + iw - 13]) { b.add("table", "Puesto", sx, py + 2, 3, 1); b.add("crate", "Caja", sx, py + 3); b.add("barrel", "Barril", sx + 2, py + 3); }
+  for (let x = ix + t + 2; x < ix + iw - t - 2; x += 6) { b.add("torch", "Antorcha", x, iy); b.add("torch", "Antorcha", x, iy + ih - 1); }
+  for (let i = 0; i < 4; i++) b.add("rubble", "Escombros", ix + ri(rng, t + 1, iw - t - 3), iy + ih - 2 - ri(rng, 0, 1));
+  // Fuera del foso: árboles y arbustos.
+  if (m >= 2) for (let i = 0; i < 34; i++) {
+    const side = ri(rng, 0, 3), a = ri(rng, 0, side < 2 ? cols - 1 : rows - 1), d = ri(rng, 0, m - 1);
+    const x = side === 0 ? a : side === 1 ? a : side === 2 ? d : cols - 1 - d, y = side === 0 ? d : side === 1 ? rows - 1 - d : a;
+    b.add(rng() < 0.7 ? "tree" : "bush", "Árbol", x, y);
+  }
+  return b.done();
+}
+
+function crypt(cols: number, rows: number, rng: () => number): Generated {
+  const b = new Builder(cols, rows);
+  const cx = Math.floor(cols / 2), nx = cx - 3;
+  // Cámara del señor al norte, con estrado y sarcófago.
+  const fx = cx - 7, fy = 2, fw = 15, fh = 9;
+  b.fill(fx, fy, fw, fh, 2, 0);
+  b.fill(cx - 3, fy + 1, 7, 4, 11, 2); b.fill(cx - 2, fy + 1, 5, 3, 11, 3);
+  b.add("table", "Sarcófago del señor", cx, fy + 1, 1, 2);
+  b.add("brazier", "Brasero", cx - 3, fy + 5); b.add("brazier", "Brasero", cx + 3, fy + 5);
+  b.add("statue", "Estatua", fx + 1, fy + 1); b.add("statue", "Estatua", fx + fw - 2, fy + 1);
+  b.add("chest", "Tesoro del señor", fx + 2, fy + fh - 2, 1, 1, { hidden: true });
+  b.add("trapdoor", "Pozo a la cripta inferior", fx + fw - 3, fy + fh - 2);
+  b.add("bones", "Huesos", fx + 1, fy + fh - 2); b.add("rubble", "Escombros", fx + fw - 2, fy + 5, 1, 2);
+  // Nave central con alfombra, columnas y la escalera de entrada al sur.
+  const ny = fy + fh;
+  b.fill(nx, ny, 6, rows - 3 - ny, 2, 0);
+  b.fill(cx - 1, ny, 2, rows - 4 - ny, 10, 0);
+  b.add("gate", "Reja del sepulcro", nx, ny, 6, 1);
+  b.add("stairs", "Escalera de entrada", cx - 1, rows - 4, 2, 1);
+  for (let y = ny + 3; y < rows - 6; y += 5) { b.add("pillar", "Columna", nx, y); b.add("pillar", "Columna", nx + 5, y); if (rng() < 0.5) b.add("brazier", "Brasero", nx + 1, y); }
+  // Criptas laterales: una puerta por sala y, en una de ellas, una puerta secreta.
+  const n = clampN(Math.floor((rows - ny - 6) / 8), 1, 6), secret = ri(rng, 0, n * 2 - 1);
+  for (let i = 0; i < n; i++) for (const left of [true, false]) {
+    const y = ny + 2 + i * 8, rw = 7, rx = left ? nx - 1 - rw : nx + 7;
+    if (rx < 1 || rx + rw >= cols - 1 || y + 6 >= rows - 3) continue;
+    b.fill(rx, y, rw, 6, rng() < 0.2 ? 1 : 2, 0);
+    const dx = left ? nx - 1 : nx + 6;
+    b.fill(dx, y + 2, 1, 2, 2, 0);
+    const isSecret = i * 2 + (left ? 0 : 1) === secret;
+    b.add("door", isSecret ? "Puerta secreta" : "Puerta del sepulcro", dx, y + 2, 1, 2, isSecret ? { hidden: true } : {});
+    const count = ri(rng, 2, 3);
+    for (let k = 0; k < count; k++) b.add("table", "Sarcófago", rx + 1 + k * 2, y + 1, 1, 2);
+    if (rng() < 0.7) b.add("statue", "Estatua", left ? rx : rx + rw - 1, y + 5);
+    if (rng() < 0.5) b.add("bones", "Huesos", rx + ri(rng, 1, rw - 2), y + 4);
+    if (rng() < 0.4) b.add("pot", "Urna", rx + rw - 1 - (left ? 0 : rw - 1), y + 1);
+    if (rng() < 0.3) b.add("chest", "Ofrenda", rx + ri(rng, 1, rw - 2), y + 5, 1, 1, { hidden: rng() < 0.5 });
+    if (rng() < 0.35) b.add("rubble", "Escombros", rx + ri(rng, 0, rw - 2), y + 5);
+    b.add("torch", "Antorcha", rx + Math.floor(rw / 2), y);
+  }
+  wrapWalls(b);
+  return b.done();
+}
+
+function temple(cols: number, rows: number, rng: () => number): Generated {
+  const b = new Builder(cols, rows, 4);
+  const m = clampN(Math.floor(cols / 8), 3, 8), cx = Math.floor(cols / 2);
+  const bx = m, by = 3, bw = cols - 2 * m, bh = rows - by - 5;
+  b.fill(bx, by, bw, bh, WALL, 5); b.fill(bx + 1, by + 1, bw - 2, bh - 2, 11, 1);
+  // Pórtico con columnas, puertas dobles y un camino de adoquín hasta el borde.
+  b.fill(bx, by + bh, bw, 2, 11, 1);
+  b.fill(cx - 2, by + bh - 1, 4, 1, 11, 1); b.add("door", "Puertas del templo", cx - 2, by + bh - 1, 4, 1, { double: true });
+  for (let x = bx + 2; x < bx + bw - 1; x += 4) if (Math.abs(x - cx) > 3) b.add("pillar", "Columna", x, by + bh);
+  b.fill(cx - 2, by + bh + 2, 4, rows - (by + bh + 2), 12, 0);
+  b.add("brazier", "Brasero", cx - 4, by + bh + 1); b.add("brazier", "Brasero", cx + 3, by + bh + 1);
+  // Ábside con altar sobre tres niveles; alfombra por la nave; pilas de agua.
+  b.fill(cx - 6, by + 1, 12, 5, 11, 2); b.fill(cx - 4, by + 1, 8, 3, 11, 3);
+  b.add("altar", "Altar mayor", cx - 1, by + 1, 2, 1);
+  b.add("brazier", "Brasero", cx - 5, by + 5); b.add("brazier", "Brasero", cx + 4, by + 5);
+  b.fill(cx - 1, by + 6, 2, bh - 7, 10, 1);
+  b.fill(cx - 4, by + bh - 5, 2, 2, 7, 0); b.fill(cx + 2, by + bh - 5, 2, 2, 7, 0);
+  for (let y = by + 8; y < by + bh - 3; y += 4) {
+    b.add("pillar", "Columna", cx - 5, y); b.add("pillar", "Columna", cx + 4, y);
+    b.add("statue", "Estatua", bx + 1, y); b.add("statue", "Estatua", bx + bw - 2, y);
+  }
+  // Bancos de los fieles a los dos lados de la alfombra, entre las columnas.
+  for (let y = by + 9; y < by + bh - 8; y += 2) { b.add("table", "Banco", cx - 4, y, 2, 1); b.add("table", "Banco", cx + 2, y, 2, 1); }
+  // Sacristías a los lados del ábside, con su puerta a la nave.
+  for (const left of [true, false]) {
+    const px = left ? bx + 7 : bx + bw - 8, rx = left ? bx + 1 : bx + bw - 7;
+    b.fill(px, by + 1, 1, 8, WALL, 5); b.fill(left ? bx + 1 : bx + bw - 8, by + 8, 7, 1, WALL, 5);
+    b.fill(px, by + 4, 1, 2, 11, 1); b.add("door", left ? "Puerta de la sacristía" : "Puerta del archivo", px, by + 4, 1, 2);
+    if (left) { b.add("chest", "Cofre de la sacristía", rx, by + 1); b.add("table", "Mesa", rx + 2, by + 3, 2, 2); b.add("chair", "Silla", rx + 1, by + 3); }
+    else { b.add("bookshelf", "Estantería", rx + 1, by + 1, 2, 1); b.add("bookshelf", "Estantería", rx + 4, by + 1, 2, 1); b.add("table", "Escritorio", rx + 2, by + 4, 2, 2); }
+  }
+  for (let x = bx + 9; x < bx + bw - 9; x += 6) b.add("torch", "Antorcha", x, by + 7);
+  // Jardín alrededor: árboles, arbustos y flores.
+  for (let i = 0; i < 40; i++) {
+    const x = ri(rng, 0, cols - 1), y = ri(rng, 0, rows - 1);
+    if (x >= bx - 1 && x <= bx + bw && y >= by - 1 && y <= by + bh + 2) continue;
+    if (b.mat(x, y) !== 4) continue;
+    const r = rng();
+    b.add(r < 0.5 ? "tree" : r < 0.8 ? "bush" : "flowers", r < 0.5 ? "Árbol" : r < 0.8 ? "Arbusto" : "Flores", x, y);
+  }
+  return b.done();
+}
+
 export const _patchForTest = patchTerrain; void rectIdx; void isResizable;
