@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
-import { fetchBestiary, fetchCampaign, fetchCharacters, fetchCampaigns, isConnected, login, logout, createSession, appendChronicle, pushHp, useWeb } from "../api/connection";
+import { diagnose, type ProbeRow, fetchBestiary, fetchCampaign, fetchCharacters, fetchCampaigns, isConnected, login, logout, createSession, appendChronicle, pushHp, useWeb } from "../api/connection";
 import { duplicateCharacters, hpPayload, linkedPcs } from "../api/hpSync";
 import { normalizeBaseUrl, resolveImageUrl } from "../api/url";
 import { buildChronicle } from "../api/chronicle";
@@ -78,6 +78,8 @@ function ConnectionTab({ onConnected }: { onConnected: () => void }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
+  const [probe, setProbe] = useState<ProbeRow[] | null>(null);
+  const [probing, setProbing] = useState(false);
 
   const doLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,9 +98,21 @@ function ConnectionTab({ onConnected }: { onConnected: () => void }) {
       <section>
         <p>Conectado como <strong>{web.usuario}</strong> a <code>{web.baseUrl}</code>.</p>
         <p className="hint">La conexión caduca el {new Date(web.expira!).toLocaleDateString("es-ES")}. El token se guarda solo en este dispositivo.</p>
-        <button className="btn btn-danger" disabled={busy} onClick={async () => { setBusy(true); await logout(); setBusy(false); }}>
-          Cerrar sesión
-        </button>
+        <div className="web-actions">
+          <button className="btn" disabled={busy || probing} onClick={async () => { setProbing(true); setProbe(null); try { setProbe(await diagnose()); } catch (e) { setMsg({ kind: "error", text: errText(e) }); } finally { setProbing(false); } }}>
+            {probing ? "Probando…" : "Probar conexión"}
+          </button>
+          <button className="btn btn-danger" disabled={busy} onClick={async () => { setBusy(true); await logout(); setBusy(false); }}>
+            Cerrar sesión
+          </button>
+        </div>
+        {probe && (
+          <table className="probe" aria-label="Resultado de la prueba de conexión">
+            <thead><tr><th>Ruta</th><th>Estado</th><th>Tiempo</th><th>Respuesta</th></tr></thead>
+            <tbody>{probe.map((r) => <tr key={r.path} className={r.ok ? "ok" : "bad"}><td><code>{r.path}</code></td><td>{r.status || "sin respuesta"}</td><td>{r.ms} ms</td><td>{r.text}</td></tr>)}</tbody>
+          </table>
+        )}
+        <Message msg={msg} />
       </section>
     );
   }

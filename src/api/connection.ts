@@ -58,6 +58,25 @@ export async function login(baseUrl: string, email: string, password: string): P
   return usuario;
 }
 
+/** Prueba cada ruta que usa la importación y dice qué responde (para saber qué falla sin adivinar). */
+export interface ProbeRow { path: string; status: number; ms: number; ok: boolean; text: string }
+export async function diagnose(): Promise<ProbeRow[]> {
+  const s = useWeb.getState();
+  if (!isConnected(s) || !s.token) throw new ApiError(401, "No estás conectado a la web.");
+  const rows: ProbeRow[] = [];
+  for (const path of ["/bestiario", "/personajes", "/campanas"]) {
+    const t0 = performance.now();
+    try {
+      await request(s.baseUrl, path, { token: s.token });
+      rows.push({ path, status: 200, ms: Math.round(performance.now() - t0), ok: true, text: "Responde bien" });
+    } catch (e) {
+      const err = e instanceof ApiError ? e : new ApiError(0, "Error inesperado");
+      rows.push({ path, status: err.status, ms: Math.round(performance.now() - t0), ok: false, text: err.message });
+    }
+  }
+  return rows;
+}
+
 export async function logout(): Promise<void> {
   const s = useWeb.getState();
   // Se revoca el token en la web (si hay red) y, pase lo que pase, se olvida en este dispositivo.

@@ -43,7 +43,9 @@ export async function request(baseUrl: string, path: string, opts: Options = {})
     case 404: throw new ApiError(404, opts.notFound ?? "No se encontró en la web (¿es tu campaña?).");
     case 422: throw new ApiError(422, firstValidationError(data) || msg || "La web rechazó los datos.");
     case 429: throw new ApiError(429, "Demasiados intentos. Espera un minuto.");
-    default: throw new ApiError(res.status, res.status >= 500 ? "La web tuvo un error. Inténtalo más tarde." : msg || `Error ${res.status}.`);
+    default: throw new ApiError(res.status, res.status >= 500
+      ? `La web tuvo un error (HTTP ${res.status}) al pedir ${path}.${msg ? ` Detalle: ${msg.slice(0, 160)}` : ""} Si se repite, mira el registro de la web (en Vercel, «Logs») para esa ruta.`
+      : msg || `Error ${res.status}.`);
   }
 }
 

@@ -155,3 +155,9 @@ dialog .dialog-head { margin-bottom: .25rem; }
 
 /* Iconos de game-icons: siluetas rellenas, algo más grandes para que se lean igual que los de trazo */
 .ico-fill { flex: 0 0 auto; }
+
+/* Prueba de conexión con la web */
+.web-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.probe { width: 100%; border-collapse: collapse; margin-top: .75rem; font-size: .85rem; }
+.probe th, .probe td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid rgba(255, 255, 255, .08); vertical-align: top; overflow-wrap: anywhere; }
+.probe tr.ok td:nth-child(2) { color: #7bd88f; } .probe tr.bad td:nth-child(2) { color: #ff8b86; }
