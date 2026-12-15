@@ -44,6 +44,8 @@ interface Actions {
   setFogAll(mapId: string, reveal: boolean): void;
   /** Revela u oculta un conjunto de casillas («x,y») como una unidad (una sala). Al ocultar con la niebla apagada, la enciende con todo lo demás revelado. */
   setRoomVisible(mapId: string, cells: string[], visible: boolean): void;
+  /** Abre o cierra una puerta, trampilla, cofre o reja del mapa de ejemplo. */
+  toggleFeature(mapId: string, featureId: string): void;
   updateMap(id: string, patch: Partial<Omit<MapDef, "id">>): void;
   removeMap(id: string): void;
   setActiveMap(id: string): void;
@@ -281,6 +283,16 @@ export const useBattle = create<BattleStore>()(
                 if (visible) rev.add(k); else rev.delete(k);
               }
               return { ...m, fogEnabled: fog, revealed: [...rev] };
+            }),
+          })),
+
+        toggleFeature: (mapId, featureId) =>
+          set((s) => ({
+            maps: s.maps.map((m) => {
+              if (m.id !== mapId) return m;
+              const open = new Set(m.open ?? []);
+              if (open.has(featureId)) open.delete(featureId); else open.add(featureId);
+              return { ...m, open: [...open] };
             }),
           })),
 

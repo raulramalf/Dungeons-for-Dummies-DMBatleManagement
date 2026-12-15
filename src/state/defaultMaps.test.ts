@@ -56,20 +56,30 @@ describe("mapas por defecto", () => {
     }
   });
 
-  it("los muros de la mazmorra y la cueva no pisan el suelo; los de la taberna rodean el salón dejando la puerta", () => {
-    for (const id of ["dungeon", "cave"]) {
-      const m = get(id), floor = new Set(m.rooms().flatMap((r) => r.cells.map(key)));
-      const pieces = m.walls();
-      expect(pieces.length).toBeGreaterThan(10);
-      for (const w of pieces) {
-        if (w.kind !== "box") continue;
-        for (let i = 0; i < w.w; i++) expect(floor.has(`${w.x + i},${w.y}`), `${id}: muro sobre suelo en ${w.x + i},${w.y}`).toBe(false);
+  it("no hay muros: ninguna caja es un muro de perímetro y la cueva no tiene relieve", () => {
+    for (const m of DEFAULT_MAPS) {
+      for (const w of m.walls()) if (w.kind === "box") expect(w.w * w.h, `${m.id}: caja grande`).toBeLessThanOrEqual(12.5); // la barra de la taberna es lo más grande
+    }
+    expect(get("cave").walls()).toEqual([]);
+    expect(get("tavern").walls().some((w) => w.kind === "box" && w.height > 1.3)).toBe(false);
+  });
+
+  it("puertas, trampillas, cofres y rejas: ids únicos, dentro del tablero y en suelo transitable", () => {
+    const kinds = new Set<string>();
+    for (const m of DEFAULT_MAPS) {
+      const fs = m.features();
+      expect(fs.length, m.id).toBeGreaterThanOrEqual(2);
+      expect(new Set(fs.map((f) => f.id)).size, m.id).toBe(fs.length);
+      const floor = new Set(m.rooms().flatMap((r) => r.cells.map(key)));
+      for (const f of fs) {
+        kinds.add(f.kind);
+        expect(f.x >= 0 && f.y >= 0 && f.x + f.w <= m.cols && f.y + f.h <= m.rows, `${m.id}/${f.id} fuera`).toBe(true);
+        expect(f.name.length).toBeGreaterThan(0);
+        if (m.id === "forest") expect(forestFree(f.x + f.w / 2, f.y + f.h / 2), `${f.id} entre árboles`).toBe(false); // en el claro o el camino
+        else if (f.kind !== "door") for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) expect(floor.has(`${f.x + i},${f.y + j}`), `${m.id}/${f.id}: no pisa suelo`).toBe(true);
       }
     }
-    const tav = get("tavern").walls().filter((w) => w.kind === "box" && w.height > 1);
-    const bottom = tav.filter((w) => w.kind === "box" && w.y === 15) as { x: number; w: number }[];
-    expect(bottom.length).toBe(2); // dos tramos: la puerta (x 11–12) queda libre
-    expect(bottom[0].x + bottom[0].w).toBeLessThanOrEqual(11); expect(bottom[1].x).toBeGreaterThanOrEqual(13);
+    expect([...kinds].sort()).toEqual(["chest", "door", "gate", "trapdoor"]);
   });
 
   it("todo cabe en el tablero y las piezas son siempre las mismas", () => {
@@ -124,5 +134,20 @@ describe("ocultar y revelar salas", () => {
     const { id, m } = setup();
     useBattle.getState().setRoomVisible(id, ["99,99", "0,0"], false);
     expect(m().revealed).not.toContain("99,99"); expect(m().revealed).not.toContain("0,0");
+  });
+});
+
+describe("abrir y cerrar objetos", () => {
+  it("alterna abierto y cerrado y no toca otros mapas", () => {
+    const a = useBattle.getState().addMap({ name: "a", imageKey: null, cols: 10, rows: 8, sample: "dungeon" });
+    const b = useBattle.getState().addMap({ name: "b", imageKey: null, cols: 10, rows: 8, sample: "dungeon" });
+    const get = (id: string) => useBattle.getState().maps.find((x) => x.id === id)!;
+    expect(get(a).open).toBeUndefined();
+    useBattle.getState().toggleFeature(a, "puerta-sur");
+    useBattle.getState().toggleFeature(a, "cofre-tesoro");
+    expect(get(a).open).toEqual(["puerta-sur", "cofre-tesoro"]);
+    useBattle.getState().toggleFeature(a, "puerta-sur");
+    expect(get(a).open).toEqual(["cofre-tesoro"]);
+    expect(get(b).open).toBeUndefined();
   });
 });

@@ -39,6 +39,17 @@ describe("exportar / importar", () => {
     expect("sample" in roundtrip("all").data.maps![0]).toBe(false); // un mapa normal no lo trae
   });
 
+  it("las puertas abiertas viajan con el mapa; ids inventados, repetidos o sin mapa de ejemplo se descartan", () => {
+    const s0 = src(); s0.maps = [{ ...s0.maps[0], sample: "dungeon", open: ["puerta-sur", "cofre-tesoro"] }];
+    expect(roundtrip("all", s0).data.maps![0].open).toEqual(["puerta-sur", "cofre-tesoro"]);
+    const raw = JSON.parse(JSON.stringify(buildExport(s0, "all", imgs)));
+    raw.maps[0].open = ["puerta-sur", "puerta-sur", "no-existe", 7, "<img>"];
+    expect(parseImport(JSON.stringify(raw)).data.maps![0].open).toEqual(["puerta-sur"]);
+    raw.maps[0].sample = "otra"; // sin ejemplo válido no hay objetos
+    const m = parseImport(JSON.stringify(raw)).data.maps![0];
+    expect(m.sample).toBeUndefined(); expect(m.open).toBeUndefined();
+  });
+
   it("solo mapas: sin batalla; solo batalla: sin mapas ni fichas, y solo las imágenes que usa", () => {
     const m = roundtrip("maps");
     expect(m.data.battle).toBeUndefined();

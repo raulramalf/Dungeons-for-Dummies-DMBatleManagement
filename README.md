@@ -51,13 +51,22 @@ npm run build      # typecheck + build de producción
   sola. El motor 3D se carga bajo demanda y queda en la caché de la PWA, así que funciona sin conexión.
 - **🗺 Mapas de ejemplo:** Mazmorra, Bosque y claro, Taberna y Cueva. Se dibujan por código (sin descargar imágenes, con semilla
   fija: salen siempre iguales) y se añaden como un mapa normal (niebla, fichas, medir, exportar…).
-- **Muros con volumen** (solo en los mapas de ejemplo, en 3D): muros de piedra en la mazmorra, pared de roca en la cueva, paredes,
-  barra, chimenea, mesas y barriles en la taberna y árboles en el bosque. El selector **Muros** (Altos / Bajos / Ocultos) evita
-  que tapen las fichas; se recuerda entre sesiones. En 2D los muros siguen pintados en la imagen.
+- **Sin muros.** En 3D solo hay objetos con volumen: pilares de la mazmorra, barra, chimenea, mesas y barriles de la taberna y
+  árboles del bosque (la cueva no tiene relieve). El selector **Relieve** (Alto / Bajo / Oculto) evita que tapen las fichas.
+- **Puertas, trampillas, cofres y rejas que se abren** (mapas de ejemplo): las puertas giran sobre sus bisagras, la trampilla se
+  levanta y deja ver el hueco, el cofre enseña su oro y la reja sube. Se abren y cierran de tres maneras: con los botones
+  «Puertas y objetos» (muestran su estado: abierta / cerrada), tocando el objeto en el mapa 3D (un toque; arrastrar sigue
+  girando la cámara) o tocando su marcador en el 2D (🚪 🕳 🧰 ⛓). También funciona durante la presentación, con la herramienta
+  «Mover». El estado se guarda con el mapa y viaja en la exportación (los ids desconocidos del archivo se descartan).
 - **Salas:** cada mapa de ejemplo trae sus salas (p. ej. «Sala del tesoro», «Celda», «Claro», «Barra»). Cada botón 👁 / 🚫 / ◐
   oculta o revela la sala de una vez con la niebla de guerra: la primera que ocultas enciende la niebla con todo lo demás visible.
-  En la vista de jugadores y en la presentación, **los muros de una sala oculta desaparecen con ella**, para no delatar la planta.
+  En la vista de jugadores y en la presentación, **los objetos de una sala oculta (puertas, mobiliario…) desaparecen con ella**, para no delatar la planta.
   Las salas son un atajo para pintar niebla: se puede seguir ajustando a mano con el pincel.
+
+## Solo mapa («🗺 Solo mapa»)
+- El botón de la barra superior deja **el mapa ocupando toda la ventana**: sin iniciativa, narración ni registro, y con todas las
+  herramientas del mapa a mano (mover, medir, niebla, áreas, salas y puertas). Se sale con **Esc** o con el botón «✕ Salir de
+  “Solo mapa”». Combínalo con «⤢ Pantalla completa» para una única ventana sin bordes. Es solo una vista: la batalla sigue siendo la misma.
 
 ## Vista y pantalla completa
 
@@ -122,7 +131,8 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
    ✅ Niebla de guerra (pincel por casillas, «Vista jugadores») y regla para medir (metros o pies, diagonales simples o 1-2-1-2).
    ✅ Fichas con imagen propia (retrato recortado a 256 px, compartido entre copias del mismo enemigo).
    ✅ Plantillas de área (esfera, cono, línea, cubo) con presets de conjuros, arrastrables y giratorias; resaltan y listan las fichas afectadas.
-   ✅ Mapa 3D (three.js) con fichas de pie con retrato y vida, y cuatro mapas de ejemplo.
+   ✅ Mapa 3D (three.js) con fichas de pie con retrato y vida, y cuatro mapas de ejemplo con salas ocultables.
+   ✅ Puertas, trampillas, cofres y rejas que se abren (3D y 2D) y modo «Solo mapa».
 2. PWA instalable + IndexedDB (Dexie) para varias batallas guardadas.
 3. Importar bestiario y fichas desde la API de la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
 4. ✅ Presets de vista (y modo lectura/presentación en Cinemática) («Exploración», «Combate», «Cinemática», «Todo») en la barra superior y pantalla completa.

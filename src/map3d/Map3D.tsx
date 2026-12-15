@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadImage } from "../state/images";
-import { DEFAULT_MAPS, type WallPiece } from "../state/defaultMaps";
+import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Feature, type WallPiece } from "../state/defaultMaps";
 import { areaInCells, cellAt, distanceCells, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
 import type { Combatant, MapDef, Template, Token } from "../state/types";
 import { areaYaw, snapToCell, toFraction } from "./coords";
@@ -22,6 +22,8 @@ export interface Map3DProps {
   onUpdateTemplate: (id: string, patch: Partial<Omit<Template, "id" | "mapId">>) => void;
   onMove: (id: string, x: number, y: number) => void;
   onPaint: (cx: number, cy: number, reveal: boolean) => void;
+  /** Abre o cierra una puerta, trampilla, cofre o reja. */
+  onToggleFeature: (id: string) => void;
   /** WebGL no está disponible: el panel vuelve al mapa 2D. */
   onUnavailable: () => void;
 }
@@ -58,6 +60,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const world = new THREE.Group(); scene.add(world);        // suelo, rejilla, niebla
   const tokenLayer = new THREE.Group(); scene.add(tokenLayer);
   const wallLayer = new THREE.Group(); scene.add(wallLayer);
+  const featLayer = new THREE.Group(); scene.add(featLayer);
   const areaLayer = new THREE.Group(); scene.add(areaLayer);
   scene.add(new THREE.AmbientLight(0xffffff, 1.15));
   const sun = new THREE.DirectionalLight(0xfff1d6, 1.9); sun.position.set(-0.6, 1.2, 0.9); scene.add(sun);
@@ -145,17 +148,15 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   // ---------------------------------------------------------------- muros con volumen (mapas de ejemplo)
   interface WallObj { obj: THREE.Object3D; x0: number; y0: number; x1: number; y1: number } // x0..y1: casillas que lo «ven»
   let wallObjs: WallObj[] = [];
-  let wallRoomCells: Set<string> | null = null; // casillas de sala (null: cuenta cualquiera, p. ej. el bosque)
   let wallKey = "", wallFog: { revealed: unknown; opaque: boolean; mode: WallMode; fog: boolean } | null = null;
   const matCache = new Map<string, THREE.Material>();
   const lambert = (color: string) => { let m = matCache.get(color); if (!m) { m = new THREE.MeshLambertMaterial({ color }); matCache.set(color, m); } return m; };
 
   const buildWalls = (m: MapDef, mode: WallMode) => {
-    clearGroup(wallLayer); wallObjs = []; wallRoomCells = null; matCache.forEach((x) => x.dispose()); matCache.clear();
+    clearGroup(wallLayer); wallObjs = []; matCache.forEach((x) => x.dispose()); matCache.clear();
     if (mode === "off" || !m.sample) return;
     const def = DEFAULT_MAPS.find((d) => d.id === m.sample); if (!def) return;
     const k = mode === "low" ? 0.22 : 1;
-    if (def.id !== "forest") wallRoomCells = new Set(def.rooms().flatMap((r) => r.cells.map(([x, y]) => `${x},${y}`)));
     const piece = (w: WallPiece): WallObj => {
       if (w.kind === "box") {
         const hh = w.height * k;
@@ -181,16 +182,81 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     wallFog = null; mark();
   };
 
-  /** Con la niebla opaca (jugadores / presentación) un muro solo se ve si alguna casilla junto a él está revelada: así no delata la planta. */
+  // ---------------------------------------------------------------- puertas, trampillas, cofres y rejas
+  interface FeatObj { f: Feature; group: THREE.Group; p: number; target: number; set(p: number): void; b: { x0: number; y0: number; x1: number; y1: number } }
+  let featObjs: FeatObj[] = [];
+  let featHits: THREE.Object3D[] = [];
+  let featKey = "";
+  const fmats = new Map<string, THREE.Material>();
+  const fl = (color: string) => { let m = fmats.get(color); if (!m) { m = new THREE.MeshLambertMaterial({ color }); fmats.set(color, m); } return m; };
+  const box = (w: number, h: number, d: number, color: string) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fl(color));
+
+  const makeFeature = (f: Feature): FeatObj => {
+    const g = new THREE.Group();
+    const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+    let set: (p: number) => void = () => {};
+    if (f.kind === "door") {
+      const vertical = f.h > f.w, L = Math.max(f.w, f.h);
+      const base = new THREE.Group(); base.position.set(vertical ? f.x + 0.5 : f.x, 0, vertical ? f.y : f.y + 0.5); base.rotation.y = vertical ? -Math.PI / 2 : 0;
+      for (const x of [0, L]) { const post = box(0.16, 1.45, 0.24, "#3a2412"); post.position.set(x, 0.72, 0); base.add(post); }
+      const lintel = box(L + 0.16, 0.14, 0.24, "#3a2412"); lintel.position.set(L / 2, 1.45, 0); base.add(lintel);
+      const swing = new THREE.Group(); base.add(swing);
+      const panel = box(L - 0.12, 1.3, 0.12, "#7b5030"); panel.position.set(L / 2, 0.66, 0); swing.add(panel);
+      for (let i = 1; i < 4; i++) { const plank = box(0.02, 1.3, 0.14, "#4a2d18"); plank.position.set((L * i) / 4, 0.66, 0); swing.add(plank); }
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), fl("#e0b84a")); knob.position.set(L - 0.3, 0.7, 0.1); swing.add(knob);
+      g.add(base);
+      set = (p) => { swing.rotation.y = -Math.PI * 0.46 * p; };
+    } else if (f.kind === "trapdoor") {
+      const hole = new THREE.Mesh(new THREE.BoxGeometry(f.w - 0.08, 0.02, f.h - 0.08), new THREE.MeshBasicMaterial({ color: 0x050204 })); hole.position.set(cx, 0.012, cy); g.add(hole);
+      const frame = box(f.w, 0.03, f.h, "#3a2412"); frame.position.set(cx, 0.015, cy); g.add(frame); hole.position.y = 0.032;
+      const pivot = new THREE.Group(); pivot.position.set(f.x + 0.02, 0.06, cy); g.add(pivot);
+      const panel = box(f.w - 0.1, 0.08, f.h - 0.1, "#7b5030"); panel.position.set((f.w - 0.1) / 2 + 0.02, 0, 0); pivot.add(panel);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 8, 16), fl("#d9b13b")); ring.rotation.x = Math.PI / 2; ring.position.set(f.w * 0.72, 0.06, 0); pivot.add(ring);
+      set = (p) => { pivot.rotation.z = Math.PI * 0.56 * p; };
+    } else if (f.kind === "chest") {
+      const w = 0.82 * f.w, d = 0.56 * f.h;
+      const body = box(w, 0.36, d, "#7a4a22"); body.position.set(cx, 0.18, cy); g.add(body);
+      const band = box(w + 0.02, 0.37, 0.08, "#d9b13b"); band.position.set(cx, 0.18, cy); g.add(band);
+      const gold = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.02, d - 0.12), new THREE.MeshBasicMaterial({ color: 0xffd45a })); gold.position.set(cx, 0.37, cy); g.add(gold);
+      const pivot = new THREE.Group(); pivot.position.set(cx, 0.36, cy - d / 2); g.add(pivot);
+      const lid = box(w + 0.02, 0.18, d + 0.02, "#8a5a2c"); lid.position.set(0, 0.09, d / 2); pivot.add(lid);
+      const lock = box(0.1, 0.12, 0.04, "#e0b84a"); lock.position.set(0, 0.05, d + 0.02); pivot.add(lock);
+      set = (p) => { pivot.rotation.x = -Math.PI * 0.62 * p; };
+    } else { // gate: reja que sube
+      const vertical = f.h > f.w, L = Math.max(f.w, f.h);
+      const grid = new THREE.Group(); grid.position.set(cx, 0, cy); grid.rotation.y = vertical ? -Math.PI / 2 : 0;
+      const n = Math.max(3, Math.round(L / 0.22));
+      for (let i = 0; i <= n; i++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 8), fl("#4d4d55")); bar.position.set(-L / 2 + (L * i) / n, 0.65, 0); grid.add(bar); }
+      for (const y of [0.3, 1.0]) { const cross = box(L, 0.05, 0.06, "#3b3b42"); cross.position.set(0, y, 0); grid.add(cross); }
+      g.add(grid);
+      set = (p) => { grid.position.y = 1.25 * p; };
+    }
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(f.w, 1.3, f.h), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    hit.position.set(cx, 0.65, cy); hit.userData.featureId = f.id; g.add(hit); featHits.push(hit);
+    return { f, group: g, p: 0, target: 0, set, b: { x0: f.x - 1, y0: f.y - 1, x1: f.x + f.w + 1, y1: f.y + f.h + 1 } };
+  };
+
+  const buildFeatures = (m: MapDef) => {
+    clearGroup(featLayer); featObjs = []; featHits = []; fmats.forEach((x) => x.dispose()); fmats.clear(); featSeen = null;
+    const def = DEFAULT_MAPS.find((d) => d.id === m.sample); if (!def) return;
+    const open = new Set(m.open ?? []);
+    for (const f of def.features()) { const o = makeFeature(f); o.target = o.p = open.has(f.id) ? 1 : 0; o.set(o.p); featLayer.add(o.group); featObjs.push(o); }
+    mark();
+  };
+  const updateFeatureTargets = (m: MapDef) => { const open = new Set(m.open ?? []); for (const o of featObjs) o.target = open.has(o.f.id) ? 1 : 0; };
+  let featSeen: { revealed: unknown; opaque: boolean; fog: boolean } | null = null;
+
+  /** Con la niebla opaca (jugadores / presentación) algo solo se ve si alguna casilla de sala junto a él está revelada: así no delata la planta. */
   const updateWallVisibility = (m: MapDef, opaque: boolean, mode: WallMode) => {
     if (wallFog && wallFog.revealed === m.revealed && wallFog.opaque === opaque && wallFog.mode === mode && wallFog.fog === m.fogEnabled) return;
     wallFog = { revealed: m.revealed, opaque, mode, fog: m.fogEnabled };
+    applyFogVisibility(m, opaque);
+  };
+  const applyFogVisibility = (m: MapDef, opaque: boolean) => {
     const rev = new Set(m.revealed), hide = opaque && m.fogEnabled;
-    for (const o of wallObjs) {
-      let vis = !hide;
-      if (hide) outer: for (let j = Math.max(0, Math.floor(o.y0)); j < Math.min(m.rows, Math.ceil(o.y1)); j++) for (let i = Math.max(0, Math.floor(o.x0)); i < Math.min(m.cols, Math.ceil(o.x1)); i++) { const key = `${i},${j}`; if (rev.has(key) && (!wallRoomCells || wallRoomCells.has(key))) { vis = true; break outer; } }
-      o.obj.visible = vis;
-    }
+    const def = DEFAULT_MAPS.find((d) => d.id === m.sample); const rooms = def ? roomCellSet(def) : null;
+    for (const o of wallObjs) o.obj.visible = !hide || seenThroughFog(o, rev, m.cols, m.rows, rooms);
+    for (const o of featObjs) o.group.visible = !hide || seenThroughFog(o.b, rev, m.cols, m.rows, rooms);
     mark();
   };
 
@@ -346,11 +412,13 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     return p.snap ? snapToCell(f.x, f.y, p.map) : f;
   };
 
-  type Gesture = { kind: "token" | "measure" | "paint" | "area" };
+  type Gesture = { kind: "token" | "measure" | "paint" | "area" | "feature" };
+  let featPress: { id: string; x: number; y: number; moved: boolean } | null = null;
   let gesture: Gesture | null = null;
   let lastPaint = "";
 
   const onMoveWin = (e: PointerEvent) => {
+    if (gesture?.kind === "feature" && featPress) { if (Math.hypot(e.clientX - featPress.x, e.clientY - featPress.y) > 6) featPress.moved = true; return; }
     const p = getProps(); const g = groundPoint(e);
     if (!gesture || !g) return;
     if (gesture.kind === "token" && drag) { const f = snapFrac(g.x, g.z, p); drag.x = f.x; drag.y = f.y; updateTokens(p); }
@@ -371,14 +439,23 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     if (gesture?.kind === "area" && tdrag) { p.onUpdateTemplate(tdrag.id, { x: tdrag.x, y: tdrag.y }); tdrag = null; areaKey = ""; updateTemplates(p); }
     gesture = null; lastPaint = "";
   };
-  const onUpWin = () => endGesture();
+  const onUpWin = (e: PointerEvent) => {
+    // un toque sin arrastrar sobre una puerta, trampilla, cofre o reja la abre o la cierra
+    if (e.type === "pointerup" && gesture?.kind === "feature" && featPress && !featPress.moved) getProps().onToggleFeature(featPress.id);
+    featPress = null; endGesture();
+  };
 
   const onDown = (e: PointerEvent) => {
     if (!e.isPrimary || e.button !== 0 || gesture) return;
     const p = getProps();
     const begin = (g: Gesture) => { gesture = g; e.stopPropagation(); window.addEventListener("pointermove", onMoveWin); window.addEventListener("pointerup", onUpWin); window.addEventListener("pointercancel", onUpWin); };
     if (p.tool === "move") {
-      const id = pickToken(e); if (!id) return; // sin ficha: gira la cámara
+      const id = pickToken(e);
+      if (!id) { // sin ficha: ¿un objeto que se abre? Si no, gira la cámara
+        setRay(e); const hit = ray.intersectObjects(featHits, false).find((h) => h.object.parent?.visible);
+        if (hit) { featPress = { id: hit.object.userData.featureId as string, x: e.clientX, y: e.clientY, moved: false }; begin({ kind: "feature" }); }
+        return;
+      }
       const t = p.tokens.find((x) => x.id === id); if (!t) return;
       drag = { id, x: t.x, y: t.y }; begin({ kind: "token" }); return;
     }
@@ -430,6 +507,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     if (disposed) return;
     raf = requestAnimationFrame(loop);
     if (controls.update()) dirty = true;
+    for (const o of featObjs) { const d = o.target - o.p; if (Math.abs(d) > 0.002) { o.p += d * 0.2; if (Math.abs(o.target - o.p) <= 0.002) o.p = o.target; o.set(o.p); dirty = true; } }
     if (!dirty) return;
     dirty = false; renderer.render(scene, camera); placeLabels();
   };
@@ -444,13 +522,19 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     update() {
       const p = getProps(); const m = p.map;
       const key = `${m.id}|${m.imageKey ?? ""}|${m.cols}|${m.rows}|${m.showGrid}`;
-      if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; wallKey = ""; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
+      if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; wallKey = ""; featKey = ""; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
       if (gridLines) gridLines.visible = m.showGrid;
       renderer.domElement.style.cursor = p.tool === "move" ? "grab" : p.tool === "measure" ? "copy" : p.tool === "area" ? "cell" : "crosshair";
       const wk = `${m.id}|${m.sample ?? ""}|${p.walls}|${m.cols}|${m.rows}`;
       if (wk !== wallKey) { wallKey = wk; buildWalls(m, p.walls); }
+      const fk = `${m.id}|${m.sample ?? ""}`;
+      if (fk !== featKey) { featKey = fk; buildFeatures(m); wallFog = null; }
+      updateFeatureTargets(m);
       updateFog(m, (p.presenting || p.playerView) && m.fogEnabled);
       updateWallVisibility(m, (p.presenting || p.playerView) && m.fogEnabled, p.walls);
+      if (featSeen === null || featSeen.revealed !== m.revealed || featSeen.opaque !== ((p.presenting || p.playerView) && m.fogEnabled) || featSeen.fog !== m.fogEnabled) {
+        featSeen = { revealed: m.revealed, opaque: (p.presenting || p.playerView) && m.fogEnabled, fog: m.fogEnabled }; applyFogVisibility(m, featSeen.opaque);
+      }
       updateTokens(p); updateTemplates(p);
       if (ruler && p.tool !== "measure") { ruler = null; drawRuler(p); }
     },
@@ -466,7 +550,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       host.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey); endGesture();
       controls.dispose(); groundTex?.dispose();
       for (const o of tokenObjs.values()) o.tex.dispose();
-      scene.traverse(disposeObjOnly); labelLayer.remove();
+      scene.traverse(disposeObjOnly); fmats.forEach((x) => x.dispose()); matCache.forEach((x) => x.dispose()); labelLayer.remove();
       renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
     },
   };

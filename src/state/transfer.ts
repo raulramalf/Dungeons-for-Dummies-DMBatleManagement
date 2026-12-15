@@ -1,4 +1,5 @@
 import { CONDITIONS } from "./types";
+import { DEFAULT_MAPS } from "./defaultMaps";
 import type { Combatant, Encounter, EncounterCombatant, EncounterMap, Kind, LogEntry, MapDef, Narration, Scene, Shape, Template, Token } from "./types";
 
 /**
@@ -139,6 +140,15 @@ function parseCombatants(raw: unknown, imageKeys: Set<string>): Combatant[] {
 }
 
 /** Un mapa del archivo (sin id), con rangos acotados y solo las casillas reveladas que caben en la cuadrícula. */
+/** El mapa de ejemplo de origen y, de entre sus puertas y objetos, solo los ids abiertos que existen de verdad. */
+function cleanSample(r: Obj): Pick<MapDef, "sample" | "open"> {
+  const def = typeof r.sample === "string" ? DEFAULT_MAPS.find((d) => d.id === r.sample) : undefined;
+  if (!def) return {};
+  const known = new Set(def.features().map((f) => f.id));
+  const open = [...new Set(arr(r.open, 64).filter((x): x is string => typeof x === "string" && known.has(x)))];
+  return { sample: def.id, ...(open.length ? { open } : {}) };
+}
+
 function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
   const cols = int(r.cols, 4, 80, 24), rows = int(r.rows, 4, 80, 16);
   const revealed = new Set<string>();
@@ -154,7 +164,7 @@ function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
     unit: oneOf(r.unit, ["m", "ft"] as const, "m"),
     cellDist: num(r.cellDist, 0.1, 1000, 1.5),
     diagonal: oneOf(r.diagonal, ["simple", "alterna"] as const, "simple"),
-    ...(typeof r.sample === "string" && (["dungeon", "forest", "tavern", "cave"] as string[]).includes(r.sample) ? { sample: r.sample as MapDef["sample"] } : {}),
+    ...cleanSample(r),
   };
 }
 

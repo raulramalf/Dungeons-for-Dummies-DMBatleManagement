@@ -337,3 +337,20 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .rooms-bar .chip { min-height: 2.4rem; }
 .rooms-bar .chip.room-hidden { opacity: .7; border-style: dashed; text-decoration: line-through; text-decoration-color: rgba(240,104,107,.6); }
 .rooms-bar .chip.room-partial { border-style: dashed; }
+
+/* --- Puertas, trampillas, cofres y rejas (marcadores 2D y botones) --- */
+.feature { position: absolute; display: grid; place-items: center; padding: 0; cursor: pointer; z-index: 2;
+  background: rgba(123,80,48,.82); border: 2px solid #d9b13b; border-radius: 6px; color: #fff; font-size: clamp(.7rem, 1.6vw, 1.2rem); line-height: 1; }
+.feature.is-open { background: rgba(20,10,6,.35); border-style: dashed; opacity: .75; }
+.feature.passive { pointer-events: none; }
+.feature:focus-visible { outline: 3px solid var(--c-oro-claro, #f0d98a); outline-offset: 2px; }
+.feature-chip.is-open { border-style: dashed; }
+.feature-chip[aria-pressed="true"] { background: var(--c-superficie-3, #2b1a22); color: var(--c-oro-claro, #f0d98a); border-color: var(--c-oro, #d9b13b); }
+
+/* --- Solo mapa: el mapa ocupa toda la ventana --- */
+.app.map-only { min-height: 100vh; }
+.app.map-only .grid { display: block; padding: .5rem; }
+.app.map-only .col-map { min-height: calc(100vh - 1rem); }
+.app.map-only .map3d { height: calc(100vh - 12rem); min-height: 380px; }
+.map-only-exit { position: fixed; top: .6rem; right: .6rem; z-index: 50; opacity: .85; }
+.map-only-exit:hover, .map-only-exit:focus-visible { opacity: 1; }

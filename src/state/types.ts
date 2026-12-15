@@ -55,6 +55,8 @@ export interface MapDef {
   diagonal: Diagonal;
   /** Si viene de «Mapas de ejemplo»: de cuál (de él salen los muros 3D y las salas). */
   sample?: "dungeon" | "forest" | "tavern" | "cave";
+  /** Ids de las puertas, trampillas, cofres y rejas del mapa de ejemplo que están abiertos (el resto, cerrados). */
+  open?: string[];
 }
 
 export type Unit = "m" | "ft";

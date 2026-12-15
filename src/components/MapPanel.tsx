@@ -7,7 +7,7 @@ import {
 } from "../state/geometry";
 import { Portrait } from "./Portrait";
 import { DefaultMapsDialog } from "./DefaultMapsDialog";
-import { DEFAULT_MAPS, type Room } from "../state/defaultMaps";
+import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Feature, type FeatureKind, type Room } from "../state/defaultMaps";
 import type { WallMode } from "../map3d/Map3D";
 import type { Combatant, MapDef, Shape, Template, Token } from "../state/types";
 
@@ -45,7 +45,7 @@ function useMapImage(key: string | null) {
  */
 export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const { maps, activeMapId, tokens, combatants, turnIndex,
-    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setRoomVisible,
+    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setRoomVisible, toggleFeature,
     addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle();
   const map = maps.find((m) => m.id === activeMapId) ?? null;
   const imageUrl = useMapImage(map?.imageKey ?? null);
@@ -136,7 +136,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
       {!gl && !presenting && <p className="hint">Este dispositivo no admite 3D (WebGL): se usa el mapa 2D.</p>}
       {error && !presenting && <p role="alert" className="error">{error}</p>}
       {!presenting && map?.sample && (
-        <RoomsBar map={map} view3d={view === "3d" && gl} walls={walls} onWalls={chooseWalls}
+        <RoomsBar map={map} view3d={view === "3d" && gl} walls={walls} onWalls={chooseWalls} onFeature={(id) => toggleFeature(map.id, id)}
           onToggle={(r, visible) => setRoomVisible(map.id, r.cells.map(([x, y]) => `${x},${y}`), visible)} />
       )}
 
@@ -285,7 +285,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                 templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
                 onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
                 onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
-                onUnavailable={() => setGl(false)}
+                onToggleFeature={(id) => toggleFeature(map.id, id)} onUnavailable={() => setGl(false)}
               />
             </Suspense>
           ) : <MapBoard
@@ -295,6 +295,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
             onUpdateTemplate={updateTemplate}
             onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
+            onToggleFeature={(id) => toggleFeature(map.id, id)}
           />}
           {!presenting && <aside className="map-tray">
             <p className="eyebrow">Colocar en el mapa</p>
@@ -343,11 +344,12 @@ interface BoardProps {
   onUpdateTemplate: (id: string, patch: Partial<Omit<Template, "id" | "mapId">>) => void;
   onMove: (id: string, x: number, y: number) => void;
   onPaint: (cx: number, cy: number, reveal: boolean) => void;
+  onToggleFeature: (id: string) => void;
 }
 
 function MapBoard({
   map, imageUrl, snap, tool, playerView, hideEnemyHp, tokens, combatants, activeId,
-  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint,
+  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint, onToggleFeature,
 }: BoardProps) {
   const boardRef = useRef<HTMLDivElement>(null);
   const fogRef = useRef<HTMLCanvasElement>(null);
@@ -492,6 +494,14 @@ function MapBoard({
     "--cols": map.cols, "--rows": map.rows,
   } as React.CSSProperties;
 
+  const sampleDef = DEFAULT_MAPS.find((d) => d.id === map.sample);
+  const features = sampleDef?.features() ?? [];
+  const openIds = new Set(map.open ?? []);
+  const hideByFog = playerView && map.fogEnabled;
+  const roomCells = sampleDef ? roomCellSet(sampleDef) : null;
+  const revealedSet = new Set(map.revealed);
+  const featSeen = (f: Feature) => !hideByFog || seenThroughFog({ x0: f.x - 1, y0: f.y - 1, x1: f.x + f.w + 1, y1: f.y + f.h + 1 }, revealedSet, map.cols, map.rows, roomCells);
+
   const cellRevealed = new Set(map.revealed);
   const hiddenByFog = (t: Token) => {
     const { cx, cy } = cellAt(map, t.x, t.y);
@@ -544,6 +554,16 @@ function MapBoard({
             </div>
           );
         })}
+        {features.filter(featSeen).map((f) => (
+          <button
+            key={f.id} type="button"
+            className={`feature feature-${f.kind}${openIds.has(f.id) ? " is-open" : ""}${tool !== "move" ? " passive" : ""}`}
+            style={{ left: `${(f.x / map.cols) * 100}%`, top: `${(f.y / map.rows) * 100}%`, width: `${(f.w / map.cols) * 100}%`, height: `${(f.h / map.rows) * 100}%` }}
+            aria-pressed={openIds.has(f.id)} aria-label={`${f.name}: ${openIds.has(f.id) ? "abierta" : "cerrada"}`}
+            title={`${f.name} (${openIds.has(f.id) ? "abierta" : "cerrada"}) — toca para ${openIds.has(f.id) ? "cerrar" : "abrir"}`}
+            onClick={() => onToggleFeature(f.id)}
+          ><span aria-hidden>{FEATURE_ICON[f.kind]}</span></button>
+        ))}
         {tokens.map((t) => {
           const c = combatants.find((x) => x.id === t.combatantId);
           if (!c) return null;
@@ -600,6 +620,8 @@ function MapBoard({
 }
 
 /** Forma de una plantilla en su sistema local (origen en 0,0 apuntando a +x), en casillas. */
+const FEATURE_ICON: Record<FeatureKind, string> = { door: "🚪", trapdoor: "🕳", chest: "🧰", gate: "⛓" };
+
 type RoomState = "visible" | "hidden" | "partial";
 function roomState(map: MapDef, room: Room): RoomState {
   if (!map.fogEnabled) return "visible";
@@ -609,11 +631,13 @@ function roomState(map: MapDef, room: Room): RoomState {
 }
 
 /** Salas del mapa de ejemplo (ocultar o revelar cada una de una vez) y altura de los muros en 3D. */
-function RoomsBar({ map, view3d, walls, onWalls, onToggle }: {
-  map: MapDef; view3d: boolean; walls: WallMode; onWalls: (m: WallMode) => void; onToggle: (r: Room, visible: boolean) => void;
+function RoomsBar({ map, view3d, walls, onWalls, onToggle, onFeature }: {
+  map: MapDef; view3d: boolean; walls: WallMode; onWalls: (m: WallMode) => void; onToggle: (r: Room, visible: boolean) => void; onFeature: (id: string) => void;
 }) {
-  const rooms = DEFAULT_MAPS.find((d) => d.id === map.sample)?.rooms() ?? [];
-  if (rooms.length === 0) return null;
+  const def = DEFAULT_MAPS.find((d) => d.id === map.sample);
+  const rooms = def?.rooms() ?? [], features = def?.features() ?? [];
+  const open = new Set(map.open ?? []);
+  if (rooms.length === 0 && features.length === 0) return null;
   return (
     <div className="rooms-bar">
       <span className="eyebrow">Salas</span>
@@ -629,12 +653,25 @@ function RoomsBar({ map, view3d, walls, onWalls, onToggle }: {
           );
         })}
       </div>
-      {view3d && (
-        <label className="toggle">Muros
-          <select value={walls} onChange={(e) => onWalls(e.target.value as WallMode)} aria-label="Altura de los muros">
-            <option value="high">Altos</option>
-            <option value="low">Bajos</option>
-            <option value="off">Ocultos</option>
+      {features.length > 0 && (
+        <>
+          <span className="eyebrow">Puertas y objetos</span>
+          <div className="chips" role="group" aria-label="Puertas y objetos">
+            {features.map((f) => (
+              <button key={f.id} className={`chip feature-chip${open.has(f.id) ? " is-open" : ""}`} aria-pressed={open.has(f.id)}
+                title={open.has(f.id) ? "Cerrar" : "Abrir"} onClick={() => onFeature(f.id)}>
+                {FEATURE_ICON[f.kind]} {f.name} · {open.has(f.id) ? "abierta" : "cerrada"}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {view3d && (def?.walls().length ?? 0) > 0 && (
+        <label className="toggle">Relieve
+          <select value={walls} onChange={(e) => onWalls(e.target.value as WallMode)} aria-label="Altura del relieve">
+            <option value="high">Alto</option>
+            <option value="low">Bajo</option>
+            <option value="off">Oculto</option>
           </select>
         </label>
       )}

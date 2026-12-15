@@ -46,14 +46,29 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [presentingNow]);
+  // «Solo mapa»: el mapa ocupa toda la ventana (sin iniciativa, narración ni registro) hasta que se sale.
+  const [mapOnly, setMapOnly] = useState(false);
+  const hasMap = maps.some((m) => m.id === activeMapId);
+  const mapOnlyNow = mapOnly && hasMap && !presentingNow;
+  useEffect(() => {
+    if (!mapOnlyNow) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      setMapOnly(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mapOnlyNow]);
   const [showLayout, setShowLayout] = useState(false);
   const [showData, setShowData] = useState(false);
   const [showWeb, setShowWeb] = useState(false);
   const [showEnc, setShowEnc] = useState(false);
 
   return (
-    <div className={`app${presentingNow ? " presenting" : ""}`}>
-      <header className="topbar">
+    <div className={`app${presentingNow ? " presenting" : ""}${mapOnlyNow ? " map-only" : ""}`}>
+      {!mapOnlyNow && <header className="topbar">
         <h1 className="brand">Gestor de batalla</h1>
         <div className="round" aria-live="polite">Ronda <strong>{round}</strong></div>
         <div className="presets" role="group" aria-label="Vista">
@@ -67,6 +82,7 @@ export function App() {
           <button className="btn" onClick={undo} disabled={past.length === 0}>↶ Deshacer</button>
           <InstallButton />
           {cinematic && <button className="btn" onClick={() => setPresenting(true)} title="Ocultar los controles (Esc para volver)">🎬 Presentar</button>}
+          {hasMap && <button className="btn" onClick={() => setMapOnly(true)} title="El mapa ocupa toda la ventana (Esc para volver)">🗺 Solo mapa</button>}
           <button className="btn" onClick={() => setShowEnc(true)}>📚 Encuentros</button>
           <button className="btn" onClick={() => setShowWeb(true)}>🔗 Web</button>
           <button className="btn" onClick={() => setShowData(true)}>💾 Datos</button>
@@ -79,9 +95,9 @@ export function App() {
             ⚙ Vista
           </button>
         </div>
-      </header>
+      </header>}
 
-      {showLayout && (
+      {showLayout && !mapOnlyNow && (
         <section className="layout-panel" aria-label="Qué mostrar">
           {(Object.keys(MODULE_LABELS) as ModuleId[]).map((m) => (
             <label key={m} className="toggle">
@@ -99,17 +115,17 @@ export function App() {
       )}
 
       <main className={`grid cols-${visibleColumns(modules)}${cinematic ? " cine" : ""}`}>
-        {modules.map && !(presentingNow && !maps.some((m) => m.id === activeMapId)) && (
+        {(modules.map || mapOnlyNow) && !(presentingNow && !maps.some((m) => m.id === activeMapId)) && (
           <section className="card col-map"><MapPanel presenting={presentingNow} /></section>
         )}
-        {modules.initiative && (
+        {modules.initiative && !mapOnlyNow && (
           <section className="card col-initiative">
             <InitiativeList />
             <AddCombatant />
           </section>
         )}
-        {modules.active && <section className="card col-active"><ActiveCombatant /></section>}
-        {(modules.narration || modules.log) && (
+        {modules.active && !mapOnlyNow && <section className="card col-active"><ActiveCombatant /></section>}
+        {(modules.narration || modules.log) && !mapOnlyNow && (
           <div className="col-side">
             {modules.narration && <section className="card">{cinematic ? <NarrationView /> : <NarrationPanel />}</section>}
             {modules.log && <section className="card"><LogPanel /></section>}
@@ -121,6 +137,7 @@ export function App() {
       {showEnc && <EncounterDialog onClose={() => setShowEnc(false)} />}
       {presentingNow && <div className="present-nav"><SceneNav compact /></div>}
       {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}>✕ Salir de la presentación</button>}
+      {mapOnlyNow && <button className="btn map-only-exit" onClick={() => setMapOnly(false)}>✕ Salir de «Solo mapa»</button>}
       <PwaToasts />
     </div>
   );

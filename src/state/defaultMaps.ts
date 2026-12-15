@@ -10,6 +10,10 @@ export type WallPiece =
   | { kind: "cyl"; x: number; y: number; r: number; height: number; color: string; top: string }
   | { kind: "tree"; x: number; y: number; r: number };
 
+/** Objeto que se abre y se cierra: puerta, trampilla, cofre o reja. Rectángulo en casillas (en una puerta, el lado largo es el ancho). */
+export type FeatureKind = "door" | "trapdoor" | "chest" | "gate";
+export interface Feature { id: string; kind: FeatureKind; name: string; x: number; y: number; w: number; h: number }
+
 /** Una sala del mapa: un conjunto de casillas que el DM puede ocultar o revelar de una vez. */
 export interface Room { id: string; name: string; cells: [number, number][] }
 
@@ -22,6 +26,7 @@ export interface DefaultMap {
   draw(ctx: CanvasRenderingContext2D, cell: number): void;
   walls(): WallPiece[];
   rooms(): Room[];
+  features(): Feature[];
 }
 
 /** Generador pseudoaleatorio con semilla (mulberry32). */
@@ -129,17 +134,8 @@ function drawDungeon(ctx: CanvasRenderingContext2D, S: number) {
     ctx.fillStyle = "#ffb454"; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 7); ctx.fill();
     ctx.fillStyle = "#fff2c4"; ctx.beginPath(); ctx.arc(cx, cy, 2.6, 0, 7); ctx.fill();
   }
-  // Puertas (entre pasillo y sala)
-  ctx.fillStyle = "#6b4527"; ctx.strokeStyle = "#241609"; ctx.lineWidth = 3;
-  for (const [i, j, vertical] of [[9, 4, 0], [9, 5, 0], [17, 9, 1], [18, 9, 1], [5, 8, 1], [6, 8, 1]] as [number, number, number][]) {
-    if (vertical) { ctx.fillRect(i * S + 3, j * S + S / 2 - 5, S - 6, 10); ctx.strokeRect(i * S + 3, j * S + S / 2 - 5, S - 6, 10); }
-    else { ctx.fillRect(i * S + S / 2 - 5, j * S + 3, 10, S - 6); ctx.strokeRect(i * S + S / 2 - 5, j * S + 3, 10, S - 6); }
-  }
-  // Cofre, escalera y barrotes de la celda
-  ctx.fillStyle = "#7a4a22"; ctx.fillRect(22 * S + 8, 15 * S + 12, S * 1.4, S * 0.8); ctx.strokeStyle = "#e0b84a"; ctx.lineWidth = 3; ctx.strokeRect(22 * S + 8, 15 * S + 12, S * 1.4, S * 0.8);
+  // Escalera de la entrada (las puertas, la reja, la trampilla y el cofre son objetos que se abren: se dibujan aparte)
   for (let n = 0; n < 5; n++) { ctx.fillStyle = `rgba(0,0,0,${0.12 + n * 0.08})`; ctx.fillRect(3 * S, 3 * S + n * 8, S * 1.4, 8); }
-  ctx.strokeStyle = "#4b4b52"; ctx.lineWidth = 3;
-  for (let n = 0; n < 6; n++) { ctx.beginPath(); ctx.moveTo(6 * S + 8 + n * 14, 14 * S + 4); ctx.lineTo(6 * S + 8 + n * 14, 15 * S - 4); ctx.stroke(); }
   // Escombros
   for (let n = 0; n < 60; n++) {
     const [x, y, w, h] = DUNGEON_FLOOR[Math.floor(rand() * DUNGEON_FLOOR.length)];
@@ -264,8 +260,7 @@ function drawTavern(ctx: CanvasRenderingContext2D, S: number) {
   ctx.fillRect(0, 0, W, S); ctx.fillRect(0, H - S, W, S); ctx.fillRect(0, 0, S, H); ctx.fillRect(W - S, 0, S, H);
   ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(S, S, W - 2 * S, 8); ctx.fillRect(S, S, 8, H - 2 * S);
   for (let i = 0; i < 20; i++) { ctx.fillStyle = `rgba(20,10,4,${0.2 + rand() * 0.2})`; ctx.fillRect(rand() * W, 0, 2, S); }
-  // Puerta (abajo) y ventanas
-  ctx.fillStyle = "#c9a36a"; ctx.fillRect(11 * S, H - S, 2 * S, S); ctx.strokeStyle = "#2a170a"; ctx.lineWidth = 4; ctx.strokeRect(11 * S, H - S + 2, 2 * S, S - 4);
+  // Ventanas (la puerta es un objeto que se abre: se dibuja aparte)
   ctx.fillStyle = "#9ed0e8"; for (const x of [4, 18]) { ctx.fillRect(x * S, H - S + 10, S * 1.2, S - 20); }
   // Barra con botellas y estantes
   ctx.fillStyle = "#4a2c14"; ctx.fillRect(3 * S, 1.2 * S, 11 * S, S * 1.1);
@@ -366,46 +361,20 @@ const cellsOfRect = ([x, y, w, h]: Rect): [number, number][] => {
   return out;
 };
 
-/** Anillo de casillas (8 vecinas) alrededor de un conjunto, fuera de él y dentro del tablero. */
-function ringAround(inside: (x: number, y: number) => boolean, cols: number, rows: number): [number, number][] {
-  const out: [number, number][] = [];
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    if (inside(i, j)) continue;
-    let near = false;
-    for (let dj = -1; dj <= 1 && !near; dj++) for (let di = -1; di <= 1 && !near; di++) if ((di || dj) && inside(i + di, j + dj)) near = true;
-    if (near) out.push([i, j]);
-  }
-  return out;
-}
-
-/** Junta casillas contiguas de una misma fila en una sola caja. */
-function mergeRows(cells: [number, number][], height: (x: number, y: number) => number, color: string, top: string): WallPiece[] {
-  const set = new Set(cells.map(([x, y]) => `${x},${y}`));
-  const out: WallPiece[] = [];
-  for (const [x, y] of cells) {
-    if (set.has(`${x - 1},${y}`) && height(x - 1, y) === height(x, y)) continue; // no es el inicio de un tramo
-    let w = 1;
-    while (set.has(`${x + w},${y}`) && height(x + w, y) === height(x, y)) w++;
-    out.push({ kind: "box", x, y, w, h: 1, height: height(x, y), color, top });
-  }
-  return out;
-}
-
 const DUNGEON_ROOMS: [string, string, number[]][] = [
   ["entrada", "Entrada", [0]], ["pasillo", "Pasillo", [1]], ["pilares", "Sala de los pilares", [2]], ["sur", "Pasillo sur", [3]],
   ["tesoro", "Sala del tesoro", [4]], ["oeste", "Pasillo oeste", [5]], ["celda", "Celda", [6, 7]],
 ];
-const dungeonFloor = (() => { const s = new Set<string>(); for (const r of DUNGEON_FLOOR) for (const [x, y] of cellsOfRect(r)) s.add(`${x},${y}`); return s; })();
 
+/** Sin muros: solo los pilares de la sala grande. */
 function dungeonWalls(): WallPiece[] {
-  return mergeRows(ringAround((x, y) => dungeonFloor.has(`${x},${y}`), 28, 18), () => 1.3, "#4b4651", "#7a7480");
+  return [[15.5, 3.5], [20.5, 3.5], [15.5, 7.5], [20.5, 7.5]].map(([x, y]) => ({ kind: "cyl" as const, x, y, r: 0.4, height: 1.5, color: "#7a746c", top: "#a39d94" }));
 }
 const dungeonRooms = (): Room[] => DUNGEON_ROOMS.map(([id, name, idx]) => ({ id, name, cells: idx.flatMap((i) => cellsOfRect(DUNGEON_FLOOR[i])) }));
 
 const TAVERN_TABLES: [number, number, number][] = [[5, 5.5, 0.75], [5, 11.5, 0.75], [19, 10.5, 0.75], [18, 13.2, 0.6], [12, 8.5, 0.8]];
 function tavernWalls(): WallPiece[] {
-  const wall = (x: number, y: number, w: number, h: number): WallPiece => ({ kind: "box", x, y, w, h, height: 1.35, color: "#4a2d18", top: "#7a5230" });
-  const out: WallPiece[] = [wall(0, 0, 24, 1), wall(0, 15, 11, 1), wall(13, 15, 11, 1), wall(0, 1, 1, 14), wall(23, 1, 1, 14)];
+  const out: WallPiece[] = []; // sin muros: barra, chimenea, mesas y barriles
   out.push({ kind: "box", x: 3, y: 1.2, w: 11, h: 1.1, height: 0.62, color: "#5b3a1e", top: "#8a5a2c" });       // barra
   out.push({ kind: "box", x: 20.8, y: 4, w: 2.2, h: 3, height: 1.1, color: "#66625b", top: "#8c8880" });          // chimenea
   for (const [x, y, r] of TAVERN_TABLES) out.push({ kind: "cyl", x, y, r, height: 0.5, color: "#8a5e2e", top: "#b88a50" });
@@ -424,15 +393,8 @@ const CAVE_CHAMBERS: [number, number, string, string][] = [
   [4, 14, "sur", "Cueva del sur"], [10, 9, "cristales", "Galería de cristales"], [17, 12, "charca", "Cámara de la charca"],
   [22, 6, "gran", "Gran cámara"], [13, 3.5, "mirador", "Mirador"], [24, 14, "guarida", "Guarida"],
 ];
-/** Casilla de muro de cueva: el centro queda fuera de las cámaras y, como mucho, una esquina dentro (así el muro es continuo y casi no tapa el suelo). */
-const caveClear = (x: number, y: number) => [[0, 0], [1, 0], [0, 1], [1, 1]].filter(([dx, dy]) => CAVE_BLOBS.some(([bx, by, br]) => Math.hypot(bx - (x + dx), by - (y + dy)) < br)).length <= 1;
-function caveWalls(): WallPiece[] {
-  const rand = seeded(4006);
-  const hs = new Map<string, number>();
-  const ring = ringAround(caveInside, 28, 18).filter(([x, y]) => caveClear(x, y));
-  for (const [x, y] of ring) hs.set(`${x},${y}`, [0.8, 1.05, 1.3][Math.floor(rand() * 3)]);
-  return mergeRows(ring, (x, y) => hs.get(`${x},${y}`)!, "#3d3640", "#5f5766");
-}
+/** Sin muros ni relieve en la cueva. */
+function caveWalls(): WallPiece[] { return []; }
 function caveRooms(): Room[] {
   const rooms: Room[] = CAVE_CHAMBERS.map(([, , id, name]) => ({ id, name, cells: [] }));
   for (let j = 0; j < 18; j++) for (let i = 0; i < 28; i++) {
@@ -457,11 +419,52 @@ function forestRooms(): Room[] {
   return [{ id: "claro", name: "Claro", cells: claro }, { id: "estanque", name: "Estanque", cells: estanque }, { id: "camino", name: "Camino", cells: camino }];
 }
 
+const F = (id: string, kind: FeatureKind, name: string, x: number, y: number, w = 1, h = 1): Feature => ({ id, kind, name, x, y, w, h });
+const dungeonFeatures = (): Feature[] => [
+  F("puerta-entrada", "door", "Puerta de la entrada", 9, 4, 1, 2),
+  F("puerta-sur", "door", "Puerta del pasillo sur", 17, 9, 2, 1),
+  F("puerta-oeste", "door", "Puerta del pasillo oeste", 5, 8, 2, 1),
+  F("reja-celda", "gate", "Reja de la celda", 11, 14, 1, 1),
+  F("trampilla-entrada", "trapdoor", "Trampilla de la entrada", 5, 5),
+  F("cofre-tesoro", "chest", "Cofre del tesoro", 22, 15),
+];
+const tavernFeatures = (): Feature[] => [
+  F("puerta-principal", "door", "Puerta principal", 11, 15, 2, 1),
+  F("trampilla-bodega", "trapdoor", "Trampilla de la bodega", 21, 9),
+  F("cofre-taberna", "chest", "Cofre del tabernero", 20, 13),
+];
+const caveFeatures = (): Feature[] => [
+  F("cofre-guarida", "chest", "Cofre de la guarida", 25, 14),
+  F("trampilla-grieta", "trapdoor", "Losa sobre una grieta", 21, 6),
+  F("reja-galeria", "gate", "Reja oxidada", 13, 10, 1, 2),
+];
+const forestFeatures = (): Feature[] => [
+  F("trampilla-cazador", "trapdoor", "Trampilla del cazador", 14, 9),
+  F("cofre-bosque", "chest", "Cofre olvidado", 17, 11),
+];
+
+/** Casillas de sala del mapa (null en el bosque, donde cuenta cualquier casilla): solo ellas deciden si algo se ve bajo la niebla. */
+export function roomCellSet(def: DefaultMap): Set<string> | null {
+  if (def.id === "forest") return null;
+  return new Set(def.rooms().flatMap((r) => r.cells.map(([x, y]) => `${x},${y}`)));
+}
+
+/** ¿Se ve algo que ocupa el rectángulo [x0,x1)×[y0,y1) (ya ensanchado una casilla)? Con la niebla opaca, solo si alguna casilla de sala junto a él está revelada. */
+export function seenThroughFog(b: { x0: number; y0: number; x1: number; y1: number }, revealed: Set<string>, cols: number, rows: number, rooms: Set<string> | null): boolean {
+  for (let j = Math.max(0, Math.floor(b.y0)); j < Math.min(rows, Math.ceil(b.y1)); j++) {
+    for (let i = Math.max(0, Math.floor(b.x0)); i < Math.min(cols, Math.ceil(b.x1)); i++) {
+      const k = `${i},${j}`;
+      if (revealed.has(k) && (!rooms || rooms.has(k))) return true;
+    }
+  }
+  return false;
+}
+
 export const DEFAULT_MAPS: DefaultMap[] = [
-  { id: "dungeon", name: "Mazmorra", description: "Salas de piedra, pilares, antorchas y una celda.", cols: 28, rows: 18, draw: drawDungeon, walls: dungeonWalls, rooms: dungeonRooms },
-  { id: "forest", name: "Bosque y claro", description: "Un camino de tierra, un claro, un estanque y mucho árbol.", cols: 28, rows: 18, draw: drawForest, walls: forestWalls, rooms: forestRooms },
-  { id: "tavern", name: "Taberna", description: "Barra, mesas, chimenea, escalera y una alfombra.", cols: 24, rows: 16, draw: drawTavern, walls: tavernWalls, rooms: tavernRooms },
-  { id: "cave", name: "Cueva", description: "Cámaras irregulares, cristales luminosos y una charca.", cols: 28, rows: 18, draw: drawCave, walls: caveWalls, rooms: caveRooms },
+  { id: "dungeon", name: "Mazmorra", description: "Salas de piedra, pilares, antorchas y una celda.", cols: 28, rows: 18, draw: drawDungeon, walls: dungeonWalls, rooms: dungeonRooms, features: dungeonFeatures },
+  { id: "forest", name: "Bosque y claro", description: "Un camino de tierra, un claro, un estanque y mucho árbol.", cols: 28, rows: 18, draw: drawForest, walls: forestWalls, rooms: forestRooms, features: forestFeatures },
+  { id: "tavern", name: "Taberna", description: "Barra, mesas, chimenea, escalera y una alfombra.", cols: 24, rows: 16, draw: drawTavern, walls: tavernWalls, rooms: tavernRooms, features: tavernFeatures },
+  { id: "cave", name: "Cueva", description: "Cámaras irregulares, cristales luminosos y una charca.", cols: 28, rows: 18, draw: drawCave, walls: caveWalls, rooms: caveRooms, features: caveFeatures },
 ];
 
 /** Rasteriza un mapa por defecto a una imagen (WebP, o PNG si el navegador no lo admite). */
