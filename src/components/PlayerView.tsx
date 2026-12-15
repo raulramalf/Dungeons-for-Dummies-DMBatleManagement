@@ -1,0 +1,45 @@
+import { useEffect } from "react";
+import { useBattle } from "../state/store";
+import { useScreen } from "../sync";
+import { MapPanel } from "./MapPanel";
+import { Portrait } from "./Portrait";
+
+/** Lo que ven los jugadores: solo lectura, sin herramientas, siguiendo en vivo la consola del DM. */
+export function PlayerView() {
+  const { combatants, turnIndex, started, round, narration, maps, activeMapId } = useBattle();
+  const mode = useScreen((s) => s.mode);
+  const hasMap = maps.some((m) => m.id === activeMapId);
+  useEffect(() => { document.title = "Dungeons for Dummies · Jugadores"; }, []);
+  const order = started ? combatants : [];
+
+  return (
+    <div className="app players">
+      {mode === "blank" && <div className="players-blank" aria-label="Pantalla en pausa"><span>⚔</span></div>}
+      {mode === "live" && (
+        <>
+          {order.length > 0 && (
+            <ol className="players-order" aria-label="Orden de iniciativa">
+              <li className="round">Ronda {round}</li>
+              {order.map((c, i) => (
+                <li key={c.id} className={`${i === turnIndex ? "now" : ""} ${c.kind} ${c.hp <= 0 ? "down" : ""}`}>
+                  <span className={`avatar avatar-sm kind-${c.kind}`}><Portrait c={c} /></span>
+                  <span>{c.revealed ? c.name : "???"}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {hasMap ? <section className="players-map"><MapPanel presenting /></section> : <div className="players-blank"><span>⚔</span></div>}
+          {narration.title && (
+            <div className="players-caption"><strong>{narration.title}</strong></div>
+          )}
+        </>
+      )}
+      {mode === "narration" && (
+        <div className="players-narration">
+          {narration.title && <h1>{narration.title}</h1>}
+          <p>{narration.text}</p>
+        </div>
+      )}
+    </div>
+  );
+}

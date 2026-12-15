@@ -53,6 +53,10 @@ npm run build      # typecheck + build de producción
   fija: salen siempre iguales) y se añaden como un mapa normal (niebla, fichas, medir, exportar…).
 - **Sin muros.** En 3D solo hay objetos con volumen: pilares de la mazmorra, barra, chimenea, mesas y barriles de la taberna y
   árboles del bosque (la cueva no tiene relieve). El selector **Relieve** (Alto / Bajo / Oculto) evita que tapen las fichas.
+- **Pantalla de jugadores en otra ventana** («📺 Jugadores»): abre `?view=players` en una ventana aparte, que arrastras a la tele o al
+  proyector. Es solo lectura y sigue **en vivo** a la consola del DM (mapa, fichas, niebla, puertas, orden de iniciativa, cámara 3D) por
+  `BroadcastChannel`: sin servidor ni red, pero **misma ventana de navegador/perfil y mismo dispositivo**. El DM elige qué ven:
+  Mapa, Narración (lectura) o Pausa (negro). El punto verde indica que está conectada. La ventana de jugadores nunca guarda datos.
 - **Tus propios objetos en cualquier mapa** (herramienta «🚪 Objetos»): elige puerta, trampilla, cofre o reja, ponle nombre y toca
   el mapa para colocarla (en 3D y en 2D). Un toque sobre uno tuyo lo selecciona; arrástralo para moverlo. Su panel permite
   renombrar, cambiar el largo (puertas y rejas, 1-8 casillas), ⟳ girar, abrir/cerrar y quitar. «Quitar todos los míos» limpia el mapa.

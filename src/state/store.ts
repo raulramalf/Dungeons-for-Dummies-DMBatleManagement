@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
+import { isPlayerView } from "../view";
 import { brushCells, cellKey } from "./geometry";
 import type { Instance } from "./encounters";
 import type { ImportData } from "./transfer";
@@ -483,6 +484,8 @@ export const useBattle = create<BattleStore>()(
     },
     {
       name: "dfd-battle-v1",
+      // La ventana de jugadores solo lee: nunca debe escribir en el almacenamiento del DM.
+      storage: createJSONStorage(() => (isPlayerView ? { getItem: () => null, setItem: () => {}, removeItem: () => {} } : localStorage)),
       version: 4,
       // v1 no tenía mapas ni el módulo «map»; v2 no tenía niebla ni escala; v3 no tenía plantillas.
       migrate: (old: any) => ({

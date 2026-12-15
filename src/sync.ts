@@ -1,0 +1,85 @@
+import { create } from "zustand";
+import { useBattle } from "./state/store";
+import { isPlayerView } from "./view";
+
+/**
+ * Sincronización entre la consola del DM y la ventana de jugadores (misma app, mismo navegador y mismo origen) con
+ * BroadcastChannel: sin servidor, sin red y al instante. Las imágenes (mapas y retratos) ya se comparten porque
+ * IndexedDB es del origen, así que solo viajan los datos de la batalla.
+ *
+ *  DM  → jugadores: «state» (batalla), «mode» (qué se enseña) y «cam» (cámara 3D).
+ *  jugadores → DM : «hello» cada 2 s (latido: el DM solo envía mientras haya alguien mirando).
+ */
+export type ScreenMode = "live" | "narration" | "blank";
+export interface Cam { t: [number, number]; o: [number, number, number] }
+
+const CHANNEL = "dfd-sync-v1";
+const supported = typeof BroadcastChannel !== "undefined";
+const ch = supported ? new BroadcastChannel(CHANNEL) : null;
+
+/** Qué enseña la pantalla de jugadores (lo decide el DM). */
+export const useScreen = create<{ mode: ScreenMode; setMode: (m: ScreenMode) => void }>((set) => ({
+  mode: "live",
+  setMode: (mode) => { set({ mode }); ch?.postMessage({ type: "mode", mode }); },
+}));
+
+/** Cuántos segundos hace que una ventana de jugadores avisó (0 = ninguna conectada). */
+export const useLink = create<{ peers: boolean }>(() => ({ peers: false }));
+let lastHello = 0;
+
+type Listener = (c: Cam) => void;
+const camListeners = new Set<Listener>();
+let lastCam: Cam | null = null;
+export const camBus = {
+  /** DM: la cámara cambió. */
+  send(c: Cam) { lastCam = c; if (!isPlayerView && useLink.getState().peers) ch?.postMessage({ type: "cam", cam: c }); },
+  /** Jugadores: recibir la cámara del DM (se entrega la última al suscribirse). */
+  subscribe(l: Listener) { camListeners.add(l); if (lastCam) l(lastCam); return () => { camListeners.delete(l); }; },
+};
+
+/** Datos de la batalla que ve el jugador (sin deshacer, registro ni la disposición de paneles del DM). */
+function snapshot() {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(useBattle.getState())) {
+    if (typeof v === "function" || k === "past" || k === "log" || k === "modules") continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+let started = false;
+export function startSync() {
+  if (started || !ch) return;
+  started = true;
+  if (isPlayerView) {
+    ch.onmessage = (e) => {
+      const m = e.data;
+      if (m?.type === "state" && m.state && typeof m.state === "object") useBattle.setState(m.state);
+      else if (m?.type === "mode" && (m.mode === "live" || m.mode === "narration" || m.mode === "blank")) useScreen.setState({ mode: m.mode });
+      else if (m?.type === "cam" && m.cam) { lastCam = m.cam; camListeners.forEach((l) => l(m.cam)); }
+    };
+    const hello = () => ch.postMessage({ type: "hello" });
+    hello(); setInterval(hello, 2000);
+    return;
+  }
+  // DM
+  let queued = false;
+  const push = () => {
+    if (queued || !useLink.getState().peers) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; ch.postMessage({ type: "state", state: snapshot() }); if (lastCam) ch.postMessage({ type: "cam", cam: lastCam }); });
+  };
+  useBattle.subscribe(push);
+  ch.onmessage = (e) => {
+    if (e.data?.type !== "hello") return;
+    const first = !useLink.getState().peers;
+    lastHello = Date.now();
+    if (first) useLink.setState({ peers: true });
+    // Una ventana nueva (o recargada) pide todo de golpe.
+    ch.postMessage({ type: "state", state: snapshot() });
+    ch.postMessage({ type: "mode", mode: useScreen.getState().mode });
+    if (lastCam) ch.postMessage({ type: "cam", cam: lastCam });
+  };
+  setInterval(() => { if (useLink.getState().peers && Date.now() - lastHello > 6000) useLink.setState({ peers: false }); }, 2000);
+}
+export const syncSupported = supported;

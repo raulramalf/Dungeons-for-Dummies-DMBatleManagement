@@ -365,3 +365,34 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .feature-float { position: absolute; left: .5rem; top: .5rem; z-index: 6; max-width: calc(100% - 17rem); display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem;
   padding: .5rem .6rem; background: rgba(15,6,9,.9); border: 1px solid var(--c-oro, #d9b13b); border-radius: 10px; backdrop-filter: blur(3px); }
 .feature-float input[type="text"] { min-width: 9rem; }
+
+/* ---- Pantalla de jugadores y su control en la consola del DM ---- */
+.players-ctl { position: relative; }
+.players-ctl > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: .4rem; }
+.players-ctl > summary::-webkit-details-marker { display: none; }
+.players-ctl .dot { width: .6rem; height: .6rem; border-radius: 50%; background: #666; display: inline-block; }
+.players-ctl .dot.on { background: #4fbf6a; box-shadow: 0 0 6px #4fbf6a; }
+.players-pop { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 30; width: min(22rem, 90vw); display: grid; gap: .6rem; padding: .8rem;
+  background: var(--c-superficie, #1c0b0f); border: 1px solid var(--c-oro, #d9b13b); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.players-pop .hint.small { opacity: .7; font-size: .8rem; }
+html.players-root, html.players-root body { background: #000; overflow: hidden; }
+.app.players { display: flex; flex-direction: column; height: 100dvh; padding: 0; gap: 0; background: #000; }
+.players-map { flex: 1; min-height: 0; display: flex; }
+.players-map > * { flex: 1; min-width: 0; }
+.players-map .card { border: 0; border-radius: 0; padding: 0; }
+.players-blank { flex: 1; display: grid; place-items: center; background: #000; color: var(--c-oro, #d9b13b); font-size: 6rem; opacity: .35; }
+.players-order { list-style: none; margin: 0; padding: .4rem .8rem; display: flex; gap: .5rem; overflow-x: auto; background: rgba(15,6,9,.95); border-bottom: 1px solid #3a1a1f; }
+.players-order li { display: flex; align-items: center; gap: .4rem; padding: .2rem .6rem .2rem .25rem; border-radius: 999px; border: 2px solid transparent; white-space: nowrap; font-family: var(--f-titulo, inherit); }
+.players-order li.round { color: var(--c-oro, #d9b13b); border: 0; padding-left: .2rem; }
+.players-order li.now { border-color: var(--c-oro, #d9b13b); background: rgba(217,177,59,.15); }
+.players-order li.down { opacity: .4; text-decoration: line-through; }
+.players-caption { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); padding: .6rem 1.4rem; border-radius: 999px; background: rgba(15,6,9,.85);
+  border: 1px solid var(--c-oro, #d9b13b); color: var(--c-oro-claro, #f0d27a); font-family: var(--f-titulo, inherit); font-size: 1.4rem; max-width: 90vw; text-align: center; }
+.players-narration { flex: 1; display: grid; align-content: center; justify-items: center; gap: 1.2rem; padding: 4vw; text-align: center; background: #0d0508; }
+.players-narration h1 { font-family: var(--f-titulo, inherit); color: var(--c-oro, #d9b13b); font-size: clamp(2rem, 5vw, 4rem); margin: 0; }
+.players-narration p { white-space: pre-wrap; font-size: clamp(1.3rem, 2.6vw, 2.4rem); line-height: 1.5; max-width: 60ch; margin: 0; }
+/* La pantalla de jugadores llena toda la ventana */
+.players-map .map3d, .players-map .map3d-wrap.presenting .map3d { height: 100%; min-height: 0; }
+.players-map .map3d-wrap { height: 100%; border-radius: 0; }
+.players-map .map-body, .players-map .map-body.solo, .players-map .card, .players-map .map-card { height: 100%; }
+.players-map .board-wrap, .players-map .board { max-height: 100%; }

@@ -8,6 +8,8 @@ import { areaInCells, cellAt, distanceCells, formatDistance, pointInArea, type A
 import type { Combatant, MapDef, Template, Token } from "../state/types";
 import { areaYaw, snapToCell, toFraction } from "./coords";
 import { getPortrait } from "./portraits";
+import { camBus } from "../sync";
+import { isPlayerView } from "../view";
 import { KIND_COLOR, SPRITE_H, SPRITE_W, drawTokenArt, tokenSignature, type TokenArt } from "./tokenArt";
 
 export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature";
@@ -76,6 +78,21 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   let dirty = true, raf = 0, disposed = false, mapKey = "", lastMapId = "";
   const mark = () => { dirty = true; };
   controls.addEventListener("change", mark);
+  // Cámara compartida: el DM manda la suya y la ventana de jugadores la sigue (sin controles propios).
+  let unsubCam = () => {};
+  if (isPlayerView) {
+    controls.enabled = false;
+    unsubCam = camBus.subscribe((c) => {
+      controls.target.set(c.t[0], 0, c.t[1]);
+      camera.position.set(c.t[0] + c.o[0], c.o[1], c.t[1] + c.o[2]);
+      controls.update(); mark();
+    });
+  } else {
+    controls.addEventListener("change", () => {
+      const t = controls.target, p = camera.position;
+      camBus.send({ t: [t.x, t.z], o: [p.x - t.x, p.y, p.z - t.z] });
+    });
+  }
 
   // ---------------------------------------------------------------- suelo, mesa, rejilla y niebla
   let groundTex: THREE.Texture | null = null;
@@ -576,6 +593,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       else { camera.position.sub(controls.target).multiplyScalar(action === "in" ? 0.8 : 1.25).add(controls.target); controls.update(); mark(); }
     },
     dispose() {
+      unsubCam();
       disposed = true; cancelAnimationFrame(raf); ro.disconnect();
       host.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey); endGesture();
       controls.dispose(); groundTex?.dispose();

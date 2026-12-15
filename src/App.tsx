@@ -15,6 +15,7 @@ import { InstallButton, PwaToasts } from "./pwa";
 import { DataDialog } from "./components/DataDialog";
 import { WebDialog } from "./components/WebDialog";
 import { EncounterDialog } from "./components/EncounterDialog";
+import { PlayersControl } from "./components/PlayersControl";
 
 const MODULE_LABELS: Record<ModuleId, string> = {
   map: "Mapa",
@@ -83,6 +84,7 @@ export function App() {
           <InstallButton />
           {cinematic && <button className="btn" onClick={() => setPresenting(true)} title="Ocultar los controles (Esc para volver)">🎬 Presentar</button>}
           {hasMap && <button className="btn" onClick={() => setMapOnly(true)} title="El mapa ocupa toda la ventana (Esc para volver)">🗺 Solo mapa</button>}
+          <PlayersControl />
           <button className="btn" onClick={() => setShowEnc(true)}>📚 Encuentros</button>
           <button className="btn" onClick={() => setShowWeb(true)}>🔗 Web</button>
           <button className="btn" onClick={() => setShowData(true)}>💾 Datos</button>
