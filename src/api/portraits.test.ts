@@ -29,4 +29,29 @@ describe("copiar retratos de la web", () => {
     expect(t).toContain("1 quedó bloqueada");
     expect(explainFails([{ key: "a" }])).toBe("");
   });
+
+  it("si el sitio de la imagen no permite CORS, la pide a través de la web con el token", async () => {
+    const calls: { url: string; auth?: string }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, auth: (init?.headers as Record<string, string> | undefined)?.Authorization });
+      if (url.startsWith("https://web.example/api/v1/imagen")) return resp("x", "image/png");
+      throw new TypeError("Failed to fetch");   // el sitio externo bloquea por CORS
+    }));
+    const r = await copyPortraitsReport(["https://otro.sitio/a b.png"], { baseUrl: "https://web.example", token: "tk" });
+    expect(r["https://otro.sitio/a b.png"]).toEqual({ key: "img-1" });
+    expect(calls[1].url).toBe("https://web.example/api/v1/imagen?url=" + encodeURIComponent("https://otro.sitio/a b.png"));
+    expect(calls[1].auth).toBe("Bearer tk");
+  });
+
+  it("sin conexión con la web no usa el intermediario, y si la web no lo tiene sigue diciendo «bloqueada»", async () => {
+    const f = vi.fn(async (url: string) => {
+      if (url.includes("/api/v1/imagen")) return resp("no", "application/json", 404);
+      throw new TypeError("Failed to fetch");
+    });
+    vi.stubGlobal("fetch", f);
+    expect((await copyPortraitsReport(["https://otro.sitio/a.png"]))["https://otro.sitio/a.png"]).toEqual({ fail: "blocked" });
+    expect(f).toHaveBeenCalledTimes(1);
+    const r = await copyPortraitsReport(["https://otro.sitio/b.png"], { baseUrl: "https://web.example", token: "tk" });
+    expect(r["https://otro.sitio/b.png"]).toEqual({ fail: "blocked" });
+  });
 });

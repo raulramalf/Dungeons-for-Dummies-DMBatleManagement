@@ -6,12 +6,15 @@ const OK_TYPES = /^image\/(png|jpeg|webp|gif)$/;
 export type PortraitFail = "lost" | "http" | "blocked" | "type" | "size";
 export type PortraitResult = { key: string } | { fail: PortraitFail; status?: number };
 
-async function fetchOne(url: string): Promise<PortraitResult> {
+/** Cómo pedir la imagen a través de la web (su ruta /imagen) cuando el dominio de origen no permite CORS. */
+export interface PortraitProxy { baseUrl: string; token: string }
+
+async function fetchOne(url: string, headers?: Record<string, string>): Promise<PortraitResult> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 15_000);
   try {
-    // Sin cookies ni cabeceras de autenticación: las imágenes son públicas y pueden vivir en otro dominio.
-    const res = await fetch(url, { mode: "cors", credentials: "omit", signal: ctl.signal });
+    // Directa: sin cookies ni cabeceras de autenticación (las imágenes son públicas). Por la web: solo el token.
+    const res = await fetch(url, { mode: "cors", credentials: "omit", signal: ctl.signal, ...(headers ? { headers } : {}) });
     if (!res.ok) return { fail: "http", status: res.status };
     const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
     // La web responde con una silueta SVG cuando el archivo ya no existe (p. ej. subidas borradas por Vercel).
@@ -46,21 +49,29 @@ export function explainFails(results: PortraitResult[]): string {
  * Copia las imágenes de la web al dispositivo (retratos de 256 px) una sola vez por URL, de 3 en 3.
  * Devuelve la clave guardada de cada URL (null si no se pudo: la ficha usará las iniciales).
  */
-export async function copyPortraitsReport(urls: string[]): Promise<Record<string, PortraitResult>> {
+export async function copyPortraitsReport(urls: string[], proxy?: PortraitProxy | null): Promise<Record<string, PortraitResult>> {
   const unique = [...new Set(urls)];
   const out: Record<string, PortraitResult> = {};
   let next = 0;
   const worker = async () => {
     while (next < unique.length) {
       const url = unique[next++];
-      out[url] = await fetchOne(url);
+      let r = await fetchOne(url);
+      // Los avatares de personaje son direcciones de otros sitios que no permiten CORS: se piden a través de la web.
+      if (proxy && "fail" in r && (r.fail === "blocked" || r.fail === "http")) {
+        const via = await fetchOne(`${proxy.baseUrl}/api/v1/imagen?url=${encodeURIComponent(url)}`, { Authorization: `Bearer ${proxy.token}`, Accept: "image/*" });
+        // Si la web aún no tiene /imagen (404) o no hay red, se conserva el motivo original.
+        const unusable = "fail" in via && (via.fail === "blocked" || (via.fail === "http" && via.status === 404));
+        r = unusable ? r : via;
+      }
+      out[url] = r;
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, unique.length) }, worker));
   return out;
 }
 
-export async function copyPortraits(urls: string[]): Promise<Record<string, string | null>> {
-  const rep = await copyPortraitsReport(urls);
+export async function copyPortraits(urls: string[], proxy?: PortraitProxy | null): Promise<Record<string, string | null>> {
+  const rep = await copyPortraitsReport(urls, proxy);
   return Object.fromEntries(Object.entries(rep).map(([u, r]) => [u, "key" in r ? r.key : null]));
 }

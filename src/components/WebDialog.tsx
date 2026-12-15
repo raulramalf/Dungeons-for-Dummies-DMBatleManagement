@@ -162,7 +162,8 @@ function ImportTab({ campaigns, campaignsError, onReload }: { campaigns: WebCamp
       const base = useWeb.getState().baseUrl;
       const withUrl = items.map((i) => ({ ...i, imageUrl: resolveImageUrl(base, i.imageUrl) }));
       const urls = withUrl.flatMap((i) => (i.imageUrl ? [i.imageUrl] : []));
-      const report = await copyPortraitsReport(urls);
+      const { token } = useWeb.getState();
+      const report = await copyPortraitsReport(urls, token ? { baseUrl: base, token } : null);
       const keys: Record<string, string | null> = Object.fromEntries(Object.entries(report).map(([u, r]) => [u, "key" in r ? r.key : null]));
       const failed = Object.values(keys).filter((k) => k === null).length;
       const why = explainFails(Object.values(report));

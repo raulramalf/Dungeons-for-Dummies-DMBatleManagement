@@ -305,3 +305,12 @@ Los iconos temáticos (dados, armas, mobiliario, mapas…) proceden de [game-ico
 En **Ajustes del mapa** de un mapa subido como imagen puedes: cambiarle el **nombre**, **cambiar la imagen**, **girarla** 90°, **moverla y escalarla** bajo la cuadrícula (para que las casillas del dibujo coincidan con la rejilla) y ajustar el **brillo**. Los cambios se ven en 2D y 3D y viajan en la exportación. Sobre cualquier mapa de imagen se pueden colocar **puertas y objetos** con la herramienta «Objetos».
 
 **Convertir en mapa editable** crea un suelo editable del mismo tamaño y deja la imagen como **plantilla semitransparente** (solo para el DM) bajo el editor, para calcar encima suelos, muros y objetos. La visibilidad de la plantilla se regula con un deslizador y se puede ajustar su encaje.
+
+## Imágenes de los personajes de la web
+
+El avatar de un personaje es una dirección pegada por el jugador (Pinterest, Imgur…), de otro dominio y sin CORS,
+así que el navegador no puede leerla directamente. Al importar, la app la pide primero tal cual y, si el sitio
+la bloquea, **a través de tu web** (`GET /api/v1/imagen?url=`, con tu sesión). El servidor solo acepta PNG, JPG, WebP
+y GIF de hasta 5 MB y rechaza direcciones internas o privadas. Esa ruta existe en la web desde la solicitud de
+fusión que la añade: sin ella, el mensaje de importación dirá que la imagen quedó bloqueada.
+
