@@ -15,6 +15,7 @@ import { KIND_COLOR, SPRITE_H, SPRITE_W, drawTokenArt, tokenSignature, type Toke
 import { Icon } from "../components/Icon";
 import { paintSide, paintTile, tintOf, variantOf } from "../state/matArt";
 import { onQuality, setShadows, shadowsOn } from "./quality";
+import { useSettings } from "../state/settings";
 
 export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" | "terrain";
 /** Muros de los mapas de ejemplo: altos (con volumen), bajos (no tapan las fichas) u ocultos. */
@@ -499,6 +500,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
 
   const updateTokens = (p: Map3DProps) => {
     const m = p.map;
+    const st = useSettings.getState();
     const seen = new Set<string>();
     const shownTpls = p.templates.map((t) => areaInCells(overrideTpl(t), m));
     const fogSet = new Set(m.revealed);
@@ -515,12 +517,13 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       o.group.visible = !(fogOpaque && hiddenByFog && c.kind === "enemy");
       const pos = drag?.id === t.id ? drag : t;
       o.group.position.set(pos.x * m.cols, groundY(m.terrain, m.cols, m.rows, pos.x * m.cols, pos.y * m.rows), pos.y * m.rows);
-      const art: TokenArt = { name: c.name, kind: c.kind, hp: c.hp, maxHp: c.maxHp, tempHp: c.tempHp, revealed: c.revealed, showHp: !(p.hideEnemyHp && c.kind === "enemy"), imageKey: c.imageKey ?? null };
+      const art: TokenArt = { name: c.name, kind: c.kind, hp: c.hp, maxHp: c.maxHp, tempHp: c.tempHp, revealed: c.revealed, showHp: st.tokenHp && !(p.hideEnemyHp && c.kind === "enemy"), imageKey: c.imageKey ?? null, shape: st.tokenShape, showName: st.tokenName };
       const wantKey = c.revealed ? (c.imageKey ?? null) : null;
       if (o.portraitKey !== wantKey) {
         o.portraitKey = wantKey; o.portrait = null;
         if (wantKey) getPortrait(wantKey).then((bmp) => { const cur = tokenObjs.get(t.id); if (cur && cur.portraitKey === wantKey && bmp) { cur.portrait = bmp; cur.sig = ""; scheduleUpdate(); } });
       }
+      o.sprite.scale.set(1.6 * st.tokenScale, (1.6 * st.tokenScale * SPRITE_H) / SPRITE_W, 1); o.pedestal.scale.set(st.tokenScale, 1, st.tokenScale);
       const sig = tokenSignature(art, !!o.portrait);
       if (sig !== o.sig) { o.sig = sig; redrawToken(o, art); }
       const down = c.hp <= 0;
@@ -808,6 +811,7 @@ export default function Map3D(props: Map3DProps) {
     engine.current.update();
     return () => { engine.current?.dispose(); engine.current = null; };
   }, []);
+  useSettings((s) => `${s.tokenShape}|${s.tokenScale}|${s.tokenName}|${s.tokenHp}`); // repinta las fichas al cambiar su aspecto
   useEffect(() => { engine.current?.update(); });
 
   const cam = (a: Parameters<Engine["camera"]>[0]) => () => engine.current?.camera(a);

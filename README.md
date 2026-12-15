@@ -186,3 +186,10 @@ que leen los jugadores.
   estalagmitas, setas y una hoguera; el bosque, orillas de arena, flores, troncos, rocas, árboles grandes y un campamento; la taberna, antorchas,
   taburetes, estantería y alfombra del hogar.
 - La vista 2D usa las mismas texturas.
+
+## Fichas y ajustes
+
+- **Encuadre de imagen:** al subir un retrato se abre un recorte (arrastrar, rueda o deslizador de zoom, pellizco en táctil). Se guarda a 512 px en WebP.
+- **Forma de la ficha:** disco, cuadrado redondeado o retrato con marco. Se aplica en el mapa 3D, en 2D y en la ventana de jugadores.
+- **Ajustes (Menú → Ajustes):** color de acento, fondo (gris o negro), tamaño de la interfaz, tamaño de las fichas, mostrar nombre y PV en fichas, lado de la columna de herramientas y del panel lateral, y sombras. Se guardan por dispositivo y la ventana de jugadores del mismo navegador los sigue.
+- **Colocar fichas:** en mapas con terreno entran en la casilla libre y transitable más cercana al centro.

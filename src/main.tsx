@@ -7,11 +7,13 @@ import "./styles/app.css";
 import { App } from "./App";
 import { requestPersistentStorage } from "./pwa";
 import { startSync } from "./sync";
+import { startSettings } from "./state/settings";
 import { isPlayerView } from "./view";
 import { PlayerView } from "./components/PlayerView";
 
 requestPersistentStorage();
 startSync();
+startSettings();
 if (isPlayerView) document.documentElement.classList.add("players-root");
 
 createRoot(document.getElementById("root")!).render(

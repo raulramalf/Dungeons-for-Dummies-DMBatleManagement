@@ -1,3 +1,4 @@
+import type { TokenShape } from "../state/settings";
 import type { Kind } from "../state/types";
 
 /** Colores por bando, iguales que los bordes de las fichas 2D. */
@@ -18,11 +19,14 @@ export interface TokenArt {
   showHp: boolean;
   /** Clave del retrato (solo para saber cuándo hay que redibujar). */
   imageKey: string | null;
+  shape: TokenShape;
+  /** false: sin nombre sobre la ficha. */
+  showName: boolean;
 }
 
 /** Texto que cambia cuando la ficha hay que redibujarla (así no se rehace la textura sin motivo). */
 export const tokenSignature = (a: TokenArt, portraitReady: boolean) =>
-  [a.name, a.kind, a.hp, a.maxHp, a.tempHp, a.revealed ? 1 : 0, a.showHp ? 1 : 0, a.revealed ? (a.imageKey ?? "") : "", portraitReady ? 1 : 0].join("|");
+  [a.name, a.kind, a.hp, a.maxHp, a.tempHp, a.revealed ? 1 : 0, a.showHp ? 1 : 0, a.revealed ? (a.imageKey ?? "") : "", portraitReady ? 1 : 0, a.shape, a.showName ? 1 : 0].join("|");
 
 export const initialsOf = (name: string) => name.trim().slice(0, 2) || "?";
 
@@ -39,36 +43,47 @@ export function drawTokenArt(ctx: CanvasRenderingContext2D, a: TokenArt, portrai
   const down = a.hp <= 0;
   const cx = W / 2, cy = 232, r = 96;
 
-  // Retrato
-  ctx.save();
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
-  ctx.fillStyle = "#2b1d24"; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  // Retrato: disco, cuadrado redondeado o retrato con marco, según los ajustes
+  const path = () => {
+    ctx.beginPath();
+    if (a.shape === "disc") ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    else ctx.roundRect(cx - r, cy - r, r * 2, r * 2, a.shape === "frame" ? 14 : 34);
+    ctx.closePath();
+  };
+  ctx.save(); path(); ctx.clip();
+  ctx.fillStyle = "#2b2d36"; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
   if (a.revealed && portrait) {
     const s = Math.max((r * 2) / portrait.width, (r * 2) / portrait.height);
     const w = portrait.width * s, h = portrait.height * s;
     ctx.drawImage(portrait, cx - w / 2, cy - h / 2, w, h);
   } else {
-    ctx.fillStyle = "#f4ece6"; ctx.font = "bold 84px Inter, system-ui, sans-serif";
+    ctx.fillStyle = "#eeeef2"; ctx.font = "bold 84px Inter, system-ui, sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(a.revealed ? initialsOf(a.name) : "?", cx, cy + 4);
   }
-  if (down) { ctx.fillStyle = "rgba(10,6,8,.62)"; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); }
+  if (down) { ctx.fillStyle = "rgba(10,10,14,.62)"; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); }
   ctx.restore();
-  ctx.lineWidth = 12; ctx.strokeStyle = down ? "#77696f" : color;
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  const ring = down ? "#77777f" : color;
+  if (a.shape === "frame") { // marco de dos filos: aro del bando y filete interior claro
+    ctx.lineWidth = 14; ctx.strokeStyle = ring; path(); ctx.stroke();
+    ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.roundRect(cx - r + 9, cy - r + 9, r * 2 - 18, r * 2 - 18, 8); ctx.stroke(); ctx.restore();
+    for (const [x, y] of [[cx - r, cy - r], [cx + r, cy - r], [cx - r, cy + r], [cx + r, cy + r]]) { ctx.fillStyle = "#f2f2f5"; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); }
+  } else { ctx.lineWidth = 12; ctx.strokeStyle = ring; path(); ctx.stroke(); }
   if (down) {
-    ctx.fillStyle = "#f4ece6"; ctx.font = "84px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#eeeef2"; ctx.font = "84px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("☠", cx, cy + 4);
   }
 
   // Nombre
   const label = a.revealed ? a.name : "?";
+  if (a.showName) {
   ctx.font = "bold 38px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   let text = label;
   while (text.length > 1 && ctx.measureText(text).width > W - 16) text = text.slice(0, -1);
   if (text !== label) text = `${text.trimEnd()}…`;
   ctx.lineWidth = 8; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(text, cx, 28);
   ctx.fillStyle = "#fff"; ctx.fillText(text, cx, 28);
+  }
 
   // Barra de vida
   if (a.showHp && a.maxHp > 0) {

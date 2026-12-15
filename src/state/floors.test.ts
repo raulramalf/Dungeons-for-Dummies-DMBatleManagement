@@ -117,3 +117,16 @@ describe("mover fichas entre plantas", () => {
     expect(S().travelStairs(ground, "nope")).toBe(false);
   });
 });
+
+describe("colocar fichas en mapas con terreno", () => {
+  it("la ficha cae en una casilla transitable cerca del centro, no en la esquina vacía", () => {
+    const id = S().createMap({ name: "Taberna", cols: 24, rows: 16, kind: "tavern", seed: 1 });
+    S().addCombatant({ name: "A", kind: "pc", initiative: 1, hp: 5, maxHp: 5, ac: 10 });
+    S().addCombatant({ name: "B", kind: "pc", initiative: 2, hp: 5, maxHp: 5, ac: 10 });
+    S().combatants.forEach((c) => S().placeToken(c.id, id));
+    const m = S().maps.find((x) => x.id === id)!;
+    const cells = S().tokens.map((t) => ({ cx: Math.floor(t.x * m.cols), cy: Math.floor(t.y * m.rows) }));
+    for (const c of cells) { const mat = m.terrain!.mat[c.cy * m.cols + c.cx]; expect(mat === VOID || mat === WALL).toBe(false); }
+    expect(new Set(cells.map((c) => `${c.cx},${c.cy}`)).size).toBe(2);
+  });
+});

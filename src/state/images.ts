@@ -42,3 +42,31 @@ export async function makePortrait(file: Blob, size = 256): Promise<Blob> {
 export async function savePortrait(file: Blob): Promise<string> {
   return saveImage(await makePortrait(file), "portrait");
 }
+
+/**
+ * Cuadrado de la imagen que se ve en el encuadre: `zoom` 1 muestra el lado corto entero; más zoom, menos imagen.
+ * (fx, fy) es el punto de la imagen (0–1) que queda en el centro; el cuadrado nunca se sale de la imagen.
+ */
+export function cropSource(w: number, h: number, zoom: number, fx: number, fy: number): { sx: number; sy: number; side: number } {
+  const z = Math.min(8, Math.max(1, Number.isFinite(zoom) ? zoom : 1));
+  const side = Math.min(w, h) / z;
+  const sx = Math.min(w - side, Math.max(0, (Number.isFinite(fx) ? fx : 0.5) * w - side / 2));
+  const sy = Math.min(h - side, Math.max(0, (Number.isFinite(fy) ? fy : 0.5) * h - side / 2));
+  return { sx, sy, side };
+}
+
+/** Encuadre inicial: centrado y, en una foto vertical, algo hacia arriba para no cortar la cara. */
+export const initialFocus = (w: number, h: number): { fx: number; fy: number } => ({ fx: 0.5, fy: h > w ? 0.5 - (1 - w / h) * 0.3 : 0.5 });
+
+/** Recorta el encuadre elegido a un cuadrado de `size` px (WebP). */
+export async function cropToBlob(file: Blob, zoom: number, fx: number, fy: number, size = 512): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const { sx, sy, side } = cropSource(bmp.width, bmp.height, zoom, fx, fy);
+  const canvas = document.createElement("canvas"); canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d")!; g.imageSmoothingQuality = "high";
+  g.drawImage(bmp, sx, sy, side, side, 0, 0, size, size); bmp.close();
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("No se pudo procesar la imagen"))), "image/webp", 0.9));
+}
+
+/** Guarda un retrato ya encuadrado (no se vuelve a recortar). */
+export const savePortraitBlob = (blob: Blob): Promise<string> => saveImage(blob, "portrait");

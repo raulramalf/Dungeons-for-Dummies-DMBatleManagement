@@ -10,6 +10,7 @@ import { DefaultMapsDialog } from "./DefaultMapsDialog";
 import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Room } from "../state/defaultMaps";
 import { DECOR_KINDS, FEATURE_ICON, FEATURE_LABEL, MAX_DECOR_SIDE, MAX_FEATURE_LEN, OPEN_KINDS, defaultFeatureName, featureAt, hasLength, isOpenable, isResizable, mapFeatures, placeRect } from "../state/features";
 import { Icon } from "./Icon";
+import { useSettings } from "../state/settings";
 import { useEditor, history } from "../state/editor";
 import { floorLabel, floorsOf } from "../state/floors";
 import { WALL, WALL_HEIGHT, VOID, floodIdx, idx, patchTerrain, rectBorderIdx, rectIdx } from "../state/terrain";
@@ -584,6 +585,7 @@ function MapBoard({
   map, imageUrl, snap, tool, playerView, hideEnemyHp, tokens, combatants, activeId,
   templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint, onToggleFeature, selectedFeatureId, onSelectFeature, onAddFeature, onUpdateFeature, onTerrain, hideHidden,
 }: BoardProps) {
+  const tokScale = useSettings((s) => s.tokenScale), tokName = useSettings((s) => s.tokenName), tokHp = useSettings((s) => s.tokenHp);
   const boardRef = useRef<HTMLDivElement>(null);
   const fogRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -825,11 +827,12 @@ function MapBoard({
           const label = c.revealed ? c.name : "?";
           // Con los PV ocultos tampoco se filtran por la etiqueta ni por el texto accesible de la ficha.
           const showHp = !(hideEnemyHp && c.kind === "enemy");
+          const showBar = showHp && tokHp;
           return (
             <div
               key={t.id}
               className={`token kind-${c.kind} ${inArea.has(t.id) ? "in-area" : ""} ${t.combatantId === activeId ? "active" : ""} ${out ? "out" : ""} ${drag?.id === t.id ? "dragging" : ""} ${tool !== "move" ? "passive" : ""}`}
-              style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, width: `${100 / map.cols}%` }}
+              style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, width: `${(100 / map.cols) * tokScale}%` }}
               onPointerDown={(e) => tokenDown(e, t.id)}
               onPointerMove={tokenMove}
               onPointerUp={tokenUp}
@@ -840,7 +843,8 @@ function MapBoard({
             >
               <span className="token-face"><Portrait c={c} /></span>
               {out && <span className="token-skull" aria-hidden><Icon n="skull" size={22} /></span>}
-              {showHp && <span className="token-hp" style={{ width: `${Math.max(0, (c.hp / c.maxHp) * 100)}%` }} />}
+              {tokName && <span className="token-name" aria-hidden>{label}</span>}
+              {showBar && <span className="token-hp" style={{ width: `${Math.max(0, (c.hp / c.maxHp) * 100)}%` }} />}
             </div>
           );
         })}

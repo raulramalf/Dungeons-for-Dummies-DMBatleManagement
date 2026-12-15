@@ -3,7 +3,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { isPlayerView } from "../view";
 import { clampSize, resizeTerrain } from "./terrain";
 import { generateMap, type GenKind } from "./mapGen";
-import { cellCenter, cellOf, landingCell, tokensOn } from "./floors";
+import { cellCenter, cellOf, landingCell, nearestFreeCell, tokensOn } from "./floors";
 import { mapFeatures } from "./features";
 import { brushCells, cellKey } from "./geometry";
 import type { Instance } from "./encounters";
@@ -464,14 +464,12 @@ export const useBattle = create<BattleStore>()(
             const map = s.maps.find((m) => m.id === (mapId ?? s.activeMapId));
             if (!map || !s.combatants.some((c) => c.id === combatantId)) return {};
             if (s.tokens.some((t) => t.mapId === map.id && t.combatantId === combatantId)) return {};
-            // Primera casilla libre (recorriendo por filas) para no apilar fichas.
-            const taken = new Set(
-              s.tokens.filter((t) => t.mapId === map.id)
-                .map((t) => `${Math.floor(t.x * map.cols)},${Math.floor(t.y * map.rows)}`),
-            );
-            let cx = 0, cy = 0;
-            outer: for (cy = 0; cy < map.rows; cy++) {
-              for (cx = 0; cx < map.cols; cx++) if (!taken.has(`${cx},${cy}`)) break outer;
+            // Mapas con terreno: casilla transitable libre más cercana al centro (no fuera de la sala). Imágenes: primera libre por filas.
+            const taken = s.tokens.filter((t) => t.mapId === map.id).map((t) => cellOf(map, t));
+            let { cx, cy } = nearestFreeCell(map, taken, Math.floor(map.cols / 2), Math.floor(map.rows / 2));
+            if (!map.terrain) {
+              const used = new Set(taken.map((c) => `${c.cx},${c.cy}`));
+              outer: for (cy = 0; cy < map.rows; cy++) for (cx = 0; cx < map.cols; cx++) if (!used.has(`${cx},${cy}`)) break outer;
             }
             const token: Token = {
               id: uid(), mapId: map.id, combatantId,

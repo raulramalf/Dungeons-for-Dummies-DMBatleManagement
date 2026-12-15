@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { loadImage, savePortrait } from "../state/images";
+import { loadImage, savePortraitBlob } from "../state/images";
+import { CropDialog } from "./CropDialog";
 import { useBattle } from "../state/store";
 import type { Combatant } from "../state/types";
 
@@ -40,12 +41,15 @@ export function PortraitPicker({ c, size = "sm" }: { c: Combatant; size?: "sm" |
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState(false);
 
-  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [picked, setPicked] = useState<File | null>(null);
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
-    setError(false);
-    try { setPortrait(c.id, await savePortrait(file)); } catch { setError(true); }
+    if (file) { setError(false); setPicked(file); }
+  };
+  const done = async (blob: Blob) => {
+    setPicked(null);
+    try { setPortrait(c.id, await savePortraitBlob(blob)); } catch { setError(true); }
   };
 
   return (
@@ -61,6 +65,7 @@ export function PortraitPicker({ c, size = "sm" }: { c: Combatant; size?: "sm" |
         {error && <span className="avatar-error" aria-hidden>!</span>}
       </button>
       <input ref={input} type="file" accept="image/*" hidden onChange={onFile} />
+      {picked && <CropDialog file={picked} onCancel={() => setPicked(null)} onDone={done} />}
     </>
   );
 }

@@ -481,7 +481,7 @@ html.players-root, html.players-root body { background: #000; overflow: hidden; 
    Iconos propios en lugar de emojis; el color de acento solo marca lo activo.
    ===================================================================== */
 .ico { flex: none; vertical-align: -.2em; }
-body { font-size: 15px; letter-spacing: 0; }
+body { font-size: .9375rem; letter-spacing: 0; }
 .brand { font-family: var(--f-ui); font-size: 1.05rem; font-weight: 700; color: var(--t-principal); display: inline-flex; align-items: center; gap: .5rem; }
 .brand .ico { color: var(--c-oro); }
 .topbar { background: var(--c-fondo-alt); border-bottom: 1px solid var(--c-superficie-3); padding-block: .45rem; gap: .75rem; }
@@ -522,3 +522,45 @@ body { font-size: 15px; letter-spacing: 0; }
 .token-skull { display: inline-flex; color: #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
 .pick-main strong .ico, .enc-row .ico { color: var(--t-secundario); }
 @media (max-width: 800px) { .tool-rail { top: .4rem; left: .4rem; } .rail-btn { width: 40px; height: 40px; } }
+
+/* =====================================================================
+   Ajustes del DM: fondo, lados, forma y tamaño de las fichas
+   ===================================================================== */
+.btn-primary, .rail-btn[aria-pressed="true"] { color: var(--c-sobre-acento, #fff); }
+[data-theme="night"] { --c-fondo: #08080a; --c-fondo-alt: #050506; --c-superficie: #101013; --c-superficie-2: #18181d; --c-superficie-3: #26262d; }
+.tool-rail { grid-column: 1 / 2; grid-row: 1 / 2; } /* un hijo absoluto de una rejilla se coloca dentro de su área: así la columna sigue a la del mapa */
+[data-rail="right"] .tool-rail { left: auto; right: .6rem; top: 4.2rem; }
+[data-rail="right"] .rail-tip { left: auto; right: calc(100% + 10px); }
+[data-side="left"] .workspace:not(.single) { grid-template-columns: 24rem minmax(0, 1fr); }
+[data-side="left"] .workspace:not(.single) .side { order: -1; }
+@media (max-width: 1050px) { [data-side="left"] .workspace:not(.single) { grid-template-columns: minmax(0, 1fr); } [data-side="left"] .workspace .side { order: 0; } }
+
+/* Fichas 2D: forma, nombre y tamaño (el ancho se multiplica en el componente) */
+[data-shape="rounded"] .token { border-radius: 24%; } [data-shape="rounded"] .token-face { border-radius: 20%; }
+[data-shape="frame"] .token { border-radius: 12%; border-width: 4px; box-shadow: 0 0 0 1px rgba(255,255,255,.5) inset, 0 2px 6px rgba(0,0,0,.6); } [data-shape="frame"] .token-face { border-radius: 8%; }
+.token-name { position: absolute; left: 50%; top: -1.15em; transform: translateX(-50%); max-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: .62em; font-weight: 700; padding: 0 .35em; border-radius: 4px; background: rgba(0,0,0,.72); color: #fff; pointer-events: none; }
+
+/* Encuadre de retratos */
+.crop-dialog { width: min(24rem, 94vw); }
+.crop-stage { position: relative; margin: .5rem auto; overflow: hidden; border-radius: 10px; background: #101014; cursor: grab; touch-action: none; user-select: none; }
+.crop-stage canvas { display: block; width: 100%; height: 100%; }
+.crop-mask { position: absolute; inset: 0; pointer-events: none; box-shadow: 0 0 0 999px rgba(8,8,12,.62); inset: 7%; border: 2px solid rgba(255,255,255,.85); }
+.crop-stage.shape-disc .crop-mask { border-radius: 50%; } .crop-stage.shape-rounded .crop-mask { border-radius: 24%; } .crop-stage.shape-frame .crop-mask { border-radius: 8%; }
+.crop-zoom { display: flex; align-items: center; gap: .75rem; margin: .5rem 0; } .crop-zoom input { flex: 1; accent-color: var(--c-oro); }
+
+/* Diálogo de ajustes */
+.settings-dialog { width: min(34rem, 96vw); }
+.set-sec { margin: 1rem 0; padding-top: .75rem; border-top: 1px solid var(--c-superficie-3); } .set-sec h3 { margin: 0 0 .5rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--t-secundario); }
+.set-row { display: grid; grid-template-columns: 11rem 1fr; gap: .5rem .75rem; align-items: center; margin: .5rem 0; } @media (max-width: 560px) { .set-row { grid-template-columns: 1fr; } }
+.seg-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.swatches { display: flex; flex-wrap: wrap; gap: .5rem; }
+.swatch { width: 2rem; height: 2rem; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; box-shadow: 0 0 0 1px rgba(255,255,255,.18) inset; }
+.swatch[aria-pressed="true"] { border-color: #fff; outline: 2px solid var(--c-superficie); outline-offset: -4px; }
+.swatch.custom { position: relative; overflow: hidden; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); } .swatch.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.range { display: flex; align-items: center; gap: .6rem; } .range input { flex: 1; accent-color: var(--c-oro); } .range output { min-width: 3rem; text-align: right; font-variant-numeric: tabular-nums; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+.dialog-head h2 { margin: 0; font-size: 1.15rem; }
+.crop-dialog, .settings-dialog { padding: 1rem 1.25rem 1.1rem; }
+.settings-dialog .hint, .crop-dialog .hint { margin: .35rem 0 0; }
+.seg .btn.on { background: var(--c-oro); border-color: var(--c-oro); color: var(--c-sobre-acento, #fff); }

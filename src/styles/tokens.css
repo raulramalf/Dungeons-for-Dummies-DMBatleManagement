@@ -22,5 +22,6 @@
   --f-fantasia: "Cinzel Variable", "Cinzel", Georgia, serif; /* solo para la narración que leen los jugadores */
   --f-ui: "Inter Variable", system-ui, sans-serif;
   --radio: 10px;
-  --tap: 44px; /* tamaño mínimo táctil */
+  --ui: 1;
+  --tap: calc(44px * var(--ui)); /* tamaño mínimo táctil */
 }

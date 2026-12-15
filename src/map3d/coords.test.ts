@@ -36,7 +36,7 @@ describe("coordenadas 3D", () => {
 });
 
 describe("arte de las fichas", () => {
-  const art = (o: Partial<TokenArt> = {}): TokenArt => ({ name: "Goblin", kind: "enemy", hp: 5, maxHp: 10, tempHp: 0, revealed: true, showHp: true, imageKey: "p1", ...o });
+  const art = (o: Partial<TokenArt> = {}): TokenArt => ({ name: "Goblin", kind: "enemy", hp: 5, maxHp: 10, tempHp: 0, revealed: true, showHp: true, imageKey: "p1", shape: "disc", showName: true, ...o });
 
   it("la barra pasa de verde a ámbar a rojo", () => {
     expect(hpColor(1)).toBe("#5fc46a"); expect(hpColor(0.5)).toBe("#e8b23c"); expect(hpColor(0.1)).toBe("#e0484c"); expect(hpColor(0)).toBe("#e0484c");
@@ -48,6 +48,8 @@ describe("arte de las fichas", () => {
     expect(tokenSignature(art({ hp: 4 }), true)).not.toBe(s);
     expect(tokenSignature(art({ showHp: false }), true)).not.toBe(s);
     expect(tokenSignature(art(), false)).not.toBe(s); // llega el retrato → hay que redibujar
+    expect(tokenSignature(art({ shape: "frame" }), true)).not.toBe(s); // otra forma de ficha → redibujar
+    expect(tokenSignature(art({ showName: false }), true)).not.toBe(s);
     expect(tokenSignature(art({ tempHp: 2 }), true)).not.toBe(s);
   });
 

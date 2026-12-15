@@ -17,6 +17,7 @@ import { WebDialog } from "./components/WebDialog";
 import { EncounterDialog } from "./components/EncounterDialog";
 import { PlayersControl } from "./components/PlayersControl";
 import { Icon } from "./components/Icon";
+import { SettingsDialog } from "./components/SettingsDialog";
 
 const MODULE_LABELS: Record<ModuleId, string> = {
   map: "Mapa",
@@ -65,6 +66,7 @@ export function App() {
   }, [mapOnlyNow]);
   const [showData, setShowData] = useState(false);
   const [showWeb, setShowWeb] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [showEnc, setShowEnc] = useState(false);
   const [tab, setTab] = useState<"initiative" | "narration" | "log">("initiative");
   const closeMenu = (e: React.MouseEvent) => { if ((e.target as HTMLElement).closest("button")) (e.currentTarget.parentElement as HTMLDetailsElement).open = false; };
@@ -104,6 +106,7 @@ export function App() {
               <p className="eyebrow">Acciones</p>
               {cinematic && <button className="btn" onClick={() => setPresenting(true)} title="Oculta los controles (Esc para volver)"><Icon n="clapper" /> Presentar</button>}
               {hasMap && <button className="btn" onClick={() => setMapOnly(true)} title="El mapa ocupa toda la ventana (Esc para volver)"><Icon n="map" /> Solo mapa</button>}
+              <button className="btn" onClick={() => setShowSettings(true)}><Icon n="settings" /> Ajustes</button>
               <button className="btn" onClick={() => setShowEnc(true)}><Icon n="book" /> Encuentros guardados</button>
               <button className="btn" onClick={() => setShowWeb(true)}><Icon n="link" /> Conectar con la web</button>
               <button className="btn" onClick={() => setShowData(true)}><Icon n="save" /> Exportar / importar</button>
@@ -135,6 +138,7 @@ export function App() {
       </main>
       {showData && <DataDialog onClose={() => setShowData(false)} />}
       {showWeb && <WebDialog onClose={() => setShowWeb(false)} />}
+      {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       {showEnc && <EncounterDialog onClose={() => setShowEnc(false)} />}
       {presentingNow && <div className="present-nav"><SceneNav compact /></div>}
       {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}><Icon n="close" /> Salir de la presentación</button>}

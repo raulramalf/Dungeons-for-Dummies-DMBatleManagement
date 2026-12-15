@@ -96,6 +96,7 @@ const P: Record<string, string> = {
   stalagmite: "M4 20 8.500 9 12 20M10 20 14.500 4 19 20M3 20h18",
   mushroom: "M4 12a8 7 0 0 1 16 0zM10 12v7h4v-7",
   flowers: "M12 20v-9M12 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM12 15c-3 0-5-1.500-5-3.500M12 17c3 0 5-1.500 5-3.500",
+  settings: "M4 7h9m4 0h3M4 17h3m4 0h9M15 4.500v5M9 14.500v5",
   circle: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z",
   cone: "M12 4 19 20H5z",
   line: "M5 19 19 5",
