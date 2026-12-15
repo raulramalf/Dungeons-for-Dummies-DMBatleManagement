@@ -1,0 +1,445 @@
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { loadImage } from "../state/images";
+import { areaInCells, cellAt, distanceCells, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
+import type { Combatant, MapDef, Template, Token } from "../state/types";
+import { areaYaw, snapToCell, toFraction } from "./coords";
+import { getPortrait } from "./portraits";
+import { KIND_COLOR, SPRITE_H, SPRITE_W, drawTokenArt, tokenSignature, type TokenArt } from "./tokenArt";
+
+export type Tool = "move" | "reveal" | "hide" | "measure" | "area";
+
+export interface Map3DProps {
+  map: MapDef; snap: boolean; tool: Tool; brush: number; playerView: boolean; hideEnemyHp: boolean; presenting: boolean;
+  tokens: Token[]; combatants: Combatant[]; activeId?: string;
+  templates: Template[]; selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onAddTemplate: (x: number, y: number) => string | null;
+  onUpdateTemplate: (id: string, patch: Partial<Omit<Template, "id" | "mapId">>) => void;
+  onMove: (id: string, x: number, y: number) => void;
+  onPaint: (cx: number, cy: number, reveal: boolean) => void;
+  /** WebGL no está disponible: el panel vuelve al mapa 2D. */
+  onUnavailable: () => void;
+}
+
+interface TokenObj {
+  group: THREE.Group; sprite: THREE.Sprite; pedestal: THREE.Mesh; ringActive: THREE.Mesh; ringArea: THREE.Mesh;
+  canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; sig: string; portrait: ImageBitmap | null; portraitKey: string | null;
+}
+interface Label { el: HTMLDivElement; at: THREE.Vector3 }
+
+type Engine = {
+  update(): void; dispose(): void;
+  camera(action: "left" | "right" | "in" | "out" | "top" | "reset"): void;
+};
+
+const FOG_PX = 12;
+
+function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // lanza si no hay WebGL
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  host.appendChild(renderer.domElement);
+  renderer.domElement.style.display = "block";
+  renderer.domElement.style.touchAction = "none";
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.12;
+  controls.minPolarAngle = 0.05; controls.maxPolarAngle = 1.35;
+  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+  const world = new THREE.Group(); scene.add(world);        // suelo, rejilla, niebla
+  const tokenLayer = new THREE.Group(); scene.add(tokenLayer);
+  const areaLayer = new THREE.Group(); scene.add(areaLayer);
+  const rulerLayer = new THREE.Group(); scene.add(rulerLayer);
+  const labelLayer = document.createElement("div"); labelLayer.className = "map3d-labels"; host.appendChild(labelLayer);
+
+  let dirty = true, raf = 0, disposed = false, mapKey = "", lastMapId = "";
+  const mark = () => { dirty = true; };
+  controls.addEventListener("change", mark);
+
+  // ---------------------------------------------------------------- suelo, mesa, rejilla y niebla
+  let groundTex: THREE.Texture | null = null;
+  let ground: THREE.Mesh | null = null, gridLines: THREE.LineSegments | null = null, fogMesh: THREE.Mesh | null = null, fogCv: HTMLCanvasElement | null = null, fogTex: THREE.CanvasTexture | null = null;
+  let fogRevealed: unknown = null, fogKey = "";
+  let imageToken = 0;
+
+  const disposeObj = (o: THREE.Object3D) => o.traverse((c) => {
+    const m = c as THREE.Mesh;
+    m.geometry?.dispose?.();
+    const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+    (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => x.dispose());
+  });
+  const clearGroup = (g: THREE.Group) => { for (const c of [...g.children]) { g.remove(c); disposeObj(c); } };
+
+  const frameCamera = (cols: number, rows: number) => {
+    const d = Math.max(cols, rows) * 1.12;
+    controls.target.set(cols / 2, 0, rows / 2);
+    camera.position.set(cols / 2, d * Math.sin(0.9), rows / 2 + d * Math.cos(0.9));
+    controls.minDistance = 4; controls.maxDistance = Math.max(cols, rows) * 2.2;
+    controls.update(); mark();
+  };
+
+  const buildWorld = (m: MapDef, isNewMap: boolean) => {
+    clearGroup(world); groundTex?.dispose(); groundTex = null; ground = null; fogMesh = null; fogTex = null; fogCv = null; fogRevealed = null; fogKey = "";
+    const { cols, rows } = m;
+    // mesa de madera
+    const table = new THREE.Mesh(new THREE.BoxGeometry(cols + 6, 0.4, rows + 6), new THREE.MeshBasicMaterial({ color: 0x241309 }));
+    table.position.set(cols / 2, -0.21, rows / 2); world.add(table);
+    const plane = new THREE.PlaneGeometry(cols, rows); plane.rotateX(-Math.PI / 2); plane.translate(cols / 2, 0, rows / 2);
+    ground = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ color: 0x2a2230 }));
+    world.add(ground);
+    // cuadrícula
+    const pts: number[] = [];
+    for (let i = 0; i <= cols; i++) pts.push(i, 0.012, 0, i, 0.012, rows);
+    for (let j = 0; j <= rows; j++) pts.push(0, 0.012, j, cols, 0.012, j);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    gridLines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28 }));
+    gridLines.visible = m.showGrid; world.add(gridLines);
+    // niebla
+    fogCv = document.createElement("canvas"); fogCv.width = cols * FOG_PX; fogCv.height = rows * FOG_PX;
+    fogTex = new THREE.CanvasTexture(fogCv); fogTex.colorSpace = THREE.SRGBColorSpace;
+    const fp = new THREE.PlaneGeometry(cols, rows); fp.rotateX(-Math.PI / 2); fp.translate(cols / 2, 0.02, rows / 2);
+    fogMesh = new THREE.Mesh(fp, new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, depthWrite: false }));
+    fogMesh.visible = false; world.add(fogMesh);
+    // imagen del mapa (asíncrona; se descarta si mientras tanto cambió el mapa)
+    const my = ++imageToken;
+    if (m.imageKey) {
+      loadImage(m.imageKey).then((b) => (b ? createImageBitmap(b) : null)).then((bmp) => {
+        if (!bmp || disposed || my !== imageToken || !ground) return;
+        const s = Math.min(1, 4096 / Math.max(bmp.width, bmp.height));
+        const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
+        cv.getContext("2d")!.drawImage(bmp, 0, 0, cv.width, cv.height);
+        groundTex = new THREE.CanvasTexture(cv); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        const mat = ground.material as THREE.MeshBasicMaterial; mat.map = groundTex; mat.color.set(0xffffff); mat.needsUpdate = true; mark();
+      }).catch(() => {});
+    }
+    if (isNewMap) frameCamera(cols, rows);
+  };
+
+  const updateFog = (m: MapDef, opaque: boolean) => {
+    if (!fogMesh || !fogCv || !fogTex) return;
+    const key = `${m.fogEnabled}|${opaque}`;
+    if (fogRevealed === m.revealed && key === fogKey) return;
+    fogRevealed = m.revealed; fogKey = key;
+    fogMesh.visible = m.fogEnabled;
+    if (!m.fogEnabled) { mark(); return; }
+    const ctx = fogCv.getContext("2d")!;
+    ctx.clearRect(0, 0, fogCv.width, fogCv.height);
+    ctx.fillStyle = opaque ? "rgb(8,4,6)" : "rgba(8,4,6,.62)";
+    ctx.fillRect(0, 0, fogCv.width, fogCv.height);
+    for (const k of m.revealed) { const [x, y] = k.split(",").map(Number); ctx.clearRect(x * FOG_PX, y * FOG_PX, FOG_PX, FOG_PX); }
+    fogTex.needsUpdate = true; mark();
+  };
+
+  // ---------------------------------------------------------------- fichas
+  const tokenObjs = new Map<string, TokenObj>();
+  let hitTargets: THREE.Object3D[] = [];
+  let drag: { id: string; x: number; y: number } | null = null;
+
+  const makeToken = (): TokenObj => {
+    const group = new THREE.Group();
+    const canvas = document.createElement("canvas"); canvas.width = SPRITE_W; canvas.height = SPRITE_H;
+    const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    sprite.center.set(0.5, 0.02); sprite.scale.set(1.6, (1.6 * SPRITE_H) / SPRITE_W, 1); sprite.position.y = 0.12;
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.44, 0.1, 28), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    pedestal.position.y = 0.05;
+    const mkRing = (inner: number, outer: number, color: number) => {
+      const g = new THREE.RingGeometry(inner, outer, 40); g.rotateX(-Math.PI / 2);
+      const r = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false })); r.position.y = 0.035; r.visible = false; return r;
+    };
+    const ringActive = mkRing(0.5, 0.62, 0xd9b13b), ringArea = mkRing(0.64, 0.72, 0xffffff);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+    shadow.position.y = 0.025;
+    group.add(shadow, ringActive, ringArea, pedestal, sprite);
+    return { group, sprite, pedestal, ringActive, ringArea, canvas, tex, sig: "", portrait: null, portraitKey: null };
+  };
+
+  const redrawToken = (o: TokenObj, art: TokenArt) => {
+    drawTokenArt(o.canvas.getContext("2d")!, art, o.portrait); o.tex.needsUpdate = true; mark();
+  };
+
+  const updateTokens = (p: Map3DProps) => {
+    const m = p.map;
+    const seen = new Set<string>();
+    const shownTpls = p.templates.map((t) => areaInCells(overrideTpl(t), m));
+    const fogSet = new Set(m.revealed);
+    hitTargets = [];
+    for (const t of p.tokens) {
+      const c = p.combatants.find((x) => x.id === t.combatantId);
+      if (!c) continue;
+      seen.add(t.id);
+      let o = tokenObjs.get(t.id);
+      if (!o) { o = makeToken(); tokenObjs.set(t.id, o); tokenLayer.add(o.group); o.group.userData.tokenId = t.id; }
+      const { cx, cy } = cellAt(m, t.x, t.y);
+      const hiddenByFog = m.fogEnabled && !fogSet.has(`${cx},${cy}`);
+      const fogOpaque = (p.presenting || p.playerView) && m.fogEnabled;
+      o.group.visible = !(fogOpaque && hiddenByFog && c.kind === "enemy");
+      const pos = drag?.id === t.id ? drag : t;
+      o.group.position.set(pos.x * m.cols, 0, pos.y * m.rows);
+      const art: TokenArt = { name: c.name, kind: c.kind, hp: c.hp, maxHp: c.maxHp, tempHp: c.tempHp, revealed: c.revealed, showHp: !(p.hideEnemyHp && c.kind === "enemy"), imageKey: c.imageKey ?? null };
+      const wantKey = c.revealed ? (c.imageKey ?? null) : null;
+      if (o.portraitKey !== wantKey) {
+        o.portraitKey = wantKey; o.portrait = null;
+        if (wantKey) getPortrait(wantKey).then((bmp) => { const cur = tokenObjs.get(t.id); if (cur && cur.portraitKey === wantKey && bmp) { cur.portrait = bmp; cur.sig = ""; scheduleUpdate(); } });
+      }
+      const sig = tokenSignature(art, !!o.portrait);
+      if (sig !== o.sig) { o.sig = sig; redrawToken(o, art); }
+      const down = c.hp <= 0;
+      (o.pedestal.material as THREE.MeshBasicMaterial).color.set(down ? "#555" : KIND_COLOR[c.kind]);
+      o.ringActive.visible = !p.presenting && t.combatantId === p.activeId;
+      o.ringArea.visible = shownTpls.some((a) => pointInArea(a, t.x * m.cols, t.y * m.rows));
+      hitTargets.push(o.sprite, o.pedestal);
+      o.sprite.userData.tokenId = t.id; o.pedestal.userData.tokenId = t.id;
+    }
+    for (const [id, o] of tokenObjs) {
+      if (seen.has(id)) continue;
+      tokenLayer.remove(o.group); disposeObj(o.group); o.tex.dispose(); tokenObjs.delete(id);
+    }
+    mark();
+  };
+
+  // ---------------------------------------------------------------- plantillas de área
+  let tdrag: { id: string; dx: number; dy: number; x: number; y: number } | null = null;
+  const overrideTpl = (t: Template): Template => (tdrag && tdrag.id === t.id ? { ...t, x: tdrag.x, y: tdrag.y } : t);
+  let areaKey = "";
+  const areaLabels: Label[] = [];
+
+  const areaMeshes = (a: Area, color: string, selected: boolean) => {
+    const g = new THREE.Group();
+    const P = (u: number, v: number) => new THREE.Vector2(u, -v); // tras rotateX(-π/2): (u,-v)→ x=u, z=v
+    const shape = new THREE.Shape();
+    let outline: THREE.Vector2[] = [];
+    switch (a.shape) {
+      case "sphere": for (let i = 0; i < 64; i++) outline.push(P(Math.cos((i / 64) * Math.PI * 2) * a.size, Math.sin((i / 64) * Math.PI * 2) * a.size)); break;
+      case "cube": outline = [P(-a.size / 2, -a.size / 2), P(a.size / 2, -a.size / 2), P(a.size / 2, a.size / 2), P(-a.size / 2, a.size / 2)]; break;
+      case "line": outline = [P(0, -a.width / 2), P(a.size, -a.width / 2), P(a.size, a.width / 2), P(0, a.width / 2)]; break;
+      case "cone": outline = [P(0, 0), P(a.size, -a.size / 2), P(a.size, a.size / 2)]; break;
+    }
+    shape.setFromPoints(outline);
+    const fill = new THREE.ShapeGeometry(shape); fill.rotateX(-Math.PI / 2);
+    const fm = new THREE.Mesh(fill, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: selected ? 0.42 : 0.3, depthWrite: false, side: THREE.DoubleSide }));
+    fm.position.y = 0.03; g.add(fm);
+    const lp = outline.map((v) => new THREE.Vector3(v.x, 0.04, -v.y)); lp.push(lp[0].clone());
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(lp), new THREE.LineBasicMaterial({ color: selected ? 0xffe27a : color }));
+    g.add(line);
+    if (a.shape === "sphere") { // cúpula translúcida: se nota que es un volumen
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(a.size, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
+      g.add(dome);
+    }
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); dot.position.y = 0.1; g.add(dot);
+    return g;
+  };
+
+  const updateTemplates = (p: Map3DProps) => {
+    const key = JSON.stringify([p.templates.map((t) => [t.id, t.shape, t.x, t.y, t.angle, t.size, t.width, t.color, t.name]), p.selectedId, p.presenting, tdrag, p.map.cols, p.map.rows, p.map.cellDist, p.map.unit]);
+    if (key === areaKey) return;
+    areaKey = key;
+    clearGroup(areaLayer);
+    areaLabels.splice(0).forEach((l) => l.el.remove());
+    for (const t of p.templates) {
+      const a = areaInCells(overrideTpl(t), p.map);
+      const g = areaMeshes(a, t.color, t.id === p.selectedId);
+      g.position.set(a.x, 0, a.y); g.rotation.y = areaYaw(a.angle);
+      areaLayer.add(g);
+      const el = document.createElement("div"); el.className = "map3d-label"; el.textContent = `${t.name} · ${formatDistance(t.size / p.map.cellDist, p.map.cellDist, p.map.unit)}`;
+      labelLayer.appendChild(el); areaLabels.push({ el, at: new THREE.Vector3(a.x, 0.3, a.y) });
+    }
+    mark();
+  };
+
+  // ---------------------------------------------------------------- regla
+  let ruler: { a: Cell; b: Cell } | null = null;
+  let rulerLabel: Label | null = null;
+  const drawRuler = (p: Map3DProps) => {
+    clearGroup(rulerLayer); rulerLabel?.el.remove(); rulerLabel = null;
+    if (ruler) {
+      const A = new THREE.Vector3(ruler.a.cx + 0.5, 0.15, ruler.a.cy + 0.5), B = new THREE.Vector3(ruler.b.cx + 0.5, 0.15, ruler.b.cy + 0.5);
+      rulerLayer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, B]), new THREE.LineBasicMaterial({ color: 0xffe27a })));
+      for (const v of [A, B]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffe27a })); s.position.copy(v); rulerLayer.add(s); }
+      const cells = distanceCells(ruler.a, ruler.b, p.map.diagonal);
+      const el = document.createElement("div"); el.className = "map3d-label ruler"; el.setAttribute("role", "status");
+      el.textContent = `${formatDistance(cells, p.map.cellDist, p.map.unit)} · ${cells} ${cells === 1 ? "casilla" : "casillas"}`;
+      labelLayer.appendChild(el); rulerLabel = { el, at: A.clone().add(B).multiplyScalar(0.5).setY(0.5) };
+    }
+    mark();
+  };
+
+  // ---------------------------------------------------------------- interacción
+  const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tmp = new THREE.Vector3(), ndc = new THREE.Vector2();
+  const setRay = (e: { clientX: number; clientY: number }) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+  };
+  const groundPoint = (e: { clientX: number; clientY: number }) => { setRay(e); return ray.ray.intersectPlane(plane, tmp) ? tmp.clone() : null; };
+  const pickToken = (e: { clientX: number; clientY: number }): string | null => {
+    setRay(e);
+    const hit = ray.intersectObjects(hitTargets, false).find((h) => h.object.visible && h.object.parent?.visible);
+    return (hit?.object.userData.tokenId as string | undefined) ?? null;
+  };
+  const snapFrac = (px: number, py: number, p: Map3DProps) => {
+    const f = toFraction(px, py, p.map);
+    return p.snap ? snapToCell(f.x, f.y, p.map) : f;
+  };
+
+  type Gesture = { kind: "token" | "measure" | "paint" | "area" };
+  let gesture: Gesture | null = null;
+  let lastPaint = "";
+
+  const onMoveWin = (e: PointerEvent) => {
+    const p = getProps(); const g = groundPoint(e);
+    if (!gesture || !g) return;
+    if (gesture.kind === "token" && drag) { const f = snapFrac(g.x, g.z, p); drag.x = f.x; drag.y = f.y; updateTokens(p); }
+    else if (gesture.kind === "measure" && ruler) { const f = toFraction(g.x, g.z, p.map); ruler = { a: ruler.a, b: cellAt(p.map, f.x, f.y) }; drawRuler(p); }
+    else if (gesture.kind === "paint") paintAt(g, p);
+    else if (gesture.kind === "area" && tdrag) {
+      const f = snapFrac(g.x + tdrag.dx, g.z + tdrag.dy, p); tdrag = { ...tdrag, x: f.x, y: f.y }; updateTemplates(p);
+    }
+  };
+  const paintAt = (g: THREE.Vector3, p: Map3DProps) => {
+    const f = toFraction(g.x, g.z, p.map); const { cx, cy } = cellAt(p.map, f.x, f.y); const k = `${cx},${cy}`;
+    if (k === lastPaint) return; lastPaint = k; p.onPaint(cx, cy, p.tool === "reveal");
+  };
+  const endGesture = () => {
+    window.removeEventListener("pointermove", onMoveWin); window.removeEventListener("pointerup", onUpWin); window.removeEventListener("pointercancel", onUpWin);
+    const p = getProps();
+    if (gesture?.kind === "token" && drag) { p.onMove(drag.id, drag.x, drag.y); drag = null; updateTokens(p); }
+    if (gesture?.kind === "area" && tdrag) { p.onUpdateTemplate(tdrag.id, { x: tdrag.x, y: tdrag.y }); tdrag = null; areaKey = ""; updateTemplates(p); }
+    gesture = null; lastPaint = "";
+  };
+  const onUpWin = () => endGesture();
+
+  const onDown = (e: PointerEvent) => {
+    if (!e.isPrimary || e.button !== 0 || gesture) return;
+    const p = getProps();
+    const begin = (g: Gesture) => { gesture = g; e.stopPropagation(); window.addEventListener("pointermove", onMoveWin); window.addEventListener("pointerup", onUpWin); window.addEventListener("pointercancel", onUpWin); };
+    if (p.tool === "move") {
+      const id = pickToken(e); if (!id) return; // sin ficha: gira la cámara
+      const t = p.tokens.find((x) => x.id === id); if (!t) return;
+      drag = { id, x: t.x, y: t.y }; begin({ kind: "token" }); return;
+    }
+    const g = groundPoint(e); if (!g) return;
+    if (p.tool === "measure") {
+      const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); ruler = { a: c, b: c }; drawRuler(p); begin({ kind: "measure" }); return;
+    }
+    if (p.tool === "reveal" || p.tool === "hide") { begin({ kind: "paint" }); paintAt(g, p); return; }
+    if (p.tool === "area") {
+      const px = g.x, py = g.z;
+      for (let i = p.templates.length - 1; i >= 0; i--) {
+        const t = p.templates[i];
+        if (pointInArea(areaInCells(t, p.map), px, py, 0.35)) {
+          p.onSelect(t.id); tdrag = { id: t.id, dx: t.x * p.map.cols - px, dy: t.y * p.map.rows - py, x: t.x, y: t.y }; begin({ kind: "area" }); return;
+        }
+      }
+      e.stopPropagation();
+      if (p.selectedId) { p.onSelect(null); return; }
+      const f = snapFrac(px, py, p); const id = p.onAddTemplate(f.x, f.y); if (id) p.onSelect(id);
+    }
+  };
+  // en captura sobre el contenedor: se ejecuta antes que OrbitControls (que escucha en el canvas)
+  host.addEventListener("pointerdown", onDown, true);
+  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && ruler) { ruler = null; drawRuler(getProps()); } };
+  window.addEventListener("keydown", onKey);
+
+  // ---------------------------------------------------------------- bucle, tamaño y API
+  let updateQueued = false;
+  const scheduleUpdate = () => { if (updateQueued) return; updateQueued = true; queueMicrotask(() => { updateQueued = false; if (!disposed) api.update(); }); };
+
+  const resize = () => {
+    const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
+    renderer.setSize(w, h, false); renderer.domElement.style.width = "100%"; renderer.domElement.style.height = "100%";
+    camera.aspect = w / h; camera.updateProjectionMatrix(); mark();
+  };
+  const ro = new ResizeObserver(resize); ro.observe(host); resize();
+
+  const proj = new THREE.Vector3();
+  const placeLabels = () => {
+    const w = host.clientWidth, h = host.clientHeight;
+    for (const l of [...areaLabels, ...(rulerLabel ? [rulerLabel] : [])]) {
+      proj.copy(l.at).project(camera);
+      const vis = proj.z < 1 && proj.z > -1;
+      l.el.style.display = vis ? "" : "none";
+      l.el.style.transform = `translate(-50%,-50%) translate(${((proj.x + 1) / 2) * w}px, ${((1 - proj.y) / 2) * h}px)`;
+    }
+  };
+  const loop = () => {
+    if (disposed) return;
+    raf = requestAnimationFrame(loop);
+    if (controls.update()) dirty = true;
+    if (!dirty) return;
+    dirty = false; renderer.render(scene, camera); placeLabels();
+  };
+  raf = requestAnimationFrame(loop);
+
+  const orbitBy = (angle: number) => {
+    const off = camera.position.clone().sub(controls.target); const c = Math.cos(angle), s = Math.sin(angle);
+    camera.position.set(controls.target.x + off.x * c + off.z * s, camera.position.y, controls.target.z - off.x * s + off.z * c); controls.update(); mark();
+  };
+
+  const api: Engine = {
+    update() {
+      const p = getProps(); const m = p.map;
+      const key = `${m.id}|${m.imageKey ?? ""}|${m.cols}|${m.rows}|${m.showGrid}`;
+      if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
+      if (gridLines) gridLines.visible = m.showGrid;
+      renderer.domElement.style.cursor = p.tool === "move" ? "grab" : p.tool === "measure" ? "copy" : p.tool === "area" ? "cell" : "crosshair";
+      updateFog(m, (p.presenting || p.playerView) && m.fogEnabled);
+      updateTokens(p); updateTemplates(p);
+      if (ruler && p.tool !== "measure") { ruler = null; drawRuler(p); }
+    },
+    camera(action) {
+      if (action === "reset") frameCamera(getProps().map.cols, getProps().map.rows);
+      else if (action === "left") orbitBy(-Math.PI / 4);
+      else if (action === "right") orbitBy(Math.PI / 4);
+      else if (action === "top") { const d = camera.position.distanceTo(controls.target); camera.position.set(controls.target.x, d, controls.target.z + 0.01); controls.update(); mark(); }
+      else { camera.position.sub(controls.target).multiplyScalar(action === "in" ? 0.8 : 1.25).add(controls.target); controls.update(); mark(); }
+    },
+    dispose() {
+      disposed = true; cancelAnimationFrame(raf); ro.disconnect();
+      host.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey); endGesture();
+      controls.dispose(); groundTex?.dispose();
+      for (const o of tokenObjs.values()) o.tex.dispose();
+      scene.traverse(disposeObjOnly); labelLayer.remove();
+      renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
+    },
+  };
+  const disposeObjOnly = (c: THREE.Object3D) => { disposeObj(c); };
+  return api;
+}
+
+export default function Map3D(props: Map3DProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const propsRef = useRef(props); propsRef.current = props;
+  const engine = useRef<Engine | null>(null);
+
+  useEffect(() => {
+    try { engine.current = createEngine(host.current!, () => propsRef.current); }
+    catch { propsRef.current.onUnavailable(); return; }
+    engine.current.update();
+    return () => { engine.current?.dispose(); engine.current = null; };
+  }, []);
+  useEffect(() => { engine.current?.update(); });
+
+  const cam = (a: Parameters<Engine["camera"]>[0]) => () => engine.current?.camera(a);
+  return (
+    <div className={`map3d-wrap${props.presenting ? " presenting" : ""}`}>
+      <div ref={host} className="map3d" role="img" aria-label="Mapa en 3D" />
+      {!props.presenting && (
+        <div className="map3d-hud" role="group" aria-label="Cámara">
+          <button className="btn-icon" onClick={cam("left")} aria-label="Girar a la izquierda" title="Girar a la izquierda">⟲</button>
+          <button className="btn-icon" onClick={cam("right")} aria-label="Girar a la derecha" title="Girar a la derecha">⟳</button>
+          <button className="btn-icon" onClick={cam("in")} aria-label="Acercar" title="Acercar">＋</button>
+          <button className="btn-icon" onClick={cam("out")} aria-label="Alejar" title="Alejar">−</button>
+          <button className="btn-icon" onClick={cam("top")} aria-label="Vista cenital" title="Vista cenital">⌖</button>
+          <button className="btn-icon" onClick={cam("reset")} aria-label="Restablecer cámara" title="Restablecer cámara">⌂</button>
+        </div>
+      )}
+    </div>
+  );
+}

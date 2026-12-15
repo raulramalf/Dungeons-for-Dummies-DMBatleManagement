@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { useBattle } from "../state/store";
 import { deleteImage, imageSize, loadImage, saveImage } from "../state/images";
 import {
@@ -6,7 +6,10 @@ import {
   type Area, type Cell,
 } from "../state/geometry";
 import { Portrait } from "./Portrait";
+import { DefaultMapsDialog } from "./DefaultMapsDialog";
 import type { Combatant, MapDef, Shape, Template, Token } from "../state/types";
+
+const Map3D = lazy(() => import("../map3d/Map3D"));
 
 type Tool = "move" | "reveal" | "hide" | "measure" | "area";
 
@@ -52,6 +55,10 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
+  const [view, setView] = useState<"3d" | "2d">(() => (localStorage.getItem("dfd-map-view") === "2d" ? "2d" : "3d"));
+  const [gl, setGl] = useState(true); // false: este dispositivo no tiene WebGL
+  const [samples, setSamples] = useState(false);
+  const chooseView = (v: "3d" | "2d") => { setView(v); localStorage.setItem("dfd-map-view", v); };
 
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -112,8 +119,17 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
         <button className="btn" onClick={() => addMap({ name: `Tablero ${maps.length + 1}`, imageKey: null, cols: 24, rows: 16 })}>
           ＋ Tablero vacío
         </button>
+        <button className="btn" onClick={() => setSamples(true)}>🗺 Mapas de ejemplo</button>
+        {gl && (
+          <div className="seg" role="group" aria-label="Vista del mapa">
+            <button className={`btn${view === "3d" ? " on" : ""}`} aria-pressed={view === "3d"} onClick={() => chooseView("3d")}>🎲 3D</button>
+            <button className={`btn${view === "2d" ? " on" : ""}`} aria-pressed={view === "2d"} onClick={() => chooseView("2d")}>▦ 2D</button>
+          </div>
+        )}
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
       </div>}
+      {samples && <DefaultMapsDialog onClose={() => setSamples(false)} />}
+      {!gl && !presenting && <p className="hint">Este dispositivo no admite 3D (WebGL): se usa el mapa 2D.</p>}
       {error && !presenting && <p role="alert" className="error">{error}</p>}
 
       {map && !presenting && (
@@ -150,8 +166,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
           {effectiveTool === "area" && (
             <div className="area-bar">
               <p className="hint">
-                Elige un conjuro o forma y toca el mapa para colocarla. Toca una plantilla para moverla y
-                arrastra su punto dorado para girarla.
+                Elige un conjuro o forma y toca el mapa para colocarla. Toca una plantilla para moverla y{" "}
+                {view === "3d" && gl ? "gírala con el campo «Ángulo»." : "arrastra su punto dorado para girarla."}
               </p>
               <div className="chips" aria-label="Conjuros habituales">
                 {PRESETS.map((pr) => (
@@ -253,14 +269,25 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
         presenting ? null : <p className="empty">Sube una imagen de mapa o crea un tablero vacío para empezar a colocar fichas.</p>
       ) : (
         <div className={`map-body${presenting ? " solo" : ""}`}>
-          <MapBoard
+          {view === "3d" && gl ? (
+            <Suspense fallback={<p className="empty">Cargando mapa 3D…</p>}>
+              <Map3D
+                map={map} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
+                tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
+                templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
+                onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
+                onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
+                onUnavailable={() => setGl(false)}
+              />
+            </Suspense>
+          ) : <MapBoard
             map={map} imageUrl={imageUrl} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
             tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
             templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
             onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
             onUpdateTemplate={updateTemplate}
             onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
-          />
+          />}
           {!presenting && <aside className="map-tray">
             <p className="eyebrow">Colocar en el mapa</p>
             {unplaced.length === 0 ? (

@@ -312,3 +312,21 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .present-nav { position: fixed; bottom: .8rem; right: .8rem; z-index: 60; opacity: .45; transition: opacity .15s; }
 .present-nav:hover, .present-nav:focus-within { opacity: 1; }
 .map-body.solo { grid-template-columns: minmax(0, 1fr); }
+
+/* --- Mapa 3D --- */
+.map3d-wrap { position: relative; min-width: 0; border-radius: var(--radio); overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #2b1a22, #0d0709); }
+.map3d { position: relative; width: 100%; height: clamp(380px, 64vh, 760px); touch-action: none; }
+.map3d-wrap.presenting .map3d { height: clamp(440px, 80vh, 900px); }
+.map3d-hud { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .25rem; padding: .25rem; background: rgba(15,6,9,.72); border: 1px solid var(--c-borde, #3a2327); border-radius: 10px; }
+.map3d-hud .btn-icon { min-width: 2.4rem; min-height: 2.4rem; }
+.map3d-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.map3d-label { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: .8rem; padding: .1rem .45rem; border-radius: 6px; background: rgba(15,6,9,.78); color: var(--c-oro-claro, #f0d98a); border: 1px solid rgba(217,177,59,.45); }
+.map3d-label.ruler { font-weight: 700; font-variant-numeric: tabular-nums; }
+.seg { display: inline-flex; }
+.seg .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.seg .btn:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+.seg .btn.on { background: var(--c-rojo, #b8232a); color: #fff; border-color: var(--c-oro, #d9b13b); }
+.sample-maps { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.sample-maps li { display: grid; gap: .5rem; padding: .6rem; background: var(--c-superficie-2, #1b0d11); border-radius: 10px; }
+.sample-maps img { width: 100%; height: auto; border-radius: 8px; display: block; }
+.sample-maps p { margin: .25rem 0 .5rem; color: var(--t-secundario, #b9a99b); }

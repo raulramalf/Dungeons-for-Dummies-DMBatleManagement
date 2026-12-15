@@ -5,7 +5,7 @@ condiciones, narración, registro y **mapas con fichas**, con paneles que se pue
 Repositorio independiente de la web (Laravel) — comparte la paleta «Carmesí y oro».
 
 ## Stack
-React 19 · TypeScript · Vite · Zustand (estado + persistencia local + deshacer) · vite-plugin-pwa (Workbox) · Vitest.
+React 19 · TypeScript · Vite · Zustand (estado + persistencia local + deshacer) · three.js (mapa 3D) · vite-plugin-pwa (Workbox) · Vitest.
 
 ## Desarrollo
 ```bash
@@ -34,6 +34,23 @@ npm run build      # typecheck + build de producción
   por lo que nunca pisan los existentes.
 - **Seguridad:** el archivo se trata como no fiable (`src/state/transfer.ts`): se reconstruye campo a campo con límites
   de rango y tamaño, se descartan referencias rotas y solo se aceptan imágenes PNG/JPEG/WebP/GIF (nunca SVG).
+
+## Mapa 3D y mapas de ejemplo
+- **3D real** (three.js, por defecto): el tablero se ve en perspectiva sobre una mesa, con cámara orbitable. Cada ficha es una
+  miniatura de pie que **mira siempre a la cámara**: nombre y **barra de vida** (con PV temporales) arriba, **retrato circular**
+  con el aro de su bando (verde PJ, azul aliado, rojo enemigo) abajo, ☠ y gris si cae y «?» si el nombre está oculto. Peana
+  del color del bando, halo dorado en el turno activo y aro blanco si está dentro de una plantilla de área.
+- **Cámara:** arrastrar el suelo gira, rueda o pellizco acerca, botón derecho o dos dedos desplazan. Botones ⟲ ⟳ (girar 45°),
+  ＋ −, ⌖ (cenital) y ⌂ (restablecer). Arrastrar una **ficha** la mueve (con ajuste a casilla si está activo).
+- **Herramientas en 3D:** mover, medir (línea con la distancia), niebla (pincel, la niebla es translúcida para el DM y opaca en
+  «Vista jugadores» y en la presentación) y áreas (colocar, seleccionar y mover; el giro se cambia con el campo «Ángulo», sin
+  tirador). Con una herramienta distinta de «Mover» el arrastre ya no gira la cámara: usa los botones o dos dedos.
+- **Presentación:** igual que en 2D (sin herramientas, sin halo de turno, sin PV de enemigos, enemigos bajo la niebla ocultos),
+  y además se esconden los botones de cámara; la cámara se puede seguir girando.
+- **2D / 3D:** el conmutador de la barra del mapa recuerda tu elección. Si el dispositivo no tiene WebGL, la app avisa y usa el 2D
+  sola. El motor 3D se carga bajo demanda y queda en la caché de la PWA, así que funciona sin conexión.
+- **🗺 Mapas de ejemplo:** Mazmorra, Bosque y claro, Taberna y Cueva. Se dibujan por código (sin descargar imágenes, con semilla
+  fija: salen siempre iguales) y se añaden como un mapa normal (niebla, fichas, medir, exportar…).
 
 ## Vista y pantalla completa
 
@@ -87,7 +104,8 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
 
 ## Estructura
 - `src/api/` — cliente de la web, conexión, validación de respuestas, plan de importación y crónica.
-- `src/state/` — `BattleState`, acciones y tests (la lógica vive aquí, no en los componentes).
+- `src/state/` — `BattleState`, acciones y tests (la lógica vive aquí, no en los componentes). `defaultMaps.ts` dibuja los mapas de ejemplo.
+- `src/map3d/` — motor 3D: `Map3D.tsx` (escena, cámara, interacción), `tokenArt.ts` (textura de la ficha), `coords.ts` y `portraits.ts`.
 - `src/components/` — paneles de UI.
 - `src/styles/tokens.css` — tokens de diseño (misma paleta que la web).
 
@@ -97,6 +115,7 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
    ✅ Niebla de guerra (pincel por casillas, «Vista jugadores») y regla para medir (metros o pies, diagonales simples o 1-2-1-2).
    ✅ Fichas con imagen propia (retrato recortado a 256 px, compartido entre copias del mismo enemigo).
    ✅ Plantillas de área (esfera, cono, línea, cubo) con presets de conjuros, arrastrables y giratorias; resaltan y listan las fichas afectadas.
+   ✅ Mapa 3D (three.js) con fichas de pie con retrato y vida, y cuatro mapas de ejemplo.
 2. PWA instalable + IndexedDB (Dexie) para varias batallas guardadas.
 3. Importar bestiario y fichas desde la API de la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
 4. ✅ Presets de vista (y modo lectura/presentación en Cinemática) («Exploración», «Combate», «Cinemática», «Todo») en la barra superior y pantalla completa.
