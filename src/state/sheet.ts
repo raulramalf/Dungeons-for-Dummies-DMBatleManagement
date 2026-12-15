@@ -23,3 +23,9 @@ export function cleanSheet(raw: unknown): Section[] {
 
 /** Para spread: solo añade la clave `sheet` si hay algo que guardar (el estado y los archivos no engordan). */
 export const sheetProp = (raw: unknown): { sheet?: Section[] } => { const s = cleanSheet(raw); return s.length ? { sheet: s } : {}; };
+
+/** Modificador de iniciativa (−20..+20): permite volver a tirar la iniciativa sin pedirlo. Solo se guarda si no es 0. */
+export const initModProp = (raw: unknown): { initMod?: number } => {
+  const n = typeof raw === "number" && Number.isFinite(raw) ? Math.max(-20, Math.min(20, Math.round(raw))) : 0;
+  return n ? { initMod: n } : {};
+};

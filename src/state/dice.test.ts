@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { roll, tokenize } from "./dice";
+import { hitOf, roll, tokenize } from "./dice";
 
 const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; };
 const rolls = (t: string) => tokenize(t).filter((s) => s.roll).map((s) => [s.text, s.roll!.kind, s.roll!.n, s.roll!.d, s.roll!.mod]);
+const kinds = (t: string) => tokenize(t).filter((s) => s.roll).map((s) => `${s.roll!.kind}:${s.text.trim()}`);
 
 describe("reconocer tiradas en un texto", () => {
   it("ataque y daño de un enemigo", () => {
@@ -48,5 +49,44 @@ describe("tirar", () => {
   });
   it("el daño nunca es negativo", () => {
     expect(roll({ kind: "damage", n: 1, d: 4, mod: -9 }, {}, seq(0)).total).toBe(0);
+  });
+});
+
+describe("más formas de escribir un ataque", () => {
+  it("contra CA, para impactar, y la forma «ataque con arma cuerpo a cuerpo: +6»", () => {
+    expect(kinds("Ataque con arma cuerpo a cuerpo: +6 al ataque, alcance 1,5 m")).toEqual(["attack:+6"]);
+    expect(kinds("+7 contra CA, 1d10+4")).toEqual(["attack:+7", "damage:1d10+4"]);
+    expect(kinds("Bonificador de ataque +4; daño 2d6")).toEqual(["attack:+4", "damage:2d6"]);
+    expect(kinds("Mordisco: +5 para impactar (1d6+3)")).toEqual(["attack:+5", "damage:1d6+3"]);
+    expect(kinds("Garra −1 · 1d4")).toEqual(["attack:−1", "damage:1d4"]);
+  });
+  it("el bonificador de un dado sigue sin tomarse por ataque ni por habilidad", () => {
+    expect(kinds("2d6+3 de fuego, Des 14")).toEqual(["damage:2d6+3"]);
+  });
+});
+
+describe("salvaciones y habilidades", () => {
+  it("Des +3, Constitución +6, Sab +2", () => {
+    expect(kinds("Salvación: Des +3, Constitución +6, Sab +2")).toEqual(["check:Des +3", "check:Constitución +6", "check:Sab +2"]);
+    expect(tokenize("Des +3").find((s) => s.roll)!.roll!.label).toBe("Destreza");
+    expect(tokenize("Sabiduría +2").find((s) => s.roll)!.roll!.label).toBe("Sabiduría");
+  });
+  it("una habilidad se tira como un d20, con ventaja y 20 natural", () => {
+    const spec = { kind: "check" as const, n: 1, d: 20, mod: 3 };
+    expect(roll(spec, {}, seq(0.99))).toMatchObject({ total: 23, nat: 20 });
+    expect(roll(spec, { mode: "adv" }, seq(0.1, 0.9)).total).toBe(22);
+  });
+  it("la tirada libre suma tal cual, también en negativo, y el crítico no la duplica", () => {
+    expect(roll({ kind: "dice", n: 3, d: 6, mod: -20 }, { crit: true }, seq(0)).total).toBe(-17);
+    expect(roll({ kind: "dice", n: 2, d: 6, mod: 0 }, { crit: true }, seq(0.5)).dice).toHaveLength(2);
+  });
+});
+
+describe("impacto contra la CA", () => {
+  it("compara el total con la CA; 20 natural siempre impacta y 1 siempre falla", () => {
+    expect(hitOf({ total: 15, nat: undefined }, 15)).toBe("hit");
+    expect(hitOf({ total: 14, nat: undefined }, 15)).toBe("miss");
+    expect(hitOf({ total: 2, nat: 20 }, 30)).toBe("crit");
+    expect(hitOf({ total: 30, nat: 1 }, 5)).toBe("miss");
   });
 });

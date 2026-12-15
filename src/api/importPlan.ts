@@ -36,7 +36,7 @@ export const rollInitiative = (mode: InitiativeMode, mod: number, rng: () => num
   return Math.floor(rng() * 20) + 1 + mod;
 };
 
-type NewCombatant = Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "imageKey" | "web" | "sheet">>;
+type NewCombatant = Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "imageKey" | "web" | "sheet" | "initMod">>;
 
 /**
  * Convierte los elementos en combatientes: los duplicados se numeran («Goblin 1», «Goblin 2»…) y los que
@@ -69,6 +69,7 @@ export function planCombatants(
         imageKey: it.imageUrl ? (imageKeys[it.imageUrl] ?? null) : null,
         ...(it.web ? { web: it.web } : {}),
         ...(it.sheet?.length ? { sheet: it.sheet } : {}),
+        ...(it.initMod ? { initMod: Math.max(-20, Math.min(20, it.initMod)) } : {}),
       });
     }
   }

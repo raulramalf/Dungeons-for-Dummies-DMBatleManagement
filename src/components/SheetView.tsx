@@ -27,7 +27,7 @@ export function DiceText({ text, who }: { text: string; who: string }) {
     <p>
       {tokenize(text).map((seg, i) => seg.roll ? (
         <button key={i} className={`dice-btn ${seg.roll.kind}`} onClick={() => roll(who, seg.roll!)}
-          title={seg.roll.kind === "attack" ? "Tirar el ataque (d20)" : "Tirar el daño"}>
+          title={seg.roll.kind === "attack" ? "Tirar el ataque (d20)" : seg.roll.kind === "check" ? `Tirar ${seg.roll.label ?? "la habilidad"} (d20)` : "Tirar el daño"}>
           <Icon n="d20" size={13} /> {seg.text.trim()}
         </button>
       ) : <span key={i}>{seg.text}</span>)}

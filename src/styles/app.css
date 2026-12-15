@@ -667,3 +667,13 @@ body { font-size: .9375rem; letter-spacing: 0; }
 .roll-big small { opacity: .75; }
 .roll-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; max-height: 9rem; overflow: auto; }
 .roll-hist li { display: flex; gap: .5rem; align-items: baseline; opacity: .8; }
+.roll-tray { max-height: calc(100dvh - 1.6rem); overflow: auto; }
+.roll-big .hit-hit, .roll-big .hit-crit { color: #4cd07d; }
+.roll-big .hit-miss { color: #e0524a; }
+.roll-big .apply { display: flex; gap: .4rem; justify-content: center; flex-wrap: wrap; margin-top: .3rem; }
+.roll-tray .target { display: grid; gap: .2rem; font-size: .85rem; opacity: .9; }
+.roll-tray .target select { width: 100%; }
+.free-dice { display: grid; gap: .3rem; font-size: .85rem; }
+.free-dice label { display: inline-flex; align-items: center; gap: .3rem; margin-right: .6rem; }
+.free-dice input { width: 3.6rem; }
+.dice-btn.check { border-color: #4a90d9; }

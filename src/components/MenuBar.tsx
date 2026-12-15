@@ -6,6 +6,7 @@ import type { ModuleId } from "../state/types";
 import { LEVEL_LABEL, getPref, onQuality, setPref, setShadows, shadowsOn, type QualityPref } from "../map3d/quality";
 import { Icon } from "./Icon";
 import { InstallButton } from "../pwa";
+import { useRolls } from "../state/rolls";
 
 const MODULE_LABELS: Record<ModuleId, string> = { map: "Mapa", initiative: "Iniciativa", active: "Combatiente activo", narration: "Narración", log: "Registro" };
 
@@ -123,6 +124,10 @@ export function MenuBar({ a }: { a: MenuActions }) {
       { label: b.started ? "Siguiente turno" : "Empezar combate", icon: "next", run: b.nextTurn },
       { label: "Turno anterior", icon: "prev", disabled: !b.started, run: b.prevTurn },
       { label: "Deshacer último cambio", icon: "undo", disabled: b.past.length === 0, run: b.undo },
+      { sep: true },
+      { label: "Tirar dados…", icon: "d20", run: () => useRolls.getState().show(true), hint: "Dados libres, objetivo, ventaja y crítico" },
+      { label: "Tirar iniciativa de todos", icon: "swords", disabled: b.combatants.length === 0, run: () => b.rollInitiative("all"), hint: "d20 + el modificador guardado de cada uno" },
+      { label: "Tirar iniciativa de los enemigos", icon: "skull", disabled: !b.combatants.some((c) => c.kind === "enemy"), run: () => b.rollInitiative("enemies") },
     ] },
   ];
 

@@ -32,7 +32,7 @@ export interface Battle {
 }
 
 interface Actions {
-  addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed" | "imageKey" | "web" | "sheet">>): void;
+  addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed" | "imageKey" | "web" | "sheet" | "initMod">>): void;
   removeCombatant(id: string): void;
   setInitiative(id: string, value: number): void;
   damage(id: string, amount: number): void;
@@ -45,6 +45,10 @@ interface Actions {
   setLook(id: string, look: Look): void;
   /** Sustituye la ficha de consulta (ataques, rasgos…) de un combatiente. Se puede deshacer. */
   setSheet(id: string, sheet: Section[]): void;
+  /** Anota una línea en el registro sin tocar el deshacer (para tiradas). */
+  addLog(text: string): void;
+  /** Vuelve a tirar la iniciativa (d20 + modificador guardado) de todos o solo de los enemigos. */
+  rollInitiative(scope: "all" | "enemies", rng?: () => number): void;
   nextTurn(): void;
   prevTurn(): void;
   setNarration(n: Narration): void;
@@ -235,6 +239,17 @@ export const useBattle = create<BattleStore>()(
         setLook: (id, look) => commit(update(id, (c) => { const { size, imgScale, imgX, imgY, ...rest } = c; void size; void imgScale; void imgX; void imgY; return { ...rest, ...cleanLook({ ...c, ...look }) }; })),
 
         setSheet: (id, sheet) => commit(update(id, (c) => { const { sheet: _old, ...rest } = c; void _old; const s = cleanSheet(sheet); return s.length ? { ...rest, sheet: s } : rest; })),
+
+        addLog: (text) => set((s) => ({ log: [{ id: uid(), round: s.round, text: text.slice(0, 300) }, ...s.log].slice(0, 200) })),
+
+        rollInitiative: (scope, rng = Math.random) =>
+          commit((s) => {
+            const activeId = s.combatants[s.turnIndex]?.id;
+            const combatants = sortByInitiative(s.combatants.map((c) => (scope === "all" || c.kind === "enemy"
+              ? { ...c, initiative: Math.max(-99, Math.min(99, 1 + Math.floor(rng() * 20) + (c.initMod ?? 0))) } : c)));
+            const idx = combatants.findIndex((x) => x.id === activeId);
+            return { combatants, turnIndex: s.started && idx >= 0 ? idx : 0 };
+          }, scope === "all" ? "Iniciativa tirada para todos" : "Iniciativa tirada para los enemigos"),
 
         toggleReveal: (id) => commit(update(id, (c) => ({ ...c, revealed: !c.revealed }))),
 

@@ -253,3 +253,13 @@ En **Archivo → Conectar con la web → Importar** hay tres orígenes: **Enemig
 **Editar la ficha a mano:** «Añadir/Editar ataques y rasgos» en el panel del combatiente activo, o el icono de pergamino de su fila (atenuado si aún no tiene ficha). Secciones con título y texto libres, con botones rápidos (Ataques, Acciones, Rasgos, Reacciones, Conjuros, Notas), orden y borrado; hasta 12 secciones. Sirve también para combatientes creados a mano. Se puede deshacer con ↶.
 
 **Dados en los ataques:** en la ficha, los bonificadores de ataque («+6 al ataque», «Espada +5 ·») y los dados de daño («2d8+4») son botones. Un toque tira el d20 + bonificador o los dados de daño. El resultado sale en la bandeja «Tiradas» (abajo a la izquierda) con el desglose, 20 y 1 naturales marcados, y las últimas tiradas. La bandeja tiene **Ventaja / Desventaja** (dos d20, se queda con el mejor o el peor) y **Crítico** (duplica los dados de daño, no el bonificador). Solo la ve el DM; no se envía a los jugadores ni se guarda. Los números sueltos (CA 15, «recupera 10 PG») no se toman por tiradas.
+
+**Dados, segunda parte:**
+- **Objetivo:** en la bandeja de tiradas se elige a quién apunta el ataque. Un ataque se compara con su CA («Impacta», «Falla»; el 20 natural siempre impacta y el 1 siempre falla) y se anota en el registro.
+- **Aplicar el daño:** el botón «Aplicar N de daño a …» resta PG (también hay «Curar»), una sola vez por tirada. «Aplicar daño solo» lo hace al tirar.
+- **Crítico automático:** un 20 natural convierte en crítico el siguiente daño de ese mismo atacante (dados ×2, no el bonificador). «Crítico» sigue disponible a mano.
+- **Salvaciones y habilidades:** «Des +3», «Constitución +6»… son botones que tiran un d20 (con ventaja o desventaja).
+- **Más formas de ataque:** «+6 al ataque», «+7 contra CA», «+5 para impactar», «Ataque con arma cuerpo a cuerpo: +6», «Bonificador de ataque +4», con el signo − o -.
+- **Dados libres:** d4, d6, d8, d10, d12, d20 y d100 con número de dados y modificador (**Combate → Tirar dados…**).
+- **Iniciativa:** **Combate → Tirar iniciativa de todos / de los enemigos** vuelve a tirar d20 + el modificador guardado al importar de la web (los creados a mano usan 0).
+- **Registro:** los ataques con objetivo y el daño aplicado se anotan solos; «Anotar todo» añade el resto. Las anotaciones no entran en el deshacer.
