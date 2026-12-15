@@ -189,19 +189,22 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
 
   return (
     <div className="map-panel">
-      {!presenting && <div className="map-toolbar">
-        <h3 className="panel-title">Mapa</h3>
+      {!presenting && <div className="map-header">
         {maps.length > 0 && (
           <select value={map?.id ?? ""} onChange={(e) => setActiveMap(e.target.value)} aria-label="Mapa activo">
             {maps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         )}
-        <button className="btn btn-primary" onClick={() => setNewMap(true)} title="Crea un mapa editable: mazmorra, cueva, bosque, taberna o en blanco, del tamaño que quieras">＋ Nuevo mapa</button>
-        <button className="btn" onClick={() => fileRef.current?.click()}>＋ Subir mapa</button>
-        <button className="btn" onClick={() => addMap({ name: `Tablero ${maps.length + 1}`, imageKey: null, cols: 24, rows: 16 })}>
-          ＋ Tablero vacío
-        </button>
-        <button className="btn" onClick={() => setSamples(true)}>🗺 Mapas de ejemplo</button>
+        {map?.terrain && <FloorsBar map={map} />}
+        <details className="addmenu">
+          <summary className="btn" title="Crear o añadir un mapa">＋ Mapa</summary>
+          <div className="addmenu-pop" onClick={(e) => { if ((e.target as HTMLElement).closest("button")) (e.currentTarget.parentElement as HTMLDetailsElement).open = false; }}>
+            <button className="btn btn-primary" onClick={() => setNewMap(true)}>✨ Nuevo mapa editable<small>Mazmorra, cueva, bosque… del tamaño que quieras</small></button>
+            <button className="btn" onClick={() => setSamples(true)}>🗺 Mapas de ejemplo<small>Cuatro mapas listos para jugar</small></button>
+            <button className="btn" onClick={() => fileRef.current?.click()}>🖼 Subir una imagen<small>Tu propio mapa ya dibujado</small></button>
+            <button className="btn" onClick={() => addMap({ name: `Tablero ${maps.length + 1}`, imageKey: null, cols: 24, rows: 16 })}>▦ Tablero vacío<small>Cuadrícula sin dibujo</small></button>
+          </div>
+        </details>
         {gl && (
           <div className="seg" role="group" aria-label="Vista del mapa">
             <button className={`btn${view === "3d" ? " on" : ""}`} aria-pressed={view === "3d"} onClick={() => chooseView("3d")}>🎲 3D</button>
@@ -212,13 +215,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
       </div>}
       {samples && <DefaultMapsDialog onClose={() => setSamples(false)} />}
       {newMap && <NewMapDialog onClose={() => setNewMap(false)} />}
-      {!presenting && map?.terrain && <FloorsBar map={map} />}
       {!gl && !presenting && <p className="hint">Este dispositivo no admite 3D (WebGL): se usa el mapa 2D.</p>}
       {error && !presenting && <p role="alert" className="error">{error}</p>}
-      {!presenting && map && (map.sample || (map.features?.length ?? 0) > 0) && (
-        <RoomsBar map={map} view3d={view === "3d" && gl} walls={walls} onWalls={chooseWalls} onFeature={(id) => toggleFeature(map.id, id)}
-          onToggle={(r, visible) => setRoomVisible(map.id, r.cells.map(([x, y]) => `${x},${y}`), visible)} />
-      )}
 
       {map && !presenting && (
         <>
@@ -251,6 +249,103 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             )}
           </div>
 
+        </>
+      )}
+
+      {!map ? (
+        presenting ? null : (
+          <div className="map-empty">
+            <h3>Empieza con un mapa</h3>
+            <p className="hint">Elige cómo quieres tu primer mapa. Después podrás colocar fichas, abrir puertas y enseñarlo a los jugadores.</p>
+            <div className="map-empty-cards">
+              <button className="empty-card primary" onClick={() => setNewMap(true)}><span aria-hidden>✨</span><strong>Crear un mapa</strong><small>Mazmorra, cueva, bosque, taberna… con suelos, alturas y objetos que tú editas</small></button>
+              <button className="empty-card" onClick={() => setSamples(true)}><span aria-hidden>🗺</span><strong>Mapa de ejemplo</strong><small>Cuatro mapas listos para jugar en un toque</small></button>
+              <button className="empty-card" onClick={() => fileRef.current?.click()}><span aria-hidden>🖼</span><strong>Subir una imagen</strong><small>Tu propio mapa ya dibujado (PNG, JPG…)</small></button>
+            </div>
+          </div>
+        )
+      ) : (
+        <div className={`map-body${presenting ? " solo" : ""}`}>
+          {selFeatureObj && effectiveTool === "feature" && (
+            <div className="area-selected feature-float">
+                  <strong>{FEATURE_ICON[selFeatureObj.kind]} {FEATURE_LABEL[selFeatureObj.kind]}</strong>
+                  <label className="toggle">Nombre
+                    <input key={selFeatureObj.id} type="text" maxLength={40} defaultValue={selFeatureObj.name}
+                      onBlur={(e) => updateFeature(map.id, selFeatureObj.id, { name: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                  </label>
+                  {hasLength(selFeatureObj.kind) && (
+                    <>
+                      <label className="toggle">Largo
+                        <input className="num" type="number" min={1} max={MAX_FEATURE_LEN} value={Math.max(selFeatureObj.w, selFeatureObj.h)}
+                          onChange={(e) => { const L = Math.min(MAX_FEATURE_LEN, Math.max(1, Number(e.target.value) || 1)); updateFeature(map.id, selFeatureObj.id, selFeatureObj.h > selFeatureObj.w ? { h: L } : { w: L }); }} />
+                      </label>
+                      <button className="btn" onClick={() => { const L = Math.max(selFeatureObj.w, selFeatureObj.h); updateFeature(map.id, selFeatureObj.id, selFeatureObj.h > selFeatureObj.w ? { w: L, h: 1 } : { w: 1, h: L }); }}>
+                        ⟳ Girar
+                      </button>
+                    </>
+                  )}
+                  {selFeatureObj.kind === "door" && Math.max(selFeatureObj.w, selFeatureObj.h) >= 2 && (
+                    <label className="toggle"><input type="checkbox" checked={!!selFeatureObj.double} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { double: e.target.checked })} />Doble</label>
+                  )}
+                  {isResizable(selFeatureObj.kind) && (
+                    <>
+                      <label className="toggle">Ancho
+                        <input className="num" type="number" min={1} max={MAX_DECOR_SIDE} value={selFeatureObj.w} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { w: Number(e.target.value) || 1 })} />
+                      </label>
+                      <label className="toggle">Alto
+                        <input className="num" type="number" min={1} max={MAX_DECOR_SIDE} value={selFeatureObj.h} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { h: Number(e.target.value) || 1 })} />
+                      </label>
+                      <label className="toggle">Giro
+                        <input className="num" type="number" min={0} max={345} step={15} value={selFeatureObj.rot ?? 0} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { rot: ((Math.round((Number(e.target.value) || 0) / 15) * 15) % 360 + 360) % 360 })} />°
+                      </label>
+                      <button className="btn" title="Girar 90°" onClick={() => updateFeature(map.id, selFeatureObj.id, { rot: ((selFeatureObj.rot ?? 0) + 90) % 360 })}>⟳ 90°</button>
+                    </>
+                  )}
+                  {selFeatureObj.kind === "stairs" && (() => {
+                    const floors = maps.filter((m) => m.building && m.building.id === map.building?.id && m.id !== map.id);
+                    return (
+                      <label className="toggle" title="Al tocarla con «Mover», pasa a esa planta (y los jugadores la siguen)">Lleva a
+                        <select value={selFeatureObj.link ?? ""} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { link: e.target.value || undefined })}>
+                          <option value="">— nada —</option>
+                          {floors.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                        </select>
+                        {floors.length === 0 && <small className="hint"> Añade otra planta primero.</small>}
+                      </label>
+                    );
+                  })()}
+                  <label className="toggle" title="Los jugadores no lo ven; tú lo ves en fantasma">
+                    <input type="checkbox" checked={!!selFeatureObj.hidden} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { hidden: e.target.checked })} />Oculto
+                  </label>
+                  {isOpenable(selFeatureObj.kind) && <button className="btn" onClick={() => toggleFeature(map.id, selFeatureObj.id)}>{(map.open ?? []).includes(selFeatureObj.id) ? "Cerrar" : "Abrir"}</button>}
+                  <button className="btn btn-danger" onClick={() => { removeFeature(map.id, selFeatureObj.id); setSelFeature(null); }}>Quitar</button>
+                </div>
+          )}
+          {view === "3d" && gl ? (
+            <Suspense fallback={<p className="empty">Cargando mapa 3D…</p>}>
+              <Map3D
+                map={map} walls={walls} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
+                tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
+                templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
+                onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
+                onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
+                onToggleFeature={onToggleObj} onTerrain={onTerrain} onUnavailable={() => setGl(false)}
+                selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
+                onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)}
+              />
+            </Suspense>
+          ) : <MapBoard
+            map={map} imageUrl={imageUrl} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
+            tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
+            templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
+            onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
+            onUpdateTemplate={updateTemplate}
+            onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
+            onToggleFeature={onToggleObj} onTerrain={onTerrain} hideHidden={presenting || (playerView && fogOn)}
+            selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
+            onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)}
+          />}
+          {!presenting && <aside className="map-side">
           {effectiveTool === "terrain" && map.terrain && <TerrainBar map={map} />}
 
           {effectiveTool === "area" && (
@@ -407,93 +502,13 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               <button className="btn btn-danger" onClick={() => onRemoveMap(map)}>Eliminar mapa</button>
             </div>
           </details>
-        </>
-      )}
 
-      {!map ? (
-        presenting ? null : <p className="empty">Sube una imagen de mapa o crea un tablero vacío para empezar a colocar fichas.</p>
-      ) : (
-        <div className={`map-body${presenting ? " solo" : ""}`}>
-          {selFeatureObj && effectiveTool === "feature" && (
-            <div className="area-selected feature-float">
-                  <strong>{FEATURE_ICON[selFeatureObj.kind]} {FEATURE_LABEL[selFeatureObj.kind]}</strong>
-                  <label className="toggle">Nombre
-                    <input key={selFeatureObj.id} type="text" maxLength={40} defaultValue={selFeatureObj.name}
-                      onBlur={(e) => updateFeature(map.id, selFeatureObj.id, { name: e.target.value })}
-                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-                  </label>
-                  {hasLength(selFeatureObj.kind) && (
-                    <>
-                      <label className="toggle">Largo
-                        <input className="num" type="number" min={1} max={MAX_FEATURE_LEN} value={Math.max(selFeatureObj.w, selFeatureObj.h)}
-                          onChange={(e) => { const L = Math.min(MAX_FEATURE_LEN, Math.max(1, Number(e.target.value) || 1)); updateFeature(map.id, selFeatureObj.id, selFeatureObj.h > selFeatureObj.w ? { h: L } : { w: L }); }} />
-                      </label>
-                      <button className="btn" onClick={() => { const L = Math.max(selFeatureObj.w, selFeatureObj.h); updateFeature(map.id, selFeatureObj.id, selFeatureObj.h > selFeatureObj.w ? { w: L, h: 1 } : { w: 1, h: L }); }}>
-                        ⟳ Girar
-                      </button>
-                    </>
-                  )}
-                  {selFeatureObj.kind === "door" && Math.max(selFeatureObj.w, selFeatureObj.h) >= 2 && (
-                    <label className="toggle"><input type="checkbox" checked={!!selFeatureObj.double} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { double: e.target.checked })} />Doble</label>
-                  )}
-                  {isResizable(selFeatureObj.kind) && (
-                    <>
-                      <label className="toggle">Ancho
-                        <input className="num" type="number" min={1} max={MAX_DECOR_SIDE} value={selFeatureObj.w} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { w: Number(e.target.value) || 1 })} />
-                      </label>
-                      <label className="toggle">Alto
-                        <input className="num" type="number" min={1} max={MAX_DECOR_SIDE} value={selFeatureObj.h} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { h: Number(e.target.value) || 1 })} />
-                      </label>
-                      <label className="toggle">Giro
-                        <input className="num" type="number" min={0} max={345} step={15} value={selFeatureObj.rot ?? 0} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { rot: ((Math.round((Number(e.target.value) || 0) / 15) * 15) % 360 + 360) % 360 })} />°
-                      </label>
-                      <button className="btn" title="Girar 90°" onClick={() => updateFeature(map.id, selFeatureObj.id, { rot: ((selFeatureObj.rot ?? 0) + 90) % 360 })}>⟳ 90°</button>
-                    </>
-                  )}
-                  {selFeatureObj.kind === "stairs" && (() => {
-                    const floors = maps.filter((m) => m.building && m.building.id === map.building?.id && m.id !== map.id);
-                    return (
-                      <label className="toggle" title="Al tocarla con «Mover», pasa a esa planta (y los jugadores la siguen)">Lleva a
-                        <select value={selFeatureObj.link ?? ""} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { link: e.target.value || undefined })}>
-                          <option value="">— nada —</option>
-                          {floors.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                        </select>
-                        {floors.length === 0 && <small className="hint"> Añade otra planta primero.</small>}
-                      </label>
-                    );
-                  })()}
-                  <label className="toggle" title="Los jugadores no lo ven; tú lo ves en fantasma">
-                    <input type="checkbox" checked={!!selFeatureObj.hidden} onChange={(e) => updateFeature(map.id, selFeatureObj.id, { hidden: e.target.checked })} />Oculto
-                  </label>
-                  {isOpenable(selFeatureObj.kind) && <button className="btn" onClick={() => toggleFeature(map.id, selFeatureObj.id)}>{(map.open ?? []).includes(selFeatureObj.id) ? "Cerrar" : "Abrir"}</button>}
-                  <button className="btn btn-danger" onClick={() => { removeFeature(map.id, selFeatureObj.id); setSelFeature(null); }}>Quitar</button>
-                </div>
-          )}
-          {view === "3d" && gl ? (
-            <Suspense fallback={<p className="empty">Cargando mapa 3D…</p>}>
-              <Map3D
-                map={map} walls={walls} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
-                tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
-                templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
-                onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
-                onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
-                onToggleFeature={onToggleObj} onTerrain={onTerrain} onUnavailable={() => setGl(false)}
-                selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
-                onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)}
-              />
-            </Suspense>
-          ) : <MapBoard
-            map={map} imageUrl={imageUrl} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
-            tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
-            templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
-            onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
-            onUpdateTemplate={updateTemplate}
-            onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
-            onToggleFeature={onToggleObj} onTerrain={onTerrain} hideHidden={presenting || (playerView && fogOn)}
-            selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
-            onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)}
-          />}
-          {!presenting && <aside className="map-tray">
+          {map.sample || (map.features?.length ?? 0) > 0 ? (
+        <RoomsBar map={map} view3d={view === "3d" && gl} walls={walls} onWalls={chooseWalls} onFeature={(id) => toggleFeature(map.id, id)}
+          onToggle={(r, visible) => setRoomVisible(map.id, r.cells.map(([x, y]) => `${x},${y}`), visible)} />
+          ) : null}
+
+            <section className="map-tray">
             <p className="eyebrow">Colocar en el mapa</p>
             {unplaced.length === 0 ? (
               <p className="empty">{combatants.length === 0 ? "Añade combatientes en Iniciativa." : "Todos están en el mapa."}</p>
@@ -522,6 +537,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                 </ul>
               </>
             )}
+            </section>
           </aside>}
         </div>
       )}
@@ -863,7 +879,7 @@ function RoomsBar({ map, view3d, walls, onWalls, onToggle, onFeature }: {
     <details className="rooms-bar" open={roomsOpen} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setRoomsOpen(o); localStorage.setItem("dfd-rooms-open", o ? "1" : "0"); }}>
       <summary className="rooms-sum">{[rooms.length ? "Salas" : "", features.length ? "Puertas y objetos" : ""].filter(Boolean).join(" y ")} <small className="num">({rooms.length + features.length})</small></summary>
       <div className="rooms-body">
-      {rooms.length > 0 && <span className="eyebrow">Salas</span>}
+      {rooms.length > 0 && features.length > 0 && <span className="eyebrow">Salas</span>}
       {rooms.length > 0 && <div className="chips" role="group" aria-label="Salas del mapa">
         {rooms.map((r) => {
           const st = roomState(map, r);
@@ -878,7 +894,7 @@ function RoomsBar({ map, view3d, walls, onWalls, onToggle, onFeature }: {
       </div>}
       {features.length > 0 && (
         <>
-          <span className="eyebrow">Puertas y objetos</span>
+          {rooms.length > 0 && <span className="eyebrow">Puertas y objetos</span>}
           <div className="chips" role="group" aria-label="Puertas y objetos">
             {features.map((f) => (
               <button key={f.id} className={`chip feature-chip${open.has(f.id) ? " is-open" : ""}`} aria-pressed={open.has(f.id)}

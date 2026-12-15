@@ -53,6 +53,10 @@ npm run build      # typecheck + build de producción
   fija: salen siempre iguales) y se añaden como un mapa normal (niebla, fichas, medir, exportar…).
 - **Sin muros.** En 3D solo hay objetos con volumen: pilares de la mazmorra, barra, chimenea, mesas y barriles de la taberna y
   árboles del bosque (la cueva no tiene relieve). El selector **Relieve** (Alto / Bajo / Oculto) evita que tapen las fichas.
+- **Interfaz simplificada**: el mapa ocupa el lado izquierdo y siempre se ve entero sin hacer scroll; a su derecha, un panel con lo de la herramienta
+  elegida (terreno, objetos, áreas, salas, ajustes y fichas por colocar). A la derecha de la pantalla: el turno activo y pestañas Iniciativa / Narración / Registro.
+  La barra superior solo lleva lo esencial (Siguiente turno, Deshacer, 📺 Jugadores); el resto (vistas, presentar, solo mapa, encuentros, web, datos,
+  pantalla completa) está en «⋯ Más». Sin mapas, una pantalla de bienvenida ofrece crear uno, usar un ejemplo o subir una imagen. Hasta ~1050 px de ancho el panel lateral pasa debajo del mapa.
 - **Editor de mapas** («＋ Nuevo mapa» y herramienta «✏ Editar mapa»): crea un mapa del tamaño que quieras (4 a 100 casillas por lado) a partir de
   «En blanco», Sala, **Mazmorra** (pequeña, mediana, grande o enorme de hasta 96×72, con salas, pasillos, puertas dobles, columnas, cofres,
   tarimas y salas hundidas), Cueva, Bosque o Taberna, con vista previa y «🎲 Otro distinto». Cada casilla tiene **material** (piedra, losas,

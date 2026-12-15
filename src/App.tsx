@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useBattle } from "./state/store";
 import { useScenes } from "./state/scenes";
 import { SceneNav } from "./components/SceneDialog";
-import { VIEW_PRESETS, activePreset, isCinematic, visibleColumns } from "./state/presets";
+import { VIEW_PRESETS, activePreset, isCinematic } from "./state/presets";
 import { useFullscreen } from "./fullscreen";
 import type { ModuleId } from "./state/types";
 import { InitiativeList } from "./components/InitiativeList";
@@ -62,76 +62,74 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [mapOnlyNow]);
-  const [showLayout, setShowLayout] = useState(false);
   const [showData, setShowData] = useState(false);
   const [showWeb, setShowWeb] = useState(false);
   const [showEnc, setShowEnc] = useState(false);
+  const [tab, setTab] = useState<"initiative" | "narration" | "log">("initiative");
+  const closeMenu = (e: React.MouseEvent) => { if ((e.target as HTMLElement).closest("button")) (e.currentTarget.parentElement as HTMLDetailsElement).open = false; };
+
+  // Panel lateral: lo que esté activo en «Vista» (iniciativa, narración, registro) como pestañas; el turno activo siempre arriba.
+  const tabs = ([["initiative", "Iniciativa", modules.initiative], ["narration", "Narración", modules.narration], ["log", "Registro", modules.log]] as const).filter(([, , on]) => on);
+  const curTab = tabs.some(([id]) => id === tab) ? tab : tabs[0]?.[0];
+  const mapVisible = (modules.map || mapOnlyNow) && !(presentingNow && !hasMap);
+  const showSide = !mapOnlyNow && (modules.active || tabs.length > 0);
 
   return (
     <div className={`app${presentingNow ? " presenting" : ""}${mapOnlyNow ? " map-only" : ""}`}>
       {!mapOnlyNow && <header className="topbar">
         <h1 className="brand">Gestor de batalla</h1>
         <div className="round" aria-live="polite">Ronda <strong>{round}</strong></div>
-        <div className="presets" role="group" aria-label="Vista">
-          {VIEW_PRESETS.map((p) => (
-            <button key={p.id} className="chip" aria-pressed={preset === p.id} title={p.hint} onClick={() => setModules(p.modules)}>{p.label}</button>
-          ))}
-        </div>
-        <div className="topbar-actions">
+        <div className="turnctl">
           <button className="btn" onClick={prevTurn} aria-label="Turno anterior">◀</button>
           <button className="btn btn-primary btn-lg" onClick={nextTurn}>{started ? "Siguiente turno ▶" : "Empezar combate ▶"}</button>
-          <button className="btn" onClick={undo} disabled={past.length === 0}>↶ Deshacer</button>
-          <InstallButton />
-          {cinematic && <button className="btn" onClick={() => setPresenting(true)} title="Ocultar los controles (Esc para volver)">🎬 Presentar</button>}
-          {hasMap && <button className="btn" onClick={() => setMapOnly(true)} title="El mapa ocupa toda la ventana (Esc para volver)">🗺 Solo mapa</button>}
+          <button className="btn" onClick={undo} disabled={past.length === 0} title="Deshacer el último cambio del combate">↶</button>
+        </div>
+        <div className="topbar-actions">
           <PlayersControl />
-          <button className="btn" onClick={() => setShowEnc(true)}>📚 Encuentros</button>
-          <button className="btn" onClick={() => setShowWeb(true)}>🔗 Web</button>
-          <button className="btn" onClick={() => setShowData(true)}>💾 Datos</button>
-          {fs.supported && (
-            <button className="btn" onClick={fs.toggle} aria-pressed={fs.active} title={fs.active ? "Salir de pantalla completa" : "Pantalla completa"}>
-              {fs.active ? "⤡ Salir" : "⤢ Pantalla completa"}
-            </button>
-          )}
-          <button className="btn" onClick={() => setShowLayout((v) => !v)} aria-expanded={showLayout}>
-            ⚙ Vista
-          </button>
+          <details className="menu-more">
+            <summary className="btn">⋯ Más</summary>
+            <div className="menu-pop" onClick={closeMenu}>
+              <p className="eyebrow">Qué se ve</p>
+              <div className="presets" role="group" aria-label="Vista">
+                {VIEW_PRESETS.map((p) => (
+                  <button key={p.id} className="chip" aria-pressed={preset === p.id} title={p.hint} onClick={() => setModules(p.modules)}>{p.label}</button>
+                ))}
+              </div>
+              <div className="menu-toggles">
+                {(Object.keys(MODULE_LABELS) as ModuleId[]).map((m) => (
+                  <label key={m} className="toggle"><input type="checkbox" checked={modules[m]} onChange={() => toggleModule(m)} />{MODULE_LABELS[m]}</label>
+                ))}
+              </div>
+              <p className="eyebrow">Acciones</p>
+              {cinematic && <button className="btn" onClick={() => setPresenting(true)} title="Oculta los controles (Esc para volver)">🎬 Presentar</button>}
+              {hasMap && <button className="btn" onClick={() => setMapOnly(true)} title="El mapa ocupa toda la ventana (Esc para volver)">🗺 Solo mapa</button>}
+              <button className="btn" onClick={() => setShowEnc(true)}>📚 Encuentros guardados</button>
+              <button className="btn" onClick={() => setShowWeb(true)}>🔗 Conectar con la web</button>
+              <button className="btn" onClick={() => setShowData(true)}>💾 Exportar / importar</button>
+              {fs.supported && <button className="btn" onClick={fs.toggle} aria-pressed={fs.active}>{fs.active ? "⤡ Salir de pantalla completa" : "⤢ Pantalla completa"}</button>}
+              <InstallButton />
+              <button className="btn btn-danger" onClick={() => confirm("¿Vaciar la batalla actual?") && resetBattle()}>Vaciar batalla</button>
+            </div>
+          </details>
         </div>
       </header>}
 
-      {showLayout && !mapOnlyNow && (
-        <section className="layout-panel" aria-label="Qué mostrar">
-          {(Object.keys(MODULE_LABELS) as ModuleId[]).map((m) => (
-            <label key={m} className="toggle">
-              <input type="checkbox" checked={modules[m]} onChange={() => toggleModule(m)} />
-              {MODULE_LABELS[m]}
-            </label>
-          ))}
-          <button
-            className="btn btn-danger"
-            onClick={() => confirm("¿Vaciar la batalla actual?") && resetBattle()}
-          >
-            Vaciar batalla
-          </button>
-        </section>
-      )}
-
-      <main className={`grid cols-${visibleColumns(modules)}${cinematic ? " cine" : ""}`}>
-        {(modules.map || mapOnlyNow) && !(presentingNow && !maps.some((m) => m.id === activeMapId)) && (
-          <section className="card col-map"><MapPanel presenting={presentingNow} /></section>
-        )}
-        {modules.initiative && !mapOnlyNow && (
-          <section className="card col-initiative">
-            <InitiativeList />
-            <AddCombatant />
-          </section>
-        )}
-        {modules.active && !mapOnlyNow && <section className="card col-active"><ActiveCombatant /></section>}
-        {(modules.narration || modules.log) && !mapOnlyNow && (
-          <div className="col-side">
-            {modules.narration && <section className="card">{cinematic ? <NarrationView /> : <NarrationPanel />}</section>}
-            {modules.log && <section className="card"><LogPanel /></section>}
-          </div>
+      <main className={`workspace${showSide && mapVisible ? "" : " single"}${cinematic ? " cine" : ""}`}>
+        {mapVisible && <section className="card col-map"><MapPanel presenting={presentingNow} /></section>}
+        {showSide && (
+          <aside className="side">
+            {modules.active && <section className="card"><ActiveCombatant /></section>}
+            {tabs.length > 0 && (
+              <section className="card side-tabs">
+                <div className="tabbar" role="tablist" aria-label="Panel">
+                  {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={curTab === id} className={`tab${curTab === id ? " on" : ""}`} onClick={() => setTab(id)}>{label}</button>)}
+                </div>
+                {curTab === "initiative" && <><InitiativeList /><AddCombatant /></>}
+                {curTab === "narration" && (cinematic ? <NarrationView /> : <NarrationPanel />)}
+                {curTab === "log" && <LogPanel />}
+              </section>
+            )}
+          </aside>
         )}
       </main>
       {showData && <DataDialog onClose={() => setShowData(false)} />}

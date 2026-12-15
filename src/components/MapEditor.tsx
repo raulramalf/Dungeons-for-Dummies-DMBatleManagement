@@ -80,9 +80,9 @@ export function FloorsBar({ map }: { map: MapDef }) {
   const label = (m: MapDef) => { const l = m.building?.level ?? 0; return l === 0 ? "Baja" : l > 0 ? `P${l}` : `S${-l}`; };
   return (
     <div className="floors-bar" role="group" aria-label="Plantas">
-      <span className="eyebrow">Plantas</span>
+      <span className="eyebrow" title="Cada planta es un mapa enlazado del mismo edificio">Plantas</span>
       {floors.map((m) => <button key={m.id} className="chip" aria-pressed={m.id === map.id} title={m.name} onClick={() => setActive(m.id)}>{label(m)}</button>)}
-      <button className="btn" onClick={() => addFloor(map.id, 1)} title="Añade una planta encima, del mismo tamaño y vacía">＋ Planta arriba</button>
+      <button className="btn" onClick={() => addFloor(map.id, 1)} title="Añade una planta encima, del mismo tamaño y vacía">＋ Arriba</button>
       <button className="btn" onClick={() => addFloor(map.id, -1)} title="Añade un sótano debajo">＋ Sótano</button>
     </div>
   );

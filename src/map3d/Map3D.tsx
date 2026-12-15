@@ -115,7 +115,8 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const clearGroup = (g: THREE.Group) => { for (const c of [...g.children]) { g.remove(c); disposeObj(c); } };
 
   const frameCamera = (cols: number, rows: number) => {
-    const d = Math.max(cols, rows) * 1.12;
+    // Encuadre según la forma de la ventana: un mapa ancho en un panel estrecho necesita más distancia para verse entero.
+    const d = Math.max((cols * 1.5) / Math.max(0.6, camera.aspect), rows * 1.15) * 1.12;
     controls.target.set(cols / 2, 0, rows / 2);
     camera.position.set(cols / 2, d * Math.sin(0.9), rows / 2 + d * Math.cos(0.9));
     controls.minDistance = 4; controls.maxDistance = Math.max(cols, rows) * 2.2;
