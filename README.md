@@ -216,3 +216,24 @@ Se eligen en «＋ Mapa → Nuevo mapa editable». Cada uno es un mapa de terren
 - **Editor:** con la herramienta «Muro» eliges entre **Muro** (ladrillo) y **Roca**.
 - **Cuevas:** la cueva generada y el ejemplo de la cueva (al convertirlo en editable) se rodean de roca. Mazmorra, castillo, templo y taberna siguen con muro de ladrillo.
 - **Archivos:** la roca viaja en la exportación como cualquier otro material.
+
+## Mostrar en otro dispositivo
+
+La pantalla de jugadores puede estar en **otro aparato** (una tele con navegador, otro portátil, un móvil). Va por WebRTC, de dispositivo a dispositivo: los datos de la batalla no pasan por ningún servidor.
+
+**Cómo se usa**
+1. En el DM: «Jugadores → Mostrar en otro dispositivo».
+2. Elige una de las dos formas de conectar:
+   - **Con código corto** (necesita estar conectado a la web con «🔗 Web»): el DM ve un código de 8 caracteres y un QR. En el otro aparato se abre `?view=players` (o se escanea el QR), se escribe el código y listo. El código caduca a los 10 minutos y sirve una sola vez.
+   - **Copiando códigos** (no necesita la web): el DM copia un código largo al otro aparato, este devuelve otro código de respuesta y el DM lo pega.
+3. Se pueden conectar varios aparatos a la vez. «Quitar» corta uno.
+
+**Qué recibe el otro aparato:** el mapa, las fichas, la niebla, las puertas, la iniciativa, el modo de pantalla (mapa, narración, pausa) y la cámara 3D, en directo. Las imágenes de mapas y retratos se las pide al DM cuando las necesita.
+
+**Qué no recibe nunca:** los PV de los enemigos (se envían como 1/1), las condiciones ocultas, el nombre ni el retrato de lo que está oculto, los objetos ocultos, el vínculo con la web, el registro ni las escenas. El otro aparato es de solo lectura y no guarda nada.
+
+**Misma red o redes distintas:** en la misma wifi funciona sin más. Entre redes distintas hay que marcar «Usar servidor STUN» en **los dos** aparatos; con algunos routers estrictos puede no conectar (no hay servidor TURN).
+
+**Despliegue en la web (solo para el código corto):** `php artisan migrate` y añadir el origen de la app a `CORS_ALLOWED_ORIGINS`. Por la web solo pasa la oferta de conexión, no la batalla.
+
+**Limitaciones:** si se corta la conexión, la pantalla avisa y hay que emparejar de nuevo con un código nuevo. No está probado con una tele ni una tablet reales, y el emparejamiento por código corto no está probado en un navegador contra la web real.

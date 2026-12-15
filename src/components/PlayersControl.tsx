@@ -1,7 +1,9 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useLink, useScreen, syncSupported, type ScreenMode } from "../sync";
 import { playersUrl } from "../view";
 import { Icon } from "./Icon";
+import { RemoteDialog } from "./RemoteDialog";
+import { useDevices } from "../remote/host";
 
 const MODES: { id: ScreenMode; label: string; icon: string; hint: string }[] = [
   { id: "live", label: "Mapa", icon: "map", hint: "Los jugadores ven el mapa, el orden de iniciativa y el título de la escena." },
@@ -14,14 +16,17 @@ export function PlayersControl() {
   const peers = useLink((s) => s.peers);
   const { mode, setMode } = useScreen();
   const win = useRef<Window | null>(null);
+  const [remote, setRemote] = useState(false);
+  const nRemote = useDevices((s) => s.devices.filter((d) => d.state === "connected").length);
   const open = () => {
     // Una ventana con nombre fijo: si ya está abierta, se reutiliza en vez de duplicarla.
     win.current = window.open(playersUrl(), "dfd-players", "popup,width=1280,height=720");
     win.current?.focus();
   };
   return (
+    <>
     <details className="players-ctl">
-      <summary className="btn" title="Pantalla que ven los jugadores"><Icon n="monitor" /> Jugadores <span className={`dot ${peers ? "on" : ""}`} aria-label={peers ? "conectada" : "sin conexión"} /></summary>
+      <summary className="btn" title="Pantalla que ven los jugadores"><Icon n="monitor" /> Jugadores <span className={`dot ${peers || nRemote > 0 ? "on" : ""}`} aria-label={peers || nRemote > 0 ? "conectada" : "sin conexión"} /></summary>
       <div className="players-pop">
         <p className="hint">
           {!syncSupported
@@ -29,6 +34,7 @@ export function PlayersControl() {
             : peers ? "Pantalla de jugadores conectada: ve en vivo lo que haces." : "Abre la pantalla de jugadores y arrástrala a la tele o al proyector (mejor en pantalla completa con F11)."}
         </p>
         <button className="btn btn-primary" onClick={open} disabled={!syncSupported}>{peers ? "Traer al frente" : "Abrir pantalla de jugadores"}</button>
+        <button type="button" className="btn" onClick={() => setRemote(true)}><Icon n="link" /> Mostrar en otro dispositivo{nRemote > 0 ? ` (${nRemote})` : ""}</button>
         <div className="seg" role="group" aria-label="Qué ven los jugadores">
           {MODES.map((m) => <button key={m.id} className="chip" aria-pressed={mode === m.id} title={m.hint} onClick={() => setMode(m.id)}><Icon n={m.icon} size={16} /> {m.label}</button>)}
         </div>
@@ -36,5 +42,7 @@ export function PlayersControl() {
         <p className="hint small">La cámara 3D del mapa también se comparte: lo que mueves tú lo ven ellos. Si el navegador bloquea la ventana, permite las ventanas emergentes para este sitio.</p>
       </div>
     </details>
+    {remote && <RemoteDialog onClose={() => setRemote(false)} />}
+    </>
   );
 }

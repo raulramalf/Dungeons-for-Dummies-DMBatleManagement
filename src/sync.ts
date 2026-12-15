@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { useBattle } from "./state/store";
 import { isPlayerView } from "./view";
+import { broadcast, hasRemote, hostHooks } from "./remote/host";
 
 /**
  * Sincronización entre la consola del DM y la ventana de jugadores (misma app, mismo navegador y mismo origen) con
@@ -20,7 +21,7 @@ const ch = supported ? new BroadcastChannel(CHANNEL) : null;
 /** Qué enseña la pantalla de jugadores (lo decide el DM). */
 export const useScreen = create<{ mode: ScreenMode; setMode: (m: ScreenMode) => void }>((set) => ({
   mode: "live",
-  setMode: (mode) => { set({ mode }); ch?.postMessage({ type: "mode", mode }); },
+  setMode: (mode) => { set({ mode }); ch?.postMessage({ type: "mode", mode }); broadcast({ t: "mode", mode }); },
 }));
 
 /** Cuántos segundos hace que una ventana de jugadores avisó (0 = ninguna conectada). */
@@ -32,7 +33,12 @@ const camListeners = new Set<Listener>();
 let lastCam: Cam | null = null;
 export const camBus = {
   /** DM: la cámara cambió. */
-  send(c: Cam) { lastCam = c; if (!isPlayerView && useLink.getState().peers) ch?.postMessage({ type: "cam", cam: c }); },
+  send(c: Cam) {
+    lastCam = c;
+    if (isPlayerView) return;
+    if (useLink.getState().peers) ch?.postMessage({ type: "cam", cam: c });
+    if (hasRemote()) broadcast({ t: "cam", cam: c });
+  },
   /** Jugadores: recibir la cámara del DM (se entrega la última al suscribirse). */
   subscribe(l: Listener) { camListeners.add(l); if (lastCam) l(lastCam); return () => { camListeners.delete(l); }; },
 };
@@ -47,8 +53,15 @@ function snapshot() {
   return out;
 }
 
+/** Mensajes sueltos de un DM remoto (modo de pantalla y cámara); el estado de la batalla lo trata `remote/viewer.ts`. */
+export function applyRemote(m: Record<string, unknown>) {
+  if (m.t === "mode" && (m.mode === "live" || m.mode === "narration" || m.mode === "blank")) useScreen.setState({ mode: m.mode });
+  else if (m.t === "cam" && m.cam && typeof m.cam === "object") { lastCam = m.cam as Cam; camListeners.forEach((l) => l(m.cam as Cam)); }
+}
+
 let started = false;
 export function startSync() {
+  hostHooks.mode = () => useScreen.getState().mode; hostHooks.cam = () => lastCam;
   if (started || !ch) return;
   started = true;
   if (isPlayerView) {

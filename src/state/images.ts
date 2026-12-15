@@ -7,7 +7,14 @@ export async function saveImage(file: Blob, prefix = "map"): Promise<string> {
   return key;
 }
 
-export const loadImage = (key: string) => get<Blob>(key);
+/** Otro dispositivo que mira la batalla no tiene las imágenes: las pide al DM. Solo se rellena en ese caso. */
+let remoteSource: ((key: string) => Promise<Blob | undefined>) | null = null;
+export const setRemoteImageSource = (f: typeof remoteSource) => { remoteSource = f; };
+
+export async function loadImage(key: string): Promise<Blob | undefined> {
+  const local = await get<Blob>(key);
+  return local ?? (remoteSource ? remoteSource(key) : undefined);
+}
 export const deleteImage = (key: string) => del(key);
 
 export function imageSize(blob: Blob): Promise<{ width: number; height: number }> {

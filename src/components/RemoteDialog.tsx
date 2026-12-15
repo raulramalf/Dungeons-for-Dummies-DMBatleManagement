@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
+import { ApiError } from "../api/client";
+import { createPairing, isConnected, pairingAnswer, useWeb } from "../api/connection";
+import { dropDevice, startPairing, useDevices } from "../remote/host";
+import { joinLink } from "../remote/protocol";
+import { rtcSupported } from "../remote/rtc";
+import { Icon } from "./Icon";
+
+type Pending = { id: number; offer: string; finish(answer: string): Promise<void>; cancel(): void };
+const errText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : "Ocurrió un error inesperado.");
+
+/** Conectar otro dispositivo (la tele, un portátil) a esta consola: con un código corto o copiando códigos a mano. */
+export function RemoteDialog({ onClose }: { onClose: () => void }) {
+  const dlg = useRef<HTMLDialogElement>(null);
+  const web = useWeb();
+  const online = isConnected(web);
+  const devices = useDevices((s) => s.devices);
+  const [stun, setStun] = useState(() => localStorage.getItem("dfd-stun") === "1");
+  const [mode, setMode] = useState<"code" | "manual">(online ? "code" : "manual");
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [code, setCode] = useState<{ value: string; link: string; qr: string; left: number } | null>(null);
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const alive = useRef(true);
+
+  useEffect(() => { dlg.current?.showModal(); alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { localStorage.setItem("dfd-stun", stun ? "1" : "0"); }, [stun]);
+  useEffect(() => { if (!online && mode === "code") setMode("manual"); }, [online, mode]);
+
+  const reset = () => { pending?.cancel(); setPending(null); setCode(null); setAnswer(""); setMsg(null); };
+  // Si se cierra el diálogo con un intento a medias, se descarta (los dispositivos ya conectados siguen).
+  const pendingRef = useRef<Pending | null>(null);
+  pendingRef.current = pending;
+  useEffect(() => () => { const p = pendingRef.current; if (p && useDevices.getState().devices.find((d) => d.id === p.id)?.state === "waiting") p.cancel(); }, []);
+
+  // Con código de la web: se espera a que el otro dispositivo deje su respuesta.
+  useEffect(() => {
+    if (!pending || !code) return;
+    let stop = false;
+    const tick = async () => {
+      let left = code.left;
+      while (!stop && alive.current && left > 0) {
+        await new Promise((r) => setTimeout(r, 1500)); left -= 1.5;
+        if (stop) return;
+        try {
+          const a = await pairingAnswer(code.value);
+          if (a) { await pending.finish(a); if (!stop) { setMsg({ kind: "ok", text: "Dispositivo conectando…" }); setCode(null); setPending(null); } return; }
+        } catch (e) { if (!stop) { setMsg({ kind: "error", text: errText(e) }); setCode(null); } return; }
+      }
+      if (!stop) { setMsg({ kind: "error", text: "El código caducó. Crea uno nuevo." }); setCode(null); }
+    };
+    void tick();
+    return () => { stop = true; };
+  }, [pending, code]);
+
+  const create = async () => {
+    reset(); setBusy(true);
+    try {
+      const p = await startPairing(stun); setPending(p);
+      if (mode === "code") {
+        const c = await createPairing(p.offer);
+        const link = joinLink(location.href, c.baseUrl, c.code);
+        const qr = await QRCode.toDataURL(link, { margin: 1, width: 220, errorCorrectionLevel: "M" });
+        setCode({ value: c.code, link, qr, left: c.expiresIn });
+      }
+    } catch (e) { setPending((p) => { p?.cancel(); return null; }); setMsg({ kind: "error", text: errText(e) }); }
+    finally { setBusy(false); }
+  };
+  const connectManual = async () => {
+    if (!pending) return; setBusy(true); setMsg(null);
+    try { await pending.finish(answer); setMsg({ kind: "ok", text: "Conectando…" }); setPending(null); setAnswer(""); }
+    catch (e) { setMsg({ kind: "error", text: errText(e) }); }
+    finally { setBusy(false); }
+  };
+  const copy = async (text: string) => { try { await navigator.clipboard.writeText(text); setMsg({ kind: "ok", text: "Copiado." }); } catch { setMsg({ kind: "error", text: "No se pudo copiar: selecciona el texto y cópialo a mano." }); } };
+
+  return (
+    <dialog ref={dlg} className="data-dialog web-dialog remote-dialog" onClose={onClose} onClick={(e) => { if (e.target === dlg.current) dlg.current?.close(); }}>
+      <div className="dialog-body">
+        <header className="dialog-head">
+          <h2 className="panel-title">Mostrar en otro dispositivo</h2>
+          <button type="button" className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar"><Icon n="close" /></button>
+        </header>
+        {!rtcSupported && <p role="alert" className="error">Este navegador no admite conexiones entre dispositivos.</p>}
+        <p className="hint">La tele o el portátil abren esta misma app como «pantalla de jugadores». Los datos van directos de un dispositivo a otro; no pasan por ningún servidor. Los jugadores no reciben los PG ni la CA de los enemigos, ni los objetos ocultos.</p>
+
+        {devices.length > 0 && (
+          <ul className="devices" aria-label="Dispositivos">
+            {devices.map((d) => (
+              <li key={d.id}><span className={`dot ${d.state === "connected" ? "on" : ""}`} aria-hidden /> <strong>{d.label}</strong> <small>{d.state === "connected" ? "conectado" : "esperando…"}</small>
+                <button type="button" className="btn" onClick={() => { if (pending?.id === d.id) reset(); else dropDevice(d.id); }}>Quitar</button></li>
+            ))}
+          </ul>
+        )}
+
+        <div className="seg" role="group" aria-label="Cómo conectar">
+          <button type="button" className="chip" aria-pressed={mode === "code"} disabled={!online} onClick={() => { reset(); setMode("code"); }} title={online ? "" : "Conecta con la web (Menú → Web) para usar códigos cortos"}>Con código corto</button>
+          <button type="button" className="chip" aria-pressed={mode === "manual"} onClick={() => { reset(); setMode("manual"); }}>Copiando códigos</button>
+        </div>
+        {!online && <p className="hint small">Para los códigos cortos hay que conectar con la web (Menú → Web). Sin ella, copia los códigos a mano.</p>}
+        <label className="toggle"><input type="checkbox" checked={stun} onChange={(e) => setStun(e.target.checked)} /> Conectar desde otra red <small>(usa un servidor público de Google solo para descubrir la dirección; actívalo también en el otro dispositivo)</small></label>
+
+        {!pending && <button type="button" className="btn btn-primary" onClick={create} disabled={busy || !rtcSupported}>{busy ? "Preparando…" : mode === "code" ? "Crear código" : "Crear código de conexión"}</button>}
+
+        {pending && mode === "code" && code && (
+          <div className="remote-code">
+            <p className="hint">En el otro dispositivo, abre la app en <em>modo jugadores</em> y escribe este código (válido 10 minutos, un solo uso), o escanea el QR:</p>
+            <div className="code-row"><strong className="code-big" aria-label={`Código ${code.value.split("").join(" ")}`}>{code.value}</strong><img src={code.qr} width={160} height={160} alt="QR para unirse" /></div>
+            <div className="code-actions">
+              <button type="button" className="btn" onClick={() => copy(code.value)}>Copiar código</button>
+              <button type="button" className="btn" onClick={() => copy(code.link)}>Copiar enlace</button>
+              <button type="button" className="btn" onClick={reset}>Cancelar</button>
+            </div>
+            <p className="hint small">Esperando al otro dispositivo…</p>
+          </div>
+        )}
+
+        {pending && mode === "manual" && (
+          <div className="remote-code">
+            <p className="hint"><strong>1.</strong> Copia este código y pégalo en el otro dispositivo (abre la app con «modo jugadores» → «Copiando códigos»):</p>
+            <textarea readOnly rows={4} value={pending.offer} onFocus={(e) => e.currentTarget.select()} aria-label="Código de conexión" />
+            <button type="button" className="btn" onClick={() => copy(pending.offer)}>Copiar</button>
+            <p className="hint"><strong>2.</strong> Pega aquí el código de respuesta que te da el otro dispositivo:</p>
+            <textarea rows={3} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Código de respuesta" aria-label="Código de respuesta" />
+            <div className="code-actions">
+              <button type="button" className="btn btn-primary" onClick={connectManual} disabled={busy || !answer.trim()}>Conectar</button>
+              <button type="button" className="btn" onClick={reset}>Cancelar</button>
+            </div>
+          </div>
+        )}
+        {msg && <p role={msg.kind === "error" ? "alert" : "status"} className={msg.kind === "error" ? "error" : "ok-msg"}>{msg.text}</p>}
+      </div>
+    </dialog>
+  );
+}

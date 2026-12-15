@@ -101,3 +101,18 @@ export const pushHp = (campaignId: number, personajes: { id: number; pg_actuales
     const sinFicha = Array.isArray(d?.sin_ficha) ? (d.sin_ficha as unknown[]).map(Number).filter(Boolean) : [];
     return { cambios, sinFicha };
   });
+
+/** DM: crea un código de emparejamiento con la oferta de conexión; el otro dispositivo lo teclea para unirse. */
+export const createPairing = (offer: string) =>
+  authed(async (b, t) => {
+    const d = (await request(b, "/pair", { method: "POST", token: t, body: { offer } })) as { code?: unknown; expires_in?: unknown } | null;
+    if (!d || typeof d.code !== "string") throw new ApiError(200, "Respuesta inesperada de la web.");
+    return { code: d.code, expiresIn: Number(d.expires_in) || 600, baseUrl: b };
+  });
+
+/** DM: la respuesta del otro dispositivo, o null si aún no ha llegado. */
+export const pairingAnswer = (code: string): Promise<string | null> =>
+  authed(async (b, t) => {
+    const d = (await request(b, `/pair/${encodeURIComponent(code)}/answer`, { token: t, notFound: "El código caducó. Crea uno nuevo." })) as { answer?: unknown } | null;
+    return typeof d?.answer === "string" ? d.answer : null;
+  });

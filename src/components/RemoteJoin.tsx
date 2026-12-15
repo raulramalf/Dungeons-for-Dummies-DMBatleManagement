@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../api/client";
+import { useWeb } from "../api/connection";
+import { joinWithOffer, leave, useViewer } from "../remote/viewer";
+import { fetchOffer, postAnswer } from "../remote/relay";
+import { parseJoin } from "../remote/protocol";
+import { rtcSupported } from "../remote/rtc";
+
+const errText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : "Ocurrió un error inesperado.");
+const initial = () => parseJoin(location.search);
+
+/** Pantalla de jugadores en otro dispositivo: unirse a la consola del DM con su código. */
+export function RemoteJoin({ onClose }: { onClose?: () => void }) {
+  const status = useViewer((s) => s.status), viewerError = useViewer((s) => s.error);
+  const webBase = useWeb((s) => s.baseUrl);
+  const url = useRef(initial());
+  const [tab, setTab] = useState<"code" | "manual">("code");
+  const [api, setApi] = useState(() => url.current?.api ?? localStorage.getItem("dfd-join-api") ?? webBase ?? "");
+  const [code, setCode] = useState(url.current?.code ?? "");
+  const [stun, setStun] = useState(() => localStorage.getItem("dfd-stun") === "1");
+  const [offer, setOffer] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const auto = useRef(false);
+
+  const joinByCode = async () => {
+    setBusy(true); setErr("");
+    try {
+      localStorage.setItem("dfd-stun", stun ? "1" : "0");
+      const o = await fetchOffer(api, code);
+      const a = await joinWithOffer(o, stun);
+      await postAnswer(api, code, a);
+      localStorage.setItem("dfd-join-api", api.trim());
+    } catch (e) { leave(); setErr(errText(e)); }
+    finally { setBusy(false); }
+  };
+  const joinManual = async () => {
+    setBusy(true); setErr("");
+    try { localStorage.setItem("dfd-stun", stun ? "1" : "0"); setAnswer(await joinWithOffer(offer, stun)); }
+    catch (e) { setErr(errText(e)); }
+    finally { setBusy(false); }
+  };
+  // Enlace con código y dirección (el que da el DM): se conecta solo.
+  useEffect(() => { if (!auto.current && url.current && rtcSupported) { auto.current = true; void joinByCode(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); } catch { setErr("No se pudo copiar: selecciona el texto y cópialo a mano."); } };
+  const connecting = status === "connecting";
+
+  return (
+    <div className="remote-join" role="dialog" aria-label="Conectar con el DM">
+      <h2>Conectar con el DM</h2>
+      {!rtcSupported && <p role="alert" className="error">Este navegador no admite conexiones entre dispositivos.</p>}
+      {status === "lost" && <p role="alert" className="error">{viewerError ?? "Se perdió la conexión con el DM."} Pídele un código nuevo.</p>}
+      {connecting && <p role="status" className="ok-msg">Conectando con el DM…</p>}
+      <div className="seg" role="group" aria-label="Cómo conectar">
+        <button type="button" className="chip" aria-pressed={tab === "code"} onClick={() => setTab("code")}>Con código</button>
+        <button type="button" className="chip" aria-pressed={tab === "manual"} onClick={() => setTab("manual")}>Copiando códigos</button>
+      </div>
+      {tab === "code" ? (
+        <form onSubmit={(e) => { e.preventDefault(); void joinByCode(); }}>
+          <label>Dirección de la web del DM<input type="text" inputMode="url" autoComplete="off" value={api} onChange={(e) => setApi(e.target.value)} placeholder="https://tu-web.com" /></label>
+          <label>Código<input className="code-input" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCD2345" /></label>
+          <button className="btn btn-primary" disabled={busy || !rtcSupported || !api.trim() || !code.trim()}>{busy ? "Conectando…" : "Conectar"}</button>
+        </form>
+      ) : (
+        <div>
+          <p className="hint"><strong>1.</strong> Pega el código que te da el DM:</p>
+          <textarea rows={4} value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Código del DM" aria-label="Código del DM" />
+          <button type="button" className="btn btn-primary" onClick={joinManual} disabled={busy || !rtcSupported || !offer.trim()}>{busy ? "Preparando…" : "Generar respuesta"}</button>
+          {answer && (<>
+            <p className="hint"><strong>2.</strong> Copia esta respuesta y pégala en la consola del DM:</p>
+            <textarea readOnly rows={4} value={answer} onFocus={(e) => e.currentTarget.select()} aria-label="Código de respuesta" />
+            <button type="button" className="btn" onClick={() => copy(answer)}>Copiar respuesta</button>
+          </>)}
+        </div>
+      )}
+      <label className="toggle"><input type="checkbox" checked={stun} onChange={(e) => setStun(e.target.checked)} /> Conectar desde otra red <small>(actívalo también en la consola del DM)</small></label>
+      {err && <p role="alert" className="error">{err}</p>}
+      {onClose && <button type="button" className="btn" onClick={onClose}>Cerrar</button>}
+    </div>
+  );
+}

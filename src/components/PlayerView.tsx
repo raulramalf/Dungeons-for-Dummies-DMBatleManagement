@@ -1,20 +1,28 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useBattle } from "../state/store";
 import { useScreen } from "../sync";
 import { MapPanel } from "./MapPanel";
 import { Portrait } from "./Portrait";
 import { Icon } from "./Icon";
+import { RemoteJoin } from "./RemoteJoin";
+import { useViewer } from "../remote/viewer";
+import { parseJoin } from "../remote/protocol";
 
 /** Lo que ven los jugadores: solo lectura, sin herramientas, siguiendo en vivo la consola del DM. */
 export function PlayerView() {
   const { combatants, turnIndex, started, round, narration, maps, activeMapId } = useBattle();
   const mode = useScreen((s) => s.mode);
   const hasMap = maps.some((m) => m.id === activeMapId);
+  const status = useViewer((s) => s.status);
+  const [joining, setJoining] = useState(() => parseJoin(location.search) !== null);
+  const showJoin = status !== "connected" && (joining || status === "lost" || status === "connecting");
   useEffect(() => { document.title = "Dungeons for Dummies · Jugadores"; }, []);
   const order = started ? combatants : [];
 
   return (
     <div className="app players">
+      {showJoin && <RemoteJoin onClose={status === "connecting" ? undefined : () => setJoining(false)} />}
+      {status !== "connected" && !hasMap && !showJoin && <button type="button" className="btn remote-open" onClick={() => setJoining(true)}>Conectar con otro dispositivo</button>}
       {mode === "blank" && <div className="players-blank" aria-label="Pantalla en pausa"><span><Icon n="d20" size={72} /></span></div>}
       {mode === "live" && (
         <>

@@ -2,7 +2,7 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-interface Options { method?: "GET" | "POST" | "PUT"; token?: string | null; body?: unknown; timeoutMs?: number }
+interface Options { method?: "GET" | "POST" | "PUT"; token?: string | null; body?: unknown; timeoutMs?: number; /** Mensaje propio para un 404 (cuando «no encontrado» no habla de campañas). */ notFound?: string }
 
 const TIMEOUT = 20_000;
 
@@ -40,7 +40,7 @@ export async function request(baseUrl: string, path: string, opts: Options = {})
     ? (data as { message: string }).message : "";
   switch (res.status) {
     case 401: throw new ApiError(401, msg || "La sesión con la web ha caducado. Vuelve a conectar.");
-    case 404: throw new ApiError(404, "No se encontró en la web (¿es tu campaña?).");
+    case 404: throw new ApiError(404, opts.notFound ?? "No se encontró en la web (¿es tu campaña?).");
     case 422: throw new ApiError(422, firstValidationError(data) || msg || "La web rechazó los datos.");
     case 429: throw new ApiError(429, "Demasiados intentos. Espera un minuto.");
     default: throw new ApiError(res.status, res.status >= 500 ? "La web tuvo un error. Inténtalo más tarde." : msg || `Error ${res.status}.`);
