@@ -354,3 +354,14 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .app.map-only .map3d { height: calc(100vh - 12rem); min-height: 380px; }
 .map-only-exit { position: fixed; top: .6rem; right: .6rem; z-index: 50; opacity: .85; }
 .map-only-exit:hover, .map-only-exit:focus-visible { opacity: 1; }
+.feature.selected { outline: 3px solid var(--c-oro-claro, #f0d98a); outline-offset: 2px; box-shadow: 0 0 12px rgba(240,217,138,.7); }
+.board.tool-feature { cursor: cell; }
+.feature-bar input[type="text"] { min-width: 12rem; }
+/* Barra de salas y objetos plegable + panel flotante del objeto seleccionado (no empuja el mapa) */
+.rooms-bar { display: block; padding: 0; }
+.rooms-sum { cursor: pointer; padding: .45rem .7rem; font-family: var(--f-titulo, inherit); letter-spacing: .04em; min-height: 2.4rem; display: flex; align-items: center; gap: .4rem; }
+.rooms-body { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: 0 .6rem .55rem; }
+.map-body { position: relative; }
+.feature-float { position: absolute; left: .5rem; top: .5rem; z-index: 6; max-width: calc(100% - 17rem); display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem;
+  padding: .5rem .6rem; background: rgba(15,6,9,.9); border: 1px solid var(--c-oro, #d9b13b); border-radius: 10px; backdrop-filter: blur(3px); }
+.feature-float input[type="text"] { min-width: 9rem; }

@@ -7,13 +7,14 @@ import {
 } from "../state/geometry";
 import { Portrait } from "./Portrait";
 import { DefaultMapsDialog } from "./DefaultMapsDialog";
-import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Feature, type FeatureKind, type Room } from "../state/defaultMaps";
+import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Room } from "../state/defaultMaps";
+import { FEATURE_ICON, FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURE_LEN, defaultFeatureName, featureAt, hasLength, mapFeatures, placeRect } from "../state/features";
 import type { WallMode } from "../map3d/Map3D";
-import type { Combatant, MapDef, Shape, Template, Token } from "../state/types";
+import type { Combatant, Feature, FeatureKind, MapDef, Shape, Template, Token } from "../state/types";
 
 const Map3D = lazy(() => import("../map3d/Map3D"));
 
-type Tool = "move" | "reveal" | "hide" | "measure" | "area";
+type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature";
 
 const SHAPE_LABEL: Record<Shape, string> = { sphere: "Esfera", cone: "Cono", line: "Línea", cube: "Cubo" };
 const SIZE_LABEL: Record<Shape, string> = { sphere: "Radio", cone: "Largo", line: "Largo", cube: "Lado" };
@@ -45,7 +46,7 @@ function useMapImage(key: string | null) {
  */
 export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const { maps, activeMapId, tokens, combatants, turnIndex,
-    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setRoomVisible, toggleFeature,
+    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setRoomVisible, toggleFeature, addFeature, updateFeature, removeFeature, clearFeatures,
     addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle();
   const map = maps.find((m) => m.id === activeMapId) ?? null;
   const imageUrl = useMapImage(map?.imageKey ?? null);
@@ -55,6 +56,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const [playerView, setPlayerView] = useState(false);
   const [draft, setDraft] = useState<Draft>(DEFAULT_DRAFT);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [featDraft, setFeatDraft] = useState<{ kind: FeatureKind; name: string; len: number; vertical: boolean }>({ kind: "door", name: "", len: 2, vertical: false });
+  const [selFeature, setSelFeature] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [view, setView] = useState<"3d" | "2d">(() => (localStorage.getItem("dfd-map-view") === "2d" ? "2d" : "3d"));
@@ -88,6 +91,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const mapTokens = tokens.filter((t) => t.mapId === map?.id);
   const mapTemplates = templates.filter((t) => t.mapId === map?.id);
   const selected = mapTemplates.find((t) => t.id === selectedId) ?? null;
+  const selFeatureObj = map?.features?.find((f) => f.id === selFeature) ?? null;
   // Combatientes cuya ficha tiene el centro dentro del área seleccionada.
   const affected = selected && map
     ? mapTokens
@@ -100,12 +104,20 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
 
   // Con la niebla desactivada no tiene sentido pintar: vuelve a «mover».
   const fogOn = !!map?.fogEnabled;
+  useEffect(() => { setSelFeature(null); }, [map?.id, tool]);
   const effectiveTool: Tool = presenting || (!fogOn && (tool === "reveal" || tool === "hide")) ? "move" : tool;
+
+  const onAddFeature = (px: number, py: number): string | null => {
+    if (!map) return null;
+    const r = placeRect(featDraft.kind, px, py, featDraft.len, featDraft.vertical, map.cols, map.rows);
+    return addFeature(map.id, { kind: featDraft.kind, name: featDraft.name.trim() || defaultFeatureName(featDraft.kind, mapFeatures(map)), ...r });
+  };
 
   const TOOLS: { id: Tool; label: string; needsFog?: boolean }[] = [
     { id: "move", label: "✋ Mover" },
     { id: "measure", label: "📏 Medir" },
     { id: "area", label: "✦ Áreas" },
+    { id: "feature", label: "🚪 Objetos" },
     { id: "reveal", label: "☀ Revelar", needsFog: true },
     { id: "hide", label: "☁ Ocultar", needsFog: true },
   ];
@@ -135,7 +147,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
       {samples && <DefaultMapsDialog onClose={() => setSamples(false)} />}
       {!gl && !presenting && <p className="hint">Este dispositivo no admite 3D (WebGL): se usa el mapa 2D.</p>}
       {error && !presenting && <p role="alert" className="error">{error}</p>}
-      {!presenting && map?.sample && (
+      {!presenting && map && (map.sample || (map.features?.length ?? 0) > 0) && (
         <RoomsBar map={map} view3d={view === "3d" && gl} walls={walls} onWalls={chooseWalls} onFeature={(id) => toggleFeature(map.id, id)}
           onToggle={(r, visible) => setRoomVisible(map.id, r.cells.map(([x, y]) => `${x},${y}`), visible)} />
       )}
@@ -240,6 +252,46 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             </div>
           )}
 
+          {effectiveTool === "feature" && (
+            <div className="area-bar feature-bar">
+              <p className="hint">
+                Elige qué colocar y toca el mapa. Toca un objeto tuyo para seleccionarlo y arrástralo para moverlo. Para abrirlo o cerrarlo,
+                usa los botones de «Puertas y objetos» o la herramienta «Mover».
+              </p>
+              <div className="chips" role="group" aria-label="Tipo de objeto">
+                {FEATURE_KINDS.map((k) => (
+                  <button key={k} className="chip" aria-pressed={featDraft.kind === k} onClick={() => setFeatDraft({ ...featDraft, kind: k })}>
+                    {FEATURE_ICON[k]} {FEATURE_LABEL[k]}
+                  </button>
+                ))}
+              </div>
+              <div className="area-custom">
+                <label className="toggle">Nombre
+                  <input type="text" maxLength={40} placeholder={defaultFeatureName(featDraft.kind, mapFeatures(map))} value={featDraft.name} onChange={(e) => setFeatDraft({ ...featDraft, name: e.target.value })} />
+                </label>
+                {hasLength(featDraft.kind) && (
+                  <>
+                    <label className="toggle">Largo
+                      <input className="num" type="number" min={1} max={MAX_FEATURE_LEN} value={featDraft.len} onChange={(e) => setFeatDraft({ ...featDraft, len: Math.min(MAX_FEATURE_LEN, Math.max(1, Number(e.target.value) || 1)) })} />
+                      casillas
+                    </label>
+                    <label className="toggle">Dirección
+                      <select value={featDraft.vertical ? "v" : "h"} onChange={(e) => setFeatDraft({ ...featDraft, vertical: e.target.value === "v" })}>
+                        <option value="h">Horizontal ↔</option>
+                        <option value="v">Vertical ↕</option>
+                      </select>
+                    </label>
+                  </>
+                )}
+                {(map.features?.length ?? 0) > 0 && (
+                  <button className="btn btn-danger" onClick={() => { if (confirm(`¿Quitar los ${map.features!.length} objetos que has colocado en este mapa?`)) { clearFeatures(map.id); setSelFeature(null); } }}>
+                    Quitar todos los míos ({map.features!.length})
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           <details className="map-settings">
             <summary>Ajustes del mapa</summary>
             <div className="map-toolbar">
@@ -277,6 +329,29 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
         presenting ? null : <p className="empty">Sube una imagen de mapa o crea un tablero vacío para empezar a colocar fichas.</p>
       ) : (
         <div className={`map-body${presenting ? " solo" : ""}`}>
+          {selFeatureObj && effectiveTool === "feature" && (
+            <div className="area-selected feature-float">
+                  <strong>{FEATURE_ICON[selFeatureObj.kind]} {FEATURE_LABEL[selFeatureObj.kind]}</strong>
+                  <label className="toggle">Nombre
+                    <input key={selFeatureObj.id} type="text" maxLength={40} defaultValue={selFeatureObj.name}
+                      onBlur={(e) => updateFeature(map.id, selFeatureObj.id, { name: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                  </label>
+                  {hasLength(selFeatureObj.kind) && (
+                    <>
+                      <label className="toggle">Largo
+                        <input className="num" type="number" min={1} max={MAX_FEATURE_LEN} value={Math.max(selFeatureObj.w, selFeatureObj.h)}
+                          onChange={(e) => { const L = Math.min(MAX_FEATURE_LEN, Math.max(1, Number(e.target.value) || 1)); updateFeature(map.id, selFeatureObj.id, selFeatureObj.h > selFeatureObj.w ? { h: L } : { w: L }); }} />
+                      </label>
+                      <button className="btn" onClick={() => { const L = Math.max(selFeatureObj.w, selFeatureObj.h); updateFeature(map.id, selFeatureObj.id, selFeatureObj.h > selFeatureObj.w ? { w: L, h: 1 } : { w: 1, h: L }); }}>
+                        ⟳ Girar
+                      </button>
+                    </>
+                  )}
+                  <button className="btn" onClick={() => toggleFeature(map.id, selFeatureObj.id)}>{(map.open ?? []).includes(selFeatureObj.id) ? "Cerrar" : "Abrir"}</button>
+                  <button className="btn btn-danger" onClick={() => { removeFeature(map.id, selFeatureObj.id); setSelFeature(null); }}>Quitar</button>
+                </div>
+          )}
           {view === "3d" && gl ? (
             <Suspense fallback={<p className="empty">Cargando mapa 3D…</p>}>
               <Map3D
@@ -286,6 +361,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                 onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
                 onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
                 onToggleFeature={(id) => toggleFeature(map.id, id)} onUnavailable={() => setGl(false)}
+                selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
+                onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)}
               />
             </Suspense>
           ) : <MapBoard
@@ -296,6 +373,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             onUpdateTemplate={updateTemplate}
             onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
             onToggleFeature={(id) => toggleFeature(map.id, id)}
+            selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
+            onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)}
           />}
           {!presenting && <aside className="map-tray">
             <p className="eyebrow">Colocar en el mapa</p>
@@ -345,17 +424,22 @@ interface BoardProps {
   onMove: (id: string, x: number, y: number) => void;
   onPaint: (cx: number, cy: number, reveal: boolean) => void;
   onToggleFeature: (id: string) => void;
+  selectedFeatureId: string | null;
+  onSelectFeature: (id: string | null) => void;
+  onAddFeature: (px: number, py: number) => string | null;
+  onUpdateFeature: (id: string, patch: { x: number; y: number }) => void;
 }
 
 function MapBoard({
   map, imageUrl, snap, tool, playerView, hideEnemyHp, tokens, combatants, activeId,
-  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint, onToggleFeature,
+  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint, onToggleFeature, selectedFeatureId, onSelectFeature, onAddFeature, onUpdateFeature,
 }: BoardProps) {
   const boardRef = useRef<HTMLDivElement>(null);
   const fogRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const [ruler, setRuler] = useState<{ a: Cell; b: Cell } | null>(null);
   const painting = useRef<string | null>(null); // última casilla pintada, para no repetir
+  const [fdrag, setFdrag] = useState<{ id: string; dx: number; dy: number; x: number; y: number } | null>(null);
   const [tdrag, setTdrag] = useState<{ id: string; mode: "move" | "rotate"; dx: number; dy: number; x: number; y: number; angle: number } | null>(null);
 
   // Cambiar de herramienta o de mapa limpia la regla.
@@ -466,10 +550,21 @@ function MapBoard({
     }
   };
 
+  // --- objetos propios (herramienta «Objetos») ---
+  const featureDown = (e: PointerEvent) => {
+    const { px, py } = cellPt(e);
+    const f = featureAt(map.features ?? [], px, py);
+    if (f) { onSelectFeature(f.id); setFdrag({ id: f.id, dx: f.x - px, dy: f.y - py, x: f.x, y: f.y }); return; }
+    if (selectedFeatureId) { onSelectFeature(null); return; }
+    const id = onAddFeature(px, py);
+    if (id) onSelectFeature(id);
+  };
+
   const boardDown = (e: PointerEvent) => {
     if (tool === "move") return;
     e.currentTarget.setPointerCapture(e.pointerId);
     if (tool === "area") { areaDown(e); return; }
+    if (tool === "feature") { featureDown(e); return; }
     const { x, y } = frac(e);
     const c = cellAt(map, x, y);
     if (tool === "measure") setRuler({ a: c, b: c });
@@ -478,6 +573,7 @@ function MapBoard({
   const boardMove = (e: PointerEvent) => {
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
     if (tool === "area") { areaMove(e); return; }
+    if (tool === "feature") { if (fdrag) { const { px, py } = cellPt(e); setFdrag({ ...fdrag, x: Math.round(px + fdrag.dx), y: Math.round(py + fdrag.dy) }); } return; }
     if (tool === "measure") {
       const { x, y } = frac(e);
       setRuler((r) => (r ? { a: r.a, b: cellAt(map, x, y) } : r));
@@ -486,6 +582,7 @@ function MapBoard({
   const boardUp = () => {
     painting.current = null;
     if (tdrag) { onUpdateTemplate(tdrag.id, { x: tdrag.x, y: tdrag.y, angle: tdrag.angle }); setTdrag(null); }
+    if (fdrag) { onUpdateFeature(fdrag.id, { x: fdrag.x, y: fdrag.y }); setFdrag(null); }
   };
 
   const style = {
@@ -495,7 +592,7 @@ function MapBoard({
   } as React.CSSProperties;
 
   const sampleDef = DEFAULT_MAPS.find((d) => d.id === map.sample);
-  const features = sampleDef?.features() ?? [];
+  const features = mapFeatures(map);
   const openIds = new Set(map.open ?? []);
   const hideByFog = playerView && map.fogEnabled;
   const roomCells = sampleDef ? roomCellSet(sampleDef) : null;
@@ -557,8 +654,8 @@ function MapBoard({
         {features.filter(featSeen).map((f) => (
           <button
             key={f.id} type="button"
-            className={`feature feature-${f.kind}${openIds.has(f.id) ? " is-open" : ""}${tool !== "move" ? " passive" : ""}`}
-            style={{ left: `${(f.x / map.cols) * 100}%`, top: `${(f.y / map.rows) * 100}%`, width: `${(f.w / map.cols) * 100}%`, height: `${(f.h / map.rows) * 100}%` }}
+            className={`feature feature-${f.kind}${openIds.has(f.id) ? " is-open" : ""}${tool !== "move" ? " passive" : ""}${f.id === selectedFeatureId ? " selected" : ""}`}
+            style={{ left: `${((fdrag?.id === f.id ? fdrag.x : f.x) / map.cols) * 100}%`, top: `${((fdrag?.id === f.id ? fdrag.y : f.y) / map.rows) * 100}%`, width: `${(f.w / map.cols) * 100}%`, height: `${(f.h / map.rows) * 100}%` }}
             aria-pressed={openIds.has(f.id)} aria-label={`${f.name}: ${openIds.has(f.id) ? "abierta" : "cerrada"}`}
             title={`${f.name} (${openIds.has(f.id) ? "abierta" : "cerrada"}) — toca para ${openIds.has(f.id) ? "cerrar" : "abrir"}`}
             onClick={() => onToggleFeature(f.id)}
@@ -620,8 +717,6 @@ function MapBoard({
 }
 
 /** Forma de una plantilla en su sistema local (origen en 0,0 apuntando a +x), en casillas. */
-const FEATURE_ICON: Record<FeatureKind, string> = { door: "🚪", trapdoor: "🕳", chest: "🧰", gate: "⛓" };
-
 type RoomState = "visible" | "hidden" | "partial";
 function roomState(map: MapDef, room: Room): RoomState {
   if (!map.fogEnabled) return "visible";
@@ -635,13 +730,16 @@ function RoomsBar({ map, view3d, walls, onWalls, onToggle, onFeature }: {
   map: MapDef; view3d: boolean; walls: WallMode; onWalls: (m: WallMode) => void; onToggle: (r: Room, visible: boolean) => void; onFeature: (id: string) => void;
 }) {
   const def = DEFAULT_MAPS.find((d) => d.id === map.sample);
-  const rooms = def?.rooms() ?? [], features = def?.features() ?? [];
+  const rooms = def?.rooms() ?? [], features = mapFeatures(map);
   const open = new Set(map.open ?? []);
+  const [roomsOpen, setRoomsOpen] = useState(() => localStorage.getItem("dfd-rooms-open") !== "0");
   if (rooms.length === 0 && features.length === 0) return null;
   return (
-    <div className="rooms-bar">
-      <span className="eyebrow">Salas</span>
-      <div className="chips" role="group" aria-label="Salas del mapa">
+    <details className="rooms-bar" open={roomsOpen} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setRoomsOpen(o); localStorage.setItem("dfd-rooms-open", o ? "1" : "0"); }}>
+      <summary className="rooms-sum">{[rooms.length ? "Salas" : "", features.length ? "Puertas y objetos" : ""].filter(Boolean).join(" y ")} <small className="num">({rooms.length + features.length})</small></summary>
+      <div className="rooms-body">
+      {rooms.length > 0 && <span className="eyebrow">Salas</span>}
+      {rooms.length > 0 && <div className="chips" role="group" aria-label="Salas del mapa">
         {rooms.map((r) => {
           const st = roomState(map, r);
           return (
@@ -652,7 +750,7 @@ function RoomsBar({ map, view3d, walls, onWalls, onToggle, onFeature }: {
             </button>
           );
         })}
-      </div>
+      </div>}
       {features.length > 0 && (
         <>
           <span className="eyebrow">Puertas y objetos</span>
@@ -675,7 +773,8 @@ function RoomsBar({ map, view3d, walls, onWalls, onToggle, onFeature }: {
           </select>
         </label>
       )}
-    </div>
+      </div>
+    </details>
   );
 }
 

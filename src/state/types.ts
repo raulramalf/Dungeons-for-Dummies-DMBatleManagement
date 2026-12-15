@@ -57,7 +57,13 @@ export interface MapDef {
   sample?: "dungeon" | "forest" | "tavern" | "cave";
   /** Ids de las puertas, trampillas, cofres y rejas del mapa de ejemplo que están abiertos (el resto, cerrados). */
   open?: string[];
+  /** Puertas y objetos colocados por el DM en este mapa (se suman a los del mapa de ejemplo). */
+  features?: Feature[];
 }
+
+/** Objeto que se abre y se cierra: puerta, trampilla, cofre o reja. Rectángulo en casillas (en una puerta o reja, el lado largo es el ancho). */
+export type FeatureKind = "door" | "trapdoor" | "chest" | "gate";
+export interface Feature { id: string; kind: FeatureKind; name: string; x: number; y: number; w: number; h: number }
 
 export type Unit = "m" | "ft";
 export type Diagonal = "simple" | "alterna";

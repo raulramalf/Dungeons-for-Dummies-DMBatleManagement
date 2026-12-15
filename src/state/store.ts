@@ -3,7 +3,8 @@ import { persist } from "zustand/middleware";
 import { brushCells, cellKey } from "./geometry";
 import type { Instance } from "./encounters";
 import type { ImportData } from "./transfer";
-import type { Combatant, LogEntry, MapDef, ModuleId, Narration, Template, Token } from "./types";
+import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
+import type { Combatant, Feature, LogEntry, MapDef, ModuleId, Narration, Template, Token } from "./types";
 
 type Snapshot = Pick<Battle, "combatants" | "turnIndex" | "round">;
 
@@ -46,6 +47,12 @@ interface Actions {
   setRoomVisible(mapId: string, cells: string[], visible: boolean): void;
   /** Abre o cierra una puerta, trampilla, cofre o reja del mapa de ejemplo. */
   toggleFeature(mapId: string, featureId: string): void;
+  /** Coloca un objeto propio (puerta, trampilla, cofre o reja) en el mapa. Devuelve su id, o null si el mapa ya tiene el máximo. */
+  addFeature(mapId: string, f: Omit<Feature, "id">): string | null;
+  /** Cambia nombre, posición o tamaño de un objeto propio (los del mapa de ejemplo no se tocan). */
+  updateFeature(mapId: string, id: string, patch: Partial<Omit<Feature, "id" | "kind">>): void;
+  removeFeature(mapId: string, id: string): void;
+  clearFeatures(mapId: string): void;
   updateMap(id: string, patch: Partial<Omit<MapDef, "id">>): void;
   removeMap(id: string): void;
   setActiveMap(id: string): void;
@@ -233,6 +240,8 @@ export const useBattle = create<BattleStore>()(
               const rows = clampInt(patch.rows ?? m.rows, 4, 80);
               const next = { ...m, ...patch, cols, rows };
               if (patch.cellDist !== undefined) next.cellDist = Math.max(0.1, Number(patch.cellDist) || m.cellDist);
+              // Si cambia la cuadrícula, los objetos propios se ajustan al tablero nuevo.
+              if ((cols !== m.cols || rows !== m.rows) && m.features?.length) next.features = m.features.map((f) => ({ ...f, ...fitRect(f.kind, f.x, f.y, f.w, f.h, cols, rows) }));
               // Si cambia la cuadrícula, descarta las casillas reveladas que quedan fuera.
               if (cols !== m.cols || rows !== m.rows) {
                 next.revealed = m.revealed.filter((k) => {
@@ -293,6 +302,46 @@ export const useBattle = create<BattleStore>()(
               const open = new Set(m.open ?? []);
               if (open.has(featureId)) open.delete(featureId); else open.add(featureId);
               return { ...m, open: [...open] };
+            }),
+          })),
+
+        addFeature: (mapId, f) => {
+          const m = get().maps.find((x) => x.id === mapId);
+          if (!m || (m.features?.length ?? 0) >= MAX_FEATURES || !FEATURE_KINDS.includes(f.kind)) return null;
+          const id = `c-${uid()}`;
+          const feature: Feature = { id, kind: f.kind, name: f.name.trim().slice(0, 40) || FEATURE_LABEL[f.kind], ...fitRect(f.kind, f.x, f.y, f.w, f.h, m.cols, m.rows) };
+          set((s) => ({ maps: s.maps.map((x) => (x.id === mapId ? { ...x, features: [...(x.features ?? []), feature] } : x)) }));
+          return id;
+        },
+
+        updateFeature: (mapId, id, patch) =>
+          set((s) => ({
+            maps: s.maps.map((m) => {
+              if (m.id !== mapId || !m.features?.some((f) => f.id === id)) return m;
+              return {
+                ...m,
+                features: m.features.map((f) => {
+                  if (f.id !== id) return f;
+                  const name = patch.name === undefined ? f.name : patch.name.trim().slice(0, 40) || f.name;
+                  return { ...f, name, ...fitRect(f.kind, patch.x ?? f.x, patch.y ?? f.y, patch.w ?? f.w, patch.h ?? f.h, m.cols, m.rows) };
+                }),
+              };
+            }),
+          })),
+
+        removeFeature: (mapId, id) =>
+          set((s) => ({
+            maps: s.maps.map((m) => (m.id === mapId && m.features?.some((f) => f.id === id)
+              ? { ...m, features: m.features.filter((f) => f.id !== id), open: (m.open ?? []).filter((o) => o !== id) }
+              : m)),
+          })),
+
+        clearFeatures: (mapId) =>
+          set((s) => ({
+            maps: s.maps.map((m) => {
+              if (m.id !== mapId || !m.features?.length) return m;
+              const mine = new Set(m.features.map((f) => f.id));
+              return { ...m, features: [], open: (m.open ?? []).filter((o) => !mine.has(o)) };
             }),
           })),
 

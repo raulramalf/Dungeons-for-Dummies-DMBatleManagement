@@ -3,13 +3,14 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadImage } from "../state/images";
 import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Feature, type WallPiece } from "../state/defaultMaps";
+import { mapFeatures } from "../state/features";
 import { areaInCells, cellAt, distanceCells, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
 import type { Combatant, MapDef, Template, Token } from "../state/types";
 import { areaYaw, snapToCell, toFraction } from "./coords";
 import { getPortrait } from "./portraits";
 import { KIND_COLOR, SPRITE_H, SPRITE_W, drawTokenArt, tokenSignature, type TokenArt } from "./tokenArt";
 
-export type Tool = "move" | "reveal" | "hide" | "measure" | "area";
+export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature";
 /** Muros de los mapas de ejemplo: altos (con volumen), bajos (no tapan las fichas) u ocultos. */
 export type WallMode = "high" | "low" | "off";
 
@@ -24,6 +25,11 @@ export interface Map3DProps {
   onPaint: (cx: number, cy: number, reveal: boolean) => void;
   /** Abre o cierra una puerta, trampilla, cofre o reja. */
   onToggleFeature: (id: string) => void;
+  /** Herramienta «Objetos»: objeto propio seleccionado, y colocar / mover uno (el punto va en casillas, con decimales). */
+  selectedFeatureId: string | null;
+  onSelectFeature: (id: string | null) => void;
+  onAddFeature: (px: number, py: number) => string | null;
+  onUpdateFeature: (id: string, patch: { x: number; y: number }) => void;
   /** WebGL no está disponible: el panel vuelve al mapa 2D. */
   onUnavailable: () => void;
 }
@@ -236,12 +242,25 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     return { f, group: g, p: 0, target: 0, set, b: { x0: f.x - 1, y0: f.y - 1, x1: f.x + f.w + 1, y1: f.y + f.h + 1 } };
   };
 
-  const buildFeatures = (m: MapDef) => {
+  let fdrag: { id: string; dx: number; dy: number; x: number; y: number } | null = null;
+  const buildFeatures = (m: MapDef, selectedId: string | null) => {
     clearGroup(featLayer); featObjs = []; featHits = []; fmats.forEach((x) => x.dispose()); fmats.clear(); featSeen = null;
-    const def = DEFAULT_MAPS.find((d) => d.id === m.sample); if (!def) return;
     const open = new Set(m.open ?? []);
-    for (const f of def.features()) { const o = makeFeature(f); o.target = o.p = open.has(f.id) ? 1 : 0; o.set(o.p); featLayer.add(o.group); featObjs.push(o); }
+    for (const f0 of mapFeatures(m)) {
+      const f = fdrag && fdrag.id === f0.id ? { ...f0, x: fdrag.x, y: fdrag.y } : f0; // mientras se arrastra, sigue al puntero
+      const o = makeFeature(f); o.target = o.p = open.has(f.id) ? 1 : 0; o.set(o.p);
+      if (f.id === selectedId) { // marco dorado alrededor del objeto seleccionado
+        const pts = [[f.x - 0.06, f.y - 0.06], [f.x + f.w + 0.06, f.y - 0.06], [f.x + f.w + 0.06, f.y + f.h + 0.06], [f.x - 0.06, f.y + f.h + 0.06], [f.x - 0.06, f.y - 0.06]].map(([x, y]) => new THREE.Vector3(x, 0.05, y));
+        o.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffe27a })));
+      }
+      featLayer.add(o.group); featObjs.push(o);
+    }
     mark();
+  };
+  const refreshFeatures = (p: Map3DProps) => {
+    const fk = JSON.stringify([p.map.id, p.map.sample ?? "", p.map.features ?? [], fdrag, p.selectedFeatureId, p.map.cols, p.map.rows]);
+    if (fk === featKey) return;
+    featKey = fk; buildFeatures(p.map, p.selectedFeatureId); wallFog = null;
   };
   const updateFeatureTargets = (m: MapDef) => { const open = new Set(m.open ?? []); for (const o of featObjs) o.target = open.has(o.f.id) ? 1 : 0; };
   let featSeen: { revealed: unknown; opaque: boolean; fog: boolean } | null = null;
@@ -412,7 +431,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     return p.snap ? snapToCell(f.x, f.y, p.map) : f;
   };
 
-  type Gesture = { kind: "token" | "measure" | "paint" | "area" | "feature" };
+  type Gesture = { kind: "token" | "measure" | "paint" | "area" | "feature" | "fdrag" };
   let featPress: { id: string; x: number; y: number; moved: boolean } | null = null;
   let gesture: Gesture | null = null;
   let lastPaint = "";
@@ -421,6 +440,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     if (gesture?.kind === "feature" && featPress) { if (Math.hypot(e.clientX - featPress.x, e.clientY - featPress.y) > 6) featPress.moved = true; return; }
     const p = getProps(); const g = groundPoint(e);
     if (!gesture || !g) return;
+    if (gesture.kind === "fdrag" && fdrag) { fdrag = { ...fdrag, x: Math.round(g.x + fdrag.dx), y: Math.round(g.z + fdrag.dy) }; refreshFeatures(p); return; }
     if (gesture.kind === "token" && drag) { const f = snapFrac(g.x, g.z, p); drag.x = f.x; drag.y = f.y; updateTokens(p); }
     else if (gesture.kind === "measure" && ruler) { const f = toFraction(g.x, g.z, p.map); ruler = { a: ruler.a, b: cellAt(p.map, f.x, f.y) }; drawRuler(p); }
     else if (gesture.kind === "paint") paintAt(g, p);
@@ -436,6 +456,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     window.removeEventListener("pointermove", onMoveWin); window.removeEventListener("pointerup", onUpWin); window.removeEventListener("pointercancel", onUpWin);
     const p = getProps();
     if (gesture?.kind === "token" && drag) { p.onMove(drag.id, drag.x, drag.y); drag = null; updateTokens(p); }
+    if (gesture?.kind === "fdrag" && fdrag) { const d = fdrag; fdrag = null; p.onUpdateFeature(d.id, { x: d.x, y: d.y }); featKey = ""; refreshFeatures({ ...p, map: { ...p.map, features: p.map.features?.map((f) => (f.id === d.id ? { ...f, x: d.x, y: d.y } : f)) } }); }
     if (gesture?.kind === "area" && tdrag) { p.onUpdateTemplate(tdrag.id, { x: tdrag.x, y: tdrag.y }); tdrag = null; areaKey = ""; updateTemplates(p); }
     gesture = null; lastPaint = "";
   };
@@ -464,6 +485,16 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); ruler = { a: c, b: c }; drawRuler(p); begin({ kind: "measure" }); return;
     }
     if (p.tool === "reveal" || p.tool === "hide") { begin({ kind: "paint" }); paintAt(g, p); return; }
+    if (p.tool === "feature") {
+      setRay(e); const customIds = new Set((p.map.features ?? []).map((f) => f.id));
+      const hit = ray.intersectObjects(featHits, false).map((h) => h.object.userData.featureId as string).find((id) => customIds.has(id));
+      const f = hit ? p.map.features!.find((x) => x.id === hit) : undefined;
+      if (f) { p.onSelectFeature(f.id); fdrag = { id: f.id, dx: f.x - g.x, dy: f.y - g.z, x: f.x, y: f.y }; begin({ kind: "fdrag" }); return; }
+      e.stopPropagation();
+      if (p.selectedFeatureId) { p.onSelectFeature(null); return; }
+      const id = p.onAddFeature(g.x, g.z); if (id) p.onSelectFeature(id);
+      return;
+    }
     if (p.tool === "area") {
       const px = g.x, py = g.z;
       for (let i = p.templates.length - 1; i >= 0; i--) {
@@ -522,13 +553,12 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     update() {
       const p = getProps(); const m = p.map;
       const key = `${m.id}|${m.imageKey ?? ""}|${m.cols}|${m.rows}|${m.showGrid}`;
-      if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; wallKey = ""; featKey = ""; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
+      if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; wallKey = ""; featKey = ""; fdrag = null; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
       if (gridLines) gridLines.visible = m.showGrid;
-      renderer.domElement.style.cursor = p.tool === "move" ? "grab" : p.tool === "measure" ? "copy" : p.tool === "area" ? "cell" : "crosshair";
+      renderer.domElement.style.cursor = p.tool === "move" ? "grab" : p.tool === "measure" ? "copy" : p.tool === "area" || p.tool === "feature" ? "cell" : "crosshair";
       const wk = `${m.id}|${m.sample ?? ""}|${p.walls}|${m.cols}|${m.rows}`;
       if (wk !== wallKey) { wallKey = wk; buildWalls(m, p.walls); }
-      const fk = `${m.id}|${m.sample ?? ""}`;
-      if (fk !== featKey) { featKey = fk; buildFeatures(m); wallFog = null; }
+      refreshFeatures(p);
       updateFeatureTargets(m);
       updateFog(m, (p.presenting || p.playerView) && m.fogEnabled);
       updateWallVisibility(m, (p.presenting || p.playerView) && m.fogEnabled, p.walls);

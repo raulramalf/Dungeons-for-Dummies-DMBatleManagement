@@ -1,3 +1,6 @@
+import type { Feature, FeatureKind } from "./types";
+export type { Feature, FeatureKind } from "./types";
+
 /**
  * Mapas por defecto, dibujados por código (sin descargar imágenes) y con semilla fija: salen siempre iguales.
  * Cada uno se rasteriza a una imagen y se añade como un mapa normal (niebla, fichas, exportación… todo igual).
@@ -9,10 +12,6 @@ export type WallPiece =
   | { kind: "box"; x: number; y: number; w: number; h: number; height: number; color: string; top: string }
   | { kind: "cyl"; x: number; y: number; r: number; height: number; color: string; top: string }
   | { kind: "tree"; x: number; y: number; r: number };
-
-/** Objeto que se abre y se cierra: puerta, trampilla, cofre o reja. Rectángulo en casillas (en una puerta, el lado largo es el ancho). */
-export type FeatureKind = "door" | "trapdoor" | "chest" | "gate";
-export interface Feature { id: string; kind: FeatureKind; name: string; x: number; y: number; w: number; h: number }
 
 /** Una sala del mapa: un conjunto de casillas que el DM puede ocultar o revelar de una vez. */
 export interface Room { id: string; name: string; cells: [number, number][] }

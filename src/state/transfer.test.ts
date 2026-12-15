@@ -50,6 +50,41 @@ describe("exportar / importar", () => {
     expect(m.sample).toBeUndefined(); expect(m.open).toBeUndefined();
   });
 
+  it("los objetos propios viajan con cualquier mapa, también los abiertos", () => {
+    const s0 = src();
+    s0.maps = [{ ...s0.maps[0], features: [{ id: "c-abc123", kind: "gate", name: "Reja del sótano", x: 2, y: 3, w: 1, h: 3 }, { id: "c-def456", kind: "chest", name: "Cofre", x: 5, y: 5, w: 1, h: 1 }], open: ["c-def456"] }];
+    const m = roundtrip("all", s0).data.maps![0];
+    expect(m.features).toEqual(s0.maps[0].features);
+    expect(m.open).toEqual(["c-def456"]);
+    expect(m.sample).toBeUndefined();
+  });
+
+  it("archivo hostil: objetos saneados (tipo, tamaño, posición, ids repetidos o raros, nombre, límite) y abiertos que no existen", () => {
+    const raw = JSON.parse(JSON.stringify(buildExport(src(), "all", imgs)));
+    const many = Array.from({ length: 300 }, (_, i) => ({ id: `c-x${i}`, kind: "chest", name: "c", x: 1, y: 1 }));
+    raw.maps[0].features = [
+      { id: "c-aaa111", kind: "door", name: "<img src=x onerror=alert(1)>".repeat(10), x: 9999, y: -4, w: 500, h: 9 },
+      { id: "c-aaa111", kind: "boom", name: "", x: "no", y: null, w: {}, h: [] },      // id repetido y tipo inválido
+      { id: "../../etc", kind: "trapdoor", name: "Trampilla", x: 3, y: 3, w: 9, h: 9 }, // id raro
+      "texto", null, 7, [],
+      ...many,
+    ];
+    raw.maps[0].open = ["c-aaa111", "../../etc", "no-existe", 5, null];
+    const m = parseImport(JSON.stringify(raw)).data.maps![0];
+    const fs = m.features!;
+    expect(fs.length).toBe(96); // se leen como mucho 100 entradas por mapa: 4 de ellas eran basura y se descartan
+    expect(new Set(fs.map((f) => f.id)).size).toBe(fs.length);
+    expect(fs.every((f) => /^c-[a-z0-9]{3,12}$/.test(f.id))).toBe(true);
+    expect(fs[0].name.length).toBeLessThanOrEqual(40);
+    const cols = m.cols, rows = m.rows;
+    for (const f of fs) { expect(f.x >= 0 && f.y >= 0 && f.x + f.w <= cols && f.y + f.h <= rows).toBe(true); expect(["door", "trapdoor", "chest", "gate"]).toContain(f.kind); }
+    expect(fs[1]).toMatchObject({ kind: "door", name: "Puerta" }); // tipo inválido → puerta; nombre vacío → «Puerta»
+    expect(fs[2]).toMatchObject({ kind: "trapdoor", w: 1, h: 1 });
+    expect(m.open).toEqual([fs[0].id, fs[2].id]); // «c-aaa111» es del primero (no del duplicado) y el id raro sigue a su objeto
+    expect((m.open ?? []).every((id) => fs.some((f) => f.id === id))).toBe(true);
+    expect(m.open).not.toContain("no-existe");
+  });
+
   it("solo mapas: sin batalla; solo batalla: sin mapas ni fichas, y solo las imágenes que usa", () => {
     const m = roundtrip("maps");
     expect(m.data.battle).toBeUndefined();

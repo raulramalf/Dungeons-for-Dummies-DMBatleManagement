@@ -53,6 +53,11 @@ npm run build      # typecheck + build de producción
   fija: salen siempre iguales) y se añaden como un mapa normal (niebla, fichas, medir, exportar…).
 - **Sin muros.** En 3D solo hay objetos con volumen: pilares de la mazmorra, barra, chimenea, mesas y barriles de la taberna y
   árboles del bosque (la cueva no tiene relieve). El selector **Relieve** (Alto / Bajo / Oculto) evita que tapen las fichas.
+- **Tus propios objetos en cualquier mapa** (herramienta «🚪 Objetos»): elige puerta, trampilla, cofre o reja, ponle nombre y toca
+  el mapa para colocarla (en 3D y en 2D). Un toque sobre uno tuyo lo selecciona; arrástralo para moverlo. Su panel permite
+  renombrar, cambiar el largo (puertas y rejas, 1-8 casillas), ⟳ girar, abrir/cerrar y quitar. «Quitar todos los míos» limpia el mapa.
+  Máx. 100 por mapa; trampillas y cofres son de 1×1. Se guardan con el mapa y viajan en la exportación. Los objetos de los mapas de
+  ejemplo no se pueden mover ni quitar. Con un objeto seleccionado, un toque en el suelo solo lo deselecciona; el siguiente coloca otro.
 - **Puertas, trampillas, cofres y rejas que se abren** (mapas de ejemplo): las puertas giran sobre sus bisagras, la trampilla se
   levanta y deja ver el hueco, el cofre enseña su oro y la reja sube. Se abren y cierran de tres maneras: con los botones
   «Puertas y objetos» (muestran su estado: abierta / cerrada), tocando el objeto en el mapa 3D (un toque; arrastrar sigue
@@ -133,6 +138,7 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
    ✅ Plantillas de área (esfera, cono, línea, cubo) con presets de conjuros, arrastrables y giratorias; resaltan y listan las fichas afectadas.
    ✅ Mapa 3D (three.js) con fichas de pie con retrato y vida, y cuatro mapas de ejemplo con salas ocultables.
    ✅ Puertas, trampillas, cofres y rejas que se abren (3D y 2D) y modo «Solo mapa».
+   ✅ Colocar tus propios puertas y objetos en cualquier mapa («🚪 Objetos»).
 2. PWA instalable + IndexedDB (Dexie) para varias batallas guardadas.
 3. Importar bestiario y fichas desde la API de la web (Laravel Sanctum) y devolver la crónica a `sesiones`.
 4. ✅ Presets de vista (y modo lectura/presentación en Cinemática) («Exploración», «Combate», «Cinemática», «Todo») en la barra superior y pantalla completa.

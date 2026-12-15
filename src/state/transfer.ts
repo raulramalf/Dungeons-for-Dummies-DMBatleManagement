@@ -1,6 +1,7 @@
 import { CONDITIONS } from "./types";
 import { DEFAULT_MAPS } from "./defaultMaps";
-import type { Combatant, Encounter, EncounterCombatant, EncounterMap, Kind, LogEntry, MapDef, Narration, Scene, Shape, Template, Token } from "./types";
+import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
+import type { Combatant, Encounter, Feature, EncounterCombatant, EncounterMap, Kind, LogEntry, MapDef, Narration, Scene, Shape, Template, Token } from "./types";
 
 /**
  * Formato de intercambio (un único archivo .json con las imágenes incrustadas en base64).
@@ -140,13 +141,28 @@ function parseCombatants(raw: unknown, imageKeys: Set<string>): Combatant[] {
 }
 
 /** Un mapa del archivo (sin id), con rangos acotados y solo las casillas reveladas que caben en la cuadrícula. */
-/** El mapa de ejemplo de origen y, de entre sus puertas y objetos, solo los ids abiertos que existen de verdad. */
-function cleanSample(r: Obj): Pick<MapDef, "sample" | "open"> {
+/** Objetos propios del archivo: tipo, nombre y rectángulo saneados dentro del tablero. Devuelve también cómo se renombraron los ids. */
+function cleanFeatures(raw: unknown, cols: number, rows: number): { features: Feature[]; ids: Map<string, string> } {
+  const features: Feature[] = [], ids = new Map<string, string>(), used = new Set<string>();
+  for (const f of arr(raw, MAX_FEATURES)) {
+    if (!isObj(f)) continue;
+    const kind = oneOf(f.kind, FEATURE_KINDS, "door");
+    let id = typeof f.id === "string" && /^c-[a-z0-9]{3,12}$/.test(f.id) && !used.has(f.id) ? f.id : `c-${fresh()}`;
+    while (used.has(id)) id = `c-${fresh()}`;
+    used.add(id);
+    if (typeof f.id === "string" && !ids.has(f.id)) ids.set(f.id, id); // con ids repetidos, el estado «abierto» es del primero
+    features.push({ id, kind, name: str(f.name, 40).trim() || FEATURE_LABEL[kind], ...fitRect(kind, num(f.x, 0, 80, 0), num(f.y, 0, 80, 0), num(f.w, 1, 80, 1), num(f.h, 1, 80, 1), cols, rows) });
+  }
+  return { features, ids };
+}
+
+/** El mapa de ejemplo de origen, los objetos propios y los ids abiertos (solo los que existen de verdad). */
+function cleanObjects(r: Obj, cols: number, rows: number): Pick<MapDef, "sample" | "open" | "features"> {
   const def = typeof r.sample === "string" ? DEFAULT_MAPS.find((d) => d.id === r.sample) : undefined;
-  if (!def) return {};
-  const known = new Set(def.features().map((f) => f.id));
-  const open = [...new Set(arr(r.open, 64).filter((x): x is string => typeof x === "string" && known.has(x)))];
-  return { sample: def.id, ...(open.length ? { open } : {}) };
+  const { features, ids } = cleanFeatures(r.features, cols, rows);
+  const known = new Set([...(def?.features().map((f) => f.id) ?? []), ...features.map((f) => f.id)]);
+  const open = [...new Set(arr(r.open, 200).flatMap((x) => (typeof x === "string" ? [ids.get(x) ?? x] : [])).filter((x) => known.has(x)))];
+  return { ...(def ? { sample: def.id } : {}), ...(features.length ? { features } : {}), ...(open.length ? { open } : {}) };
 }
 
 function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
@@ -164,7 +180,7 @@ function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
     unit: oneOf(r.unit, ["m", "ft"] as const, "m"),
     cellDist: num(r.cellDist, 0.1, 1000, 1.5),
     diagonal: oneOf(r.diagonal, ["simple", "alterna"] as const, "simple"),
-    ...cleanSample(r),
+    ...cleanObjects(r, cols, rows),
   };
 }
 
