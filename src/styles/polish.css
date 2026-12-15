@@ -83,3 +83,21 @@ kbd { background: rgba(255, 255, 255, .07); border: 1px solid var(--linea); bord
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* --- Diálogos: misma cabecera en todos y márgenes interiores coherentes --- */
+dialog .dialog-head h2, dialog > h2 { font-family: var(--f-ui); font-size: 1.2rem; font-weight: 700; letter-spacing: -.015em; text-transform: none; color: var(--t-principal); margin: 0; }
+dialog .dialog-head { margin-bottom: .25rem; }
+.new-map { padding: 1.25rem 1.5rem 1.25rem; }
+.new-map > h2 { margin-bottom: 1rem; }
+.new-map .eyebrow { margin: .2rem 0 .55rem; }
+.new-map .nm-types { margin-bottom: 1.1rem; }
+.new-map .nm-size { margin-bottom: 1.1rem; }
+.new-map .dialog-actions { margin-top: 1.1rem; }
+.new-map .nm-type { border-color: var(--linea); background: rgba(255, 255, 255, .04); transition: background var(--t-rapida), border-color var(--t-rapida); }
+.new-map .nm-type:hover { background: rgba(255, 255, 255, .08); }
+.new-map .nm-type.on { border-color: var(--c-oro); background: rgba(229, 80, 77, .14); }
+.new-map .nm-prev canvas { border-color: var(--linea); }
+.set-sec { border-top-color: var(--linea); }
+.set-row { align-items: start; } .set-row > label:first-child, .set-row > span:first-child { padding-top: .55rem; }
+.new-map .eyebrow { margin-top: 1.1rem; } .new-map .eyebrow:first-child { margin-top: .2rem; }
+.palette-search input, .palette-search input:hover, .palette-search input:focus { border: 0; background: transparent; box-shadow: none; outline: none; }
