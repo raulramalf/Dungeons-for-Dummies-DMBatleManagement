@@ -645,3 +645,8 @@ body { font-size: .9375rem; letter-spacing: 0; }
 .sheet details { background: var(--c-superficie-2, rgba(255,255,255,.04)); border: 1px solid var(--c-superficie-3); border-radius: 8px; padding: .1rem .6rem; }
 .sheet summary { cursor: pointer; min-height: var(--tap, 40px); display: flex; align-items: center; font-weight: 600; }
 .sheet p { margin: 0 0 .6rem; white-space: pre-wrap; font-size: .92rem; line-height: 1.45; }
+.btn-icon.dim { opacity: .45; }
+.sheet-edit { display: grid; gap: .6rem; }
+.sheet-sec { display: grid; gap: .3rem; padding: .5rem; border: 1px solid var(--c-superficie-3); border-radius: 8px; }
+.sheet-sec-head { display: flex; gap: .3rem; align-items: center; }
+.sheet-sec textarea { resize: vertical; font: inherit; }

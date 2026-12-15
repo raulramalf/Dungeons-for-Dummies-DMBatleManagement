@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { cleanLook, type Look } from "./look";
+import { cleanSheet, type Section } from "./sheet";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { isPlayerView } from "../view";
 import { clampSize, resizeTerrain } from "./terrain";
@@ -42,6 +43,8 @@ interface Actions {
   setPortrait(id: string, imageKey: string | null): void;
   /** Cambia el tamaño de la ficha (en casillas) y el encuadre de su imagen. */
   setLook(id: string, look: Look): void;
+  /** Sustituye la ficha de consulta (ataques, rasgos…) de un combatiente. Se puede deshacer. */
+  setSheet(id: string, sheet: Section[]): void;
   nextTurn(): void;
   prevTurn(): void;
   setNarration(n: Narration): void;
@@ -230,6 +233,8 @@ export const useBattle = create<BattleStore>()(
         setPortrait: (id, imageKey) => commit(update(id, (c) => ({ ...c, imageKey }))),
 
         setLook: (id, look) => commit(update(id, (c) => { const { size, imgScale, imgX, imgY, ...rest } = c; void size; void imgScale; void imgX; void imgY; return { ...rest, ...cleanLook({ ...c, ...look }) }; })),
+
+        setSheet: (id, sheet) => commit(update(id, (c) => { const { sheet: _old, ...rest } = c; void _old; const s = cleanSheet(sheet); return s.length ? { ...rest, sheet: s } : rest; })),
 
         toggleReveal: (id) => commit(update(id, (c) => ({ ...c, revealed: !c.revealed }))),
 

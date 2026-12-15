@@ -56,7 +56,7 @@ export function InitiativeList() {
               <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
             </span>
             <span className="init-ac num" title="Clase de armadura">CA {c.ac}</span>
-            {c.sheet?.length ? <button className="btn-icon" onClick={() => setSheetId(c.id)} aria-label={`Ataques y rasgos de ${c.name}`} title="Ataques y rasgos"><Icon n="scroll" /></button> : null}
+            <button className={`btn-icon${c.sheet?.length ? "" : " dim"}`} onClick={() => setSheetId(c.id)} aria-label={`Ataques y rasgos de ${c.name}`} title="Ataques y rasgos"><Icon n="scroll" /></button>
             <button className="btn-icon" onClick={() => setLookId(c.id)} aria-label={`Tamaño e imagen de la ficha de ${c.name}`} title="Tamaño e imagen de la ficha"><Icon n="settings" /></button>
             <button className="btn-icon" onClick={() => toggleReveal(c.id)} aria-label={c.revealed ? "Ocultar nombre" : "Mostrar nombre"}>
               <Icon n={c.revealed ? "eye" : "eyeoff"} />
@@ -67,7 +67,7 @@ export function InitiativeList() {
       })}
     </ol>
     {lookId && <TokenLookDialog id={lookId} onClose={() => setLookId(null)} />}
-    {sheetId && (() => { const c = combatants.find((x) => x.id === sheetId); return c?.sheet ? <SheetDialog name={c.name} sheet={c.sheet} onClose={() => setSheetId(null)} /> : null; })()}
+    {sheetId && <SheetDialog id={sheetId} onClose={() => setSheetId(null)} />}
     </>
   );
 }

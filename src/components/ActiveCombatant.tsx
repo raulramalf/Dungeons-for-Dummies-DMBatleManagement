@@ -5,12 +5,13 @@ import { HpBar } from "./HpBar";
 import { PortraitPicker } from "./Portrait";
 import { TokenLookDialog } from "./TokenLookDialog";
 import { Icon } from "./Icon";
-import { SheetView } from "./SheetView";
+import { SheetDialog, SheetView } from "./SheetView";
 
 export function ActiveCombatant() {
   const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait } = useBattle();
   const [amount, setAmount] = useState(5);
   const [look, setLook] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const c = combatants[turnIndex];
 
   if (!c) return <p className="empty">Cuando haya combatientes, aquí verás al que tiene el turno.</p>;
@@ -33,6 +34,8 @@ export function ActiveCombatant() {
       </div>
       <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
       <SheetView sheet={c.sheet} />
+      <button className="btn-link" onClick={() => setSheetOpen(true)}><Icon n="edit" size={14} /> {c.sheet?.length ? "Editar ataques y rasgos" : "Añadir ataques y rasgos"}</button>
+      {sheetOpen && <SheetDialog id={c.id} edit onClose={() => setSheetOpen(false)} />}
 
       <div className="hp-controls">
         <div className="quick">
