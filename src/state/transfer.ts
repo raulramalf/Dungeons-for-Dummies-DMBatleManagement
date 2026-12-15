@@ -1,4 +1,5 @@
 import { CONDITIONS } from "./types";
+import { cleanLook } from "./look";
 import { DEFAULT_MAPS } from "./defaultMaps";
 import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
 import type { Combatant, Encounter, Feature, EncounterCombatant, EncounterMap, Kind, LogEntry, MapDef, Narration, Room, Scene, Shape, Template, Token } from "./types";
@@ -136,6 +137,7 @@ function parseCombatants(raw: unknown, imageKeys: Set<string>): Combatant[] {
       conditions: [...new Set(arr(r.conditions, 30).filter((c): c is string => (CONDITIONS as readonly string[]).includes(c as string)))],
       revealed: bool(r.revealed, true),
       imageKey: key,
+      ...cleanLook(r),
     });
   }
   return out;
@@ -271,7 +273,7 @@ function parseEncounters(raw: unknown, imageKeys: Set<string>): Encounter[] {
         name: str(c.name, 60, "Sin nombre") || "Sin nombre", kind: oneOf(c.kind, KINDS, "enemy"),
         initiative: int(c.initiative, -99, 99, 0), maxHp: int(c.maxHp, 1, 9999, 1), ac: int(c.ac, 0, 99, 10),
         imageKey: typeof c.imageKey === "string" && imageKeys.has(c.imageKey) ? c.imageKey : null,
-        revealed: bool(c.revealed, true),
+        revealed: bool(c.revealed, true), ...cleanLook(c),
       });
     }
     if (combatants.length === 0) continue; // un encuentro sin combatientes no sirve para nada

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { cleanLook, type Look } from "./look";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { isPlayerView } from "../view";
 import { clampSize, resizeTerrain } from "./terrain";
@@ -39,6 +40,8 @@ interface Actions {
   toggleCondition(id: string, condition: string): void;
   toggleReveal(id: string): void;
   setPortrait(id: string, imageKey: string | null): void;
+  /** Cambia el tamaño de la ficha (en casillas) y el encuadre de su imagen. */
+  setLook(id: string, look: Look): void;
   nextTurn(): void;
   prevTurn(): void;
   setNarration(n: Narration): void;
@@ -225,6 +228,8 @@ export const useBattle = create<BattleStore>()(
         },
 
         setPortrait: (id, imageKey) => commit(update(id, (c) => ({ ...c, imageKey }))),
+
+        setLook: (id, look) => commit(update(id, (c) => { const { size, imgScale, imgX, imgY, ...rest } = c; void size; void imgScale; void imgX; void imgY; return { ...rest, ...cleanLook({ ...c, ...look }) }; })),
 
         toggleReveal: (id) => commit(update(id, (c) => ({ ...c, revealed: !c.revealed }))),
 

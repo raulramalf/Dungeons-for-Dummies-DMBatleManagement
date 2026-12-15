@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useBattle } from "../state/store";
 import { HpBar } from "./HpBar";
 import { PortraitPicker } from "./Portrait";
+import { TokenLookDialog } from "./TokenLookDialog";
 import { Icon } from "./Icon";
 
 const KIND_ICON = { pc: "shield", ally: "ally", enemy: "skull" } as const;
@@ -28,12 +29,14 @@ function InitiativeInput({ id, value }: { id: string; value: number }) {
 
 export function InitiativeList() {
   const { combatants, turnIndex, toggleReveal, removeCombatant } = useBattle();
+  const [lookId, setLookId] = useState<string | null>(null);
 
   if (combatants.length === 0) {
     return <p className="empty">Sin combatientes. Añade el primero abajo.</p>;
   }
 
   return (
+    <>
     <ol className="initiative">
       {combatants.map((c, i) => {
         const out = c.hp <= 0;
@@ -51,6 +54,7 @@ export function InitiativeList() {
               <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
             </span>
             <span className="init-ac num" title="Clase de armadura">CA {c.ac}</span>
+            <button className="btn-icon" onClick={() => setLookId(c.id)} aria-label={`Tamaño e imagen de la ficha de ${c.name}`} title="Tamaño e imagen de la ficha"><Icon n="settings" /></button>
             <button className="btn-icon" onClick={() => toggleReveal(c.id)} aria-label={c.revealed ? "Ocultar nombre" : "Mostrar nombre"}>
               <Icon n={c.revealed ? "eye" : "eyeoff"} />
             </button>
@@ -59,5 +63,7 @@ export function InitiativeList() {
         );
       })}
     </ol>
+    {lookId && <TokenLookDialog id={lookId} onClose={() => setLookId(null)} />}
+    </>
   );
 }

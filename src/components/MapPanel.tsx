@@ -1,8 +1,8 @@
-import { Suspense, lazy, useEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { useBattle } from "../state/store";
 import { deleteImage, imageSize, loadImage, saveImage } from "../state/images";
 import {
-  AREA_COLORS, PRESETS, areaInCells, brushCells, cellAt, distanceCells, formatDistance, fromFeet, handlePos, pointInArea,
+  AREA_COLORS, PRESETS, areaInCells, brushCells, cellAt, formatDistance, fromFeet, handlePos, pointInArea,
   type Area, type Cell,
 } from "../state/geometry";
 import { Portrait } from "./Portrait";
@@ -13,17 +13,18 @@ import { DECOR_KINDS, FEATURE_ICON, FEATURE_LABEL, MAX_DECOR_SIDE, MAX_FEATURE_L
 import { Icon } from "./Icon";
 import { useSettings } from "../state/settings";
 import { useEditor, history } from "../state/editor";
+import { ZOOM_MAX, ZOOM_MIN, clampZoom, useUi, type MeasureMode, type Tool } from "../state/ui";
+import { cellOfToken, measure } from "../state/measure";
+import { sizeOf, snapCenter } from "../state/look";
 import { floorLabel, floorsOf } from "../state/floors";
 import { WALL_HEIGHT, VOID, floodIdx, idx, patchTerrain, rectBorderIdx, rectIdx } from "../state/terrain";
 import { drawTerrain } from "../state/terrainDraw";
 import { TerrainBar, FloorsBar } from "./MapEditor";
 import { NewMapDialog } from "./NewMapDialog";
-import type { WallMode } from "../map3d/Map3D";
+import type { WallMode } from "../state/ui";
 import type { Combatant, Feature, FeatureKind, MapDef, Shape, Template, Terrain, Token } from "../state/types";
 
 const Map3D = lazy(() => import("../map3d/Map3D"));
-
-type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" | "terrain";
 
 const SHAPE_LABEL: Record<Shape, string> = { sphere: "Esfera", cone: "Cono", line: "Línea", cube: "Cubo" };
 const SIZE_LABEL: Record<Shape, string> = { sphere: "Radio", cone: "Largo", line: "Largo", cube: "Lado" };
@@ -51,15 +52,17 @@ function useMapImage(key: string | null) {
 function useTerrainImage(map: MapDef | null): string | null {
   const [url, setUrl] = useState<string | null>(null);
   const t = map?.terrain;
+  const numbers = useSettings((s) => s.heightNumbers);
   useEffect(() => {
     if (!map || !t) { setUrl(null); return; }
     let alive = true, made: string | null = null;
     const id = window.setTimeout(() => {
-      const px = Math.max(8, Math.min(32, Math.floor(1600 / Math.max(map.cols, map.rows))));
-      drawTerrain(t, map.cols, map.rows, px, { numbers: true }).toBlob((b) => { if (!b || !alive) return; made = URL.createObjectURL(b); setUrl(made); });
+      // Más píxeles por casilla que antes: así el zoom no pixela. El lienzo no pasa de ~3000 px de lado.
+      const px = Math.max(10, Math.min(64, Math.floor(3000 / Math.max(map.cols, map.rows))));
+      drawTerrain(t, map.cols, map.rows, px, { numbers }).toBlob((b) => { if (!b || !alive) return; made = URL.createObjectURL(b); setUrl(made); });
     }, 40);
     return () => { alive = false; window.clearTimeout(id); if (made) URL.revokeObjectURL(made); };
-  }, [t, map?.cols, map?.rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t, map?.cols, map?.rows, numbers]); // eslint-disable-line react-hooks/exhaustive-deps
   return url;
 }
 
@@ -77,24 +80,29 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const bgImage = useMapImage(map?.imageKey ?? null);
   const terrainImage = useTerrainImage(map);
   const imageUrl = map?.terrain ? terrainImage : bgImage;
-  const [snap, setSnap] = useState(true);
-  const [tool, setTool] = useState<Tool>("move");
-  const [brush, setBrush] = useState(2);
-  const [playerView, setPlayerView] = useState(false);
+  const { tool, brush, playerView, snap, view, walls, samples, newMap, measureMode } = useUi();
+  const ui = useUi.getState;
+  const setSnap = (v: boolean) => ui().set({ snap: v });
+  const setTool = (v: Tool) => ui().set({ tool: v });
+  const setBrush = (v: number) => ui().set({ brush: v });
+  const setPlayerView = (v: boolean) => ui().set({ playerView: v });
+  const setSamples = (v: boolean) => ui().set({ samples: v });
+  const setNewMap = (v: boolean) => ui().set({ newMap: v });
   const [draft, setDraft] = useState<Draft>(DEFAULT_DRAFT);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [featDraft, setFeatDraft] = useState<{ kind: FeatureKind; name: string; len: number; vertical: boolean; hidden: boolean; double: boolean }>({ kind: "door", name: "", len: 2, vertical: false, hidden: false, double: false });
   const [selFeature, setSelFeature] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
-  const [view, setView] = useState<"3d" | "2d">(() => (localStorage.getItem("dfd-map-view") === "2d" ? "2d" : "3d"));
   const [gl, setGl] = useState(true); // false: este dispositivo no tiene WebGL
-  const [samples, setSamples] = useState(false);
-  const [newMap, setNewMap] = useState(false);
   const setTerrain = useBattle((s) => s.setTerrain);
-  const [walls, setWalls] = useState<WallMode>(() => { const v = localStorage.getItem("dfd-walls"); return v === "low" || v === "off" ? v : "high"; });
-  const chooseWalls = (v: WallMode) => { setWalls(v); localStorage.setItem("dfd-walls", v); };
-  const chooseView = (v: "3d" | "2d") => { setView(v); localStorage.setItem("dfd-map-view", v); };
+  const chooseWalls = (v: WallMode) => ui().set({ walls: v });
+  const chooseView = (v: "3d" | "2d") => ui().set({ view: v });
+  // Peticiones del menú superior: abrir el selector de imagen o crear un tablero vacío.
+  const uploadTick = useUi((s) => s.uploadTick), blankTick = useUi((s) => s.blankTick);
+  const seenTicks = useRef({ u: uploadTick, b: blankTick }); // solo cuenta lo pedido después de montar el panel
+  useEffect(() => { if (uploadTick !== seenTicks.current.u) { seenTicks.current.u = uploadTick; fileRef.current?.click(); } }, [uploadTick]);
+  useEffect(() => { if (blankTick !== seenTicks.current.b) { seenTicks.current.b = blankTick; addMap({ name: `Tablero ${useBattle.getState().maps.length + 1}`, imageKey: null, cols: 24, rows: 16 }); } }, [blankTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -333,7 +341,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
           {view === "3d" && gl ? (
             <Suspense fallback={<p className="empty">Cargando mapa 3D…</p>}>
               <Map3D
-                map={map} walls={walls} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
+                map={map} walls={walls} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
                 tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
                 templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
                 onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
@@ -344,7 +352,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               />
             </Suspense>
           ) : <MapBoard
-            map={map} imageUrl={imageUrl} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
+            map={map} imageUrl={imageUrl} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
             tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
             templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
             onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
@@ -352,10 +360,25 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
             onToggleFeature={onToggleObj} onTerrain={onTerrain} hideHidden={presenting || (playerView && fogOn)}
             selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
-            onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)}
+            onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)} zoomable={!presenting}
           />}
           {!presenting && <aside className="map-side">
           {effectiveTool === "terrain" && map.terrain && <TerrainBar map={map} />}
+
+          {effectiveTool === "measure" && (
+            <div className="measure-bar">
+              <div className="chips" role="group" aria-label="Qué medir">
+                <button className="chip" aria-pressed={measureMode === "line"} onClick={() => ui().set({ measureMode: "line" })}><Icon n="ruler" size={16} /> Línea</button>
+                <button className="chip" aria-pressed={measureMode === "radius"} onClick={() => ui().set({ measureMode: "radius" })}><Icon n="blast" size={16} /> Radio de zona</button>
+              </div>
+              <p className="hint">
+                {measureMode === "radius"
+                  ? "Toca el centro y luego el borde (o arrastra): se dibuja el círculo y se cuentan las fichas que caen dentro."
+                  : "Toca el origen y luego el destino (o arrastra). Si tocas una ficha, mide desde su casilla."}
+                {" "}Esc o cambiar de herramienta borra la medida.
+              </p>
+            </div>
+          )}
 
           {effectiveTool === "area" && (
             <div className="area-bar">
@@ -562,7 +585,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
 }
 
 interface BoardProps {
-  map: MapDef; imageUrl: string | null; snap: boolean; tool: Tool; brush: number; playerView: boolean;
+  map: MapDef; imageUrl: string | null; snap: boolean; tool: Tool; brush: number; playerView: boolean; measureMode: MeasureMode;
   /** Oculta la barra y los números de PV de los enemigos (presentación a los jugadores). */
   hideEnemyHp: boolean;
   tokens: Token[]; combatants: Combatant[]; activeId?: string;
@@ -580,26 +603,94 @@ interface BoardProps {
   onTerrain: (phase: "down" | "move" | "up", cx: number, cy: number) => void;
   /** Oculta a los jugadores los objetos marcados como ocultos (presentación / vista de jugadores). */
   hideHidden: boolean;
+  /** El DM puede acercar, alejar y mover el mapa (no en la presentación). */
+  zoomable: boolean;
 }
 
 function MapBoard({
-  map, imageUrl, snap, tool, playerView, hideEnemyHp, tokens, combatants, activeId,
-  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint, onToggleFeature, selectedFeatureId, onSelectFeature, onAddFeature, onUpdateFeature, onTerrain, hideHidden,
+  map, imageUrl, snap, tool, playerView, measureMode, hideEnemyHp, tokens, combatants, activeId,
+  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint, onToggleFeature, selectedFeatureId, onSelectFeature, onAddFeature, onUpdateFeature, onTerrain, hideHidden, zoomable,
 }: BoardProps) {
   const tokScale = useSettings((s) => s.tokenScale), tokName = useSettings((s) => s.tokenName), tokHp = useSettings((s) => s.tokenHp);
+  const dmFog = useSettings((s) => s.dmFog);
+  const zoom = useUi((s) => s.zoom), fitTick = useUi((s) => s.fitTick);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  // Zoom: se mantiene bajo el dedo o el cursor el punto del mapa que se está acercando.
+  const anchor = useRef<{ fx: number; fy: number; ox: number; oy: number } | null>(null);
+  const zoomAt = (z: number, cx?: number, cy?: number) => {
+    const w = wrapRef.current, b = boardRef.current; if (!w || !b) return;
+    const next = clampZoom(z); if (next === useUi.getState().zoom) return;
+    const wr = w.getBoundingClientRect(), br = b.getBoundingClientRect();
+    const x = cx ?? wr.left + wr.width / 2, y = cy ?? wr.top + wr.height / 2;
+    anchor.current = { fx: (x - br.left) / br.width, fy: (y - br.top) / br.height, ox: x - wr.left, oy: y - wr.top };
+    useUi.getState().set({ zoom: next });
+  };
+  useLayoutEffect(() => {
+    const a = anchor.current, w = wrapRef.current, b = boardRef.current; if (!a || !w || !b) return;
+    anchor.current = null;
+    const wr = w.getBoundingClientRect(), br = b.getBoundingClientRect();
+    w.scrollLeft += br.left + a.fx * br.width - (wr.left + a.ox);
+    w.scrollTop += br.top + a.fy * br.height - (wr.top + a.oy);
+  }, [zoom]);
+  useEffect(() => { useUi.getState().set({ zoom: 1 }); wrapRef.current?.scrollTo(0, 0); }, [map.id, fitTick]);
+  // Rueda del ratón (o pellizco del trackpad): acerca y aleja sobre el cursor.
+  useEffect(() => {
+    const w = wrapRef.current; if (!w || !zoomable) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const k = e.ctrlKey ? 0.012 : 0.0016;
+      zoomAt(useUi.getState().zoom * Math.exp(-e.deltaY * k), e.clientX, e.clientY);
+    };
+    w.addEventListener("wheel", onWheel, { passive: false });
+    return () => w.removeEventListener("wheel", onWheel);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  // Atajos: + / − / 0 (no mientras se escribe en un campo).
+  useEffect(() => {
+    if (!zoomable) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || t?.isContentEditable) return;
+      const z = useUi.getState().zoom;
+      if (e.key === "+" || e.key === "=") zoomAt(z * 1.25); else if (e.key === "-" || e.key === "_") zoomAt(z / 1.25); else if (e.key === "0") useUi.getState().set({ fitTick: useUi.getState().fitTick + 1 });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  // Pellizco con dos dedos: zoom y desplazamiento a la vez.
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; z: number; mx: number; my: number } | null>(null);
+  const pan = useRef<{ x: number; y: number; sl: number; st: number } | null>(null);
+  const mid = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; };
+  const wrapDown = (e: PointerEvent) => {
+    if (!zoomable || e.pointerType !== "touch") return;
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.current.size === 2) { setDrag(null); setTdrag(null); setFdrag(null); pan.current = null; const m = mid(); pinch.current = { d: m.d, z: useUi.getState().zoom, mx: m.mx, my: m.my }; }
+  };
+  const wrapMove = (e: PointerEvent) => {
+    if (!touches.current.has(e.pointerId)) return;
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = pinch.current, w = wrapRef.current; if (!p || !w || touches.current.size < 2) return;
+    const m = mid();
+    w.scrollLeft -= m.mx - p.mx; w.scrollTop -= m.my - p.my; // arrastrar con dos dedos desplaza
+    p.mx = m.mx; p.my = m.my;
+    zoomAt(p.z * (m.d / p.d), m.mx, m.my);
+  };
+  const wrapUp = (e: PointerEvent) => { touches.current.delete(e.pointerId); if (touches.current.size < 2) pinch.current = null; };
   const boardRef = useRef<HTMLDivElement>(null);
   const fogRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const [ruler, setRuler] = useState<{ a: Cell; b: Cell } | null>(null);
+  const [pending, setPending] = useState(false); // regla de dos toques: ya hay punto A
+  const mDown = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const painting = useRef<string | null>(null); // última casilla pintada, para no repetir
   const lastTerr = useRef<Cell>({ cx: -1, cy: -1 });
   const [fdrag, setFdrag] = useState<{ id: string; dx: number; dy: number; x: number; y: number } | null>(null);
   const [tdrag, setTdrag] = useState<{ id: string; mode: "move" | "rotate"; dx: number; dy: number; x: number; y: number; angle: number } | null>(null);
 
   // Cambiar de herramienta o de mapa limpia la regla.
-  useEffect(() => { setRuler(null); }, [tool, map.id]);
+  useEffect(() => { setRuler(null); setPending(false); }, [tool, map.id]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setRuler(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setRuler(null); setPending(false); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -614,13 +705,13 @@ function MapBoard({
     const ctx = cv.getContext("2d")!;
     ctx.clearRect(0, 0, cv.width, cv.height);
     if (!map.fogEnabled) return;
-    ctx.fillStyle = playerView ? "rgb(8,4,6)" : "rgba(8,4,6,.62)";
+    ctx.fillStyle = playerView ? "rgb(8,4,6)" : `rgba(8,4,6,${dmFog})`;
     ctx.fillRect(0, 0, cv.width, cv.height);
     for (const k of map.revealed) {
       const [x, y] = k.split(",").map(Number);
       ctx.clearRect(x * S, y * S, S, S);
     }
-  }, [map.fogEnabled, map.revealed, map.cols, map.rows, playerView]);
+  }, [map.fogEnabled, map.revealed, map.cols, map.rows, playerView, dmFog]);
 
   const frac = (e: PointerEvent) => {
     const r = boardRef.current!.getBoundingClientRect();
@@ -630,22 +721,19 @@ function MapBoard({
     };
   };
 
-  const toFraction = (e: PointerEvent) => {
-    let { x, y } = frac(e);
-    if (snap) {
-      x = (Math.min(map.cols - 1, Math.floor(x * map.cols)) + 0.5) / map.cols;
-      y = (Math.min(map.rows - 1, Math.floor(y * map.rows)) + 0.5) / map.rows;
-    }
-    return { x, y };
+  const toFraction = (e: PointerEvent, size = 1) => {
+    const f = frac(e);
+    return snap ? snapCenter(f.x, f.y, map.cols, map.rows, size) : f;
   };
+  const sizeOfToken = (id: string) => sizeOf(combatants.find((c) => c.id === tokens.find((t) => t.id === id)?.combatantId));
 
   // --- fichas (solo con la herramienta «mover») ---
   const tokenDown = (e: PointerEvent, id: string) => {
-    if (tool !== "move") return;
+    if (tool !== "move" || !e.isPrimary || pinch.current) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setDrag({ id, ...toFraction(e) });
+    setDrag({ id, ...toFraction(e, sizeOfToken(id)) });
   };
-  const tokenMove = (e: PointerEvent) => { if (drag) setDrag({ id: drag.id, ...toFraction(e) }); };
+  const tokenMove = (e: PointerEvent) => { if (drag) setDrag({ id: drag.id, ...toFraction(e, sizeOfToken(drag.id)) }); };
   const tokenUp = () => { if (drag) { onMove(drag.id, drag.x, drag.y); setDrag(null); } };
 
   // --- tablero: pintar niebla y medir ---
@@ -715,6 +803,12 @@ function MapBoard({
   };
 
   const boardDown = (e: PointerEvent) => {
+    if (!e.isPrimary || pinch.current) return;
+    // Mover el mapa acercado: arrastrando en un hueco con «Mover», o con el botón central en cualquier herramienta.
+    if (e.button === 1 || (tool === "move" && !(e.target as HTMLElement).closest(".token, .feature"))) {
+      const w = wrapRef.current; if (w && e.button !== 2) { e.currentTarget.setPointerCapture(e.pointerId); pan.current = { x: e.clientX, y: e.clientY, sl: w.scrollLeft, st: w.scrollTop }; }
+      return;
+    }
     if (tool === "move") return;
     e.currentTarget.setPointerCapture(e.pointerId);
     if (tool === "area") { areaDown(e); return; }
@@ -722,21 +816,36 @@ function MapBoard({
     if (tool === "terrain") { const { x, y } = frac(e); const c = cellAt(map, x, y); lastTerr.current = c; onTerrain("down", c.cx, c.cy); return; }
     const { x, y } = frac(e);
     const c = cellAt(map, x, y);
-    if (tool === "measure") setRuler({ a: c, b: c });
-    else paintAt(e);
+    if (tool === "measure") {
+      const tk = tokens.find((t) => { const q = cellOfToken(map, t); return q.cx === c.cx && q.cy === c.cy; });
+      const cell = tk ? cellOfToken(map, tk) : c;
+      if (pending && ruler) { setRuler({ a: ruler.a, b: cell }); setPending(false); return; } // segundo toque: fija el destino
+      setRuler({ a: cell, b: cell }); setPending(false); mDown.current = { x: e.clientX, y: e.clientY, moved: false };
+    } else paintAt(e);
   };
   const boardMove = (e: PointerEvent) => {
+    if (pan.current && wrapRef.current) { wrapRef.current.scrollLeft = pan.current.sl - (e.clientX - pan.current.x); wrapRef.current.scrollTop = pan.current.st - (e.clientY - pan.current.y); return; }
+    if (!e.isPrimary || pinch.current) return;
+    if (tool === "measure" && pending && ruler && e.pointerType === "mouse" && !e.currentTarget.hasPointerCapture(e.pointerId)) { // entre los dos toques sigue al puntero
+      const { x, y } = frac(e); const c = cellAt(map, x, y);
+      if (c.cx !== ruler.b.cx || c.cy !== ruler.b.cy) setRuler({ a: ruler.a, b: c });
+      return;
+    }
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
     if (tool === "area") { areaMove(e); return; }
     if (tool === "terrain") { const { x, y } = frac(e); const c = cellAt(map, x, y); if (c.cx !== lastTerr.current.cx || c.cy !== lastTerr.current.cy) { lastTerr.current = c; onTerrain("move", c.cx, c.cy); } return; }
     if (tool === "feature") { if (fdrag) { const { px, py } = cellPt(e); setFdrag({ ...fdrag, x: Math.round(px + fdrag.dx), y: Math.round(py + fdrag.dy) }); } return; }
     if (tool === "measure") {
       const { x, y } = frac(e);
+      if (mDown.current && Math.hypot(e.clientX - mDown.current.x, e.clientY - mDown.current.y) > 6) mDown.current.moved = true;
       setRuler((r) => (r ? { a: r.a, b: cellAt(map, x, y) } : r));
     } else if (tool === "reveal" || tool === "hide") paintAt(e);
   };
   const boardUp = () => {
+    pan.current = null;
     painting.current = null;
+    if (tool === "measure" && mDown.current && !mDown.current.moved && ruler) setPending(true); // un toque suelto fija el origen
+    mDown.current = null;
     if (tool === "terrain" && lastTerr.current.cx >= 0) { onTerrain("up", lastTerr.current.cx, lastTerr.current.cy); lastTerr.current = { cx: -1, cy: -1 }; }
     if (tdrag) { onUpdateTemplate(tdrag.id, { x: tdrag.x, y: tdrag.y, angle: tdrag.angle }); setTdrag(null); }
     if (fdrag) { onUpdateFeature(fdrag.id, { x: fdrag.x, y: fdrag.y }); setFdrag(null); }
@@ -745,7 +854,7 @@ function MapBoard({
   const style = {
     aspectRatio: `${map.cols} / ${map.rows}`,
     backgroundImage: imageUrl ? `url(${imageUrl})` : undefined,
-    "--cols": map.cols, "--rows": map.rows,
+    "--cols": map.cols, "--rows": map.rows, "--zoom": zoom,
   } as React.CSSProperties;
 
   const sampleDef = DEFAULT_MAPS.find((d) => d.id === map.sample);
@@ -772,13 +881,14 @@ function MapBoard({
   const sel = templates.find((t) => t.id === selectedId) ?? null;
   const selHandle = sel && tool === "area" ? handlePos(areaInCells(shown(sel), map)) : null;
 
-  const rulerCells = ruler ? distanceCells(ruler.a, ruler.b, map.diagonal) : 0;
+  const ruleM = ruler ? measure(ruler.a, ruler.b, measureMode, map, tokens, combatants) : null;
 
   return (
-    <div className="board-wrap">
+    <div className="board-zoomwrap" style={{ "--cols": map.cols, "--rows": map.rows } as React.CSSProperties}>
+    <div className="board-wrap" ref={wrapRef} onPointerDownCapture={wrapDown} onPointerMoveCapture={wrapMove} onPointerUpCapture={wrapUp} onPointerCancelCapture={wrapUp}>
       <div
         ref={boardRef}
-        className={`board tool-${tool} ${map.showGrid ? "grid-on" : ""}`}
+        className={`board tool-${tool} ${map.showGrid ? "grid-on" : ""}${zoom > 1 ? " zoomed" : ""}`}
         style={style}
         onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerCancel={boardUp}
       >
@@ -833,7 +943,7 @@ function MapBoard({
             <div
               key={t.id}
               className={`token kind-${c.kind} ${inArea.has(t.id) ? "in-area" : ""} ${t.combatantId === activeId ? "active" : ""} ${out ? "out" : ""} ${drag?.id === t.id ? "dragging" : ""} ${tool !== "move" ? "passive" : ""}`}
-              style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, width: `${(100 / map.cols) * tokScale}%` }}
+              style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, width: `${(100 / map.cols) * tokScale * sizeOf(c)}%` }}
               onPointerDown={(e) => tokenDown(e, t.id)}
               onPointerMove={tokenMove}
               onPointerUp={tokenUp}
@@ -850,12 +960,13 @@ function MapBoard({
           );
         })}
 
-        {ruler && (
+        {ruler && ruleM && (
           <>
             <svg className="ruler" viewBox={`0 0 ${map.cols} ${map.rows}`} preserveAspectRatio="none" aria-hidden>
+              {measureMode === "radius" && <circle className="ruler-zone" cx={ruler.a.cx + 0.5} cy={ruler.a.cy + 0.5} r={Math.max(0.01, ruleM.cells)} />}
               <line x1={ruler.a.cx + 0.5} y1={ruler.a.cy + 0.5} x2={ruler.b.cx + 0.5} y2={ruler.b.cy + 0.5} />
               <circle cx={ruler.a.cx + 0.5} cy={ruler.a.cy + 0.5} r={0.18} />
-              <circle cx={ruler.b.cx + 0.5} cy={ruler.b.cy + 0.5} r={0.18} />
+              {measureMode !== "radius" && <circle cx={ruler.b.cx + 0.5} cy={ruler.b.cy + 0.5} r={0.18} />}
             </svg>
             <div
               className="ruler-label num"
@@ -865,12 +976,19 @@ function MapBoard({
                 top: `${(((ruler.a.cy + ruler.b.cy) / 2 + 0.5) / map.rows) * 100}%`,
               }}
             >
-              {formatDistance(rulerCells, map.cellDist, map.unit)}
-              <small> · {rulerCells} {rulerCells === 1 ? "casilla" : "casillas"}</small>
+              {ruleM.label}{pending ? <small> · toca el destino</small> : null}
             </div>
           </>
         )}
       </div>
+    </div>
+    {zoomable && (
+      <div className="zoom-hud" role="group" aria-label="Zoom del mapa">
+        <button className="btn-icon" onClick={() => zoomAt(zoom / 1.25)} disabled={zoom <= ZOOM_MIN} aria-label="Alejar" title="Alejar (−)"><Icon n="minus" /></button>
+        <button className="zoom-pct num" onClick={() => useUi.getState().set({ fitTick: useUi.getState().fitTick + 1 })} title="Ajustar el mapa a la ventana (0)" aria-label={`Zoom ${Math.round(zoom * 100)} %. Pulsa para ajustar`}>{Math.round(zoom * 100)}%</button>
+        <button className="btn-icon" onClick={() => zoomAt(zoom * 1.25)} disabled={zoom >= ZOOM_MAX} aria-label="Acercar" title="Acercar (+)"><Icon n="plus" /></button>
+      </div>
+    )}
     </div>
   );
 }

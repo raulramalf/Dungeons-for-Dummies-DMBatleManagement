@@ -368,3 +368,28 @@ describe("editor de mapas: exportar / importar", () => {
     expect("rooms" in roundtrip("all").data.maps![0]).toBe(false);
   });
 });
+
+describe("tamaño de ficha e imagen", () => {
+  it("el tamaño y el encuadre de la imagen viajan en la ida y vuelta", () => {
+    const s = src(); s.combatants[0] = { ...s.combatants[0], size: 2, imgScale: 1.5, imgX: 0.3, imgY: -0.2 };
+    const c = roundtrip("battle", s).data.battle!.combatants;
+    expect(c[0]).toMatchObject({ size: 2, imgScale: 1.5, imgX: 0.3, imgY: -0.2 });
+    expect("size" in c[1]).toBe(false); // sin tamaño propio no se añade nada
+  });
+  it("un archivo hostil no puede colar tamaños ni escalas fuera de rango", () => {
+    const raw = JSON.parse(JSON.stringify(buildExport(src(), "battle", imgs)));
+    Object.assign(raw.battle.combatants[0], { size: 9999, imgScale: -50, imgX: "mucho", imgY: 77 });
+    Object.assign(raw.battle.combatants[1], { size: "grande", imgScale: Infinity });
+    const c = parseImport(JSON.stringify(raw)).data.battle!.combatants;
+    expect(c[0].size).toBe(6); expect(c[0].imgScale).toBe(0.5); expect("imgX" in c[0]).toBe(false); expect(c[0].imgY).toBe(1);
+    expect("size" in c[1]).toBe(false); expect("imgScale" in c[1]).toBe(false);
+  });
+  it("los encuentros guardados conservan el tamaño de cada criatura", () => {
+    const s = src(); s.combatants[1] = { ...s.combatants[1], size: 3 };
+    useBattle.setState({ combatants: s.combatants, maps: [], tokens: [], templates: [] } as never);
+    const enc = JSON.parse(JSON.stringify({ id: "e1", name: "Ogros", savedAt: new Date().toISOString(), combatants: [{ name: "Ogro", kind: "enemy", initiative: 1, maxHp: 5, ac: 10, imageKey: null, revealed: true, size: 3, imgScale: 2 }] }));
+    const file = { ...buildExport(src(), "encounters", imgs), encounters: [enc] };
+    const out = parseImport(JSON.stringify(file)).data.encounters![0].combatants[0];
+    expect(out).toMatchObject({ size: 3, imgScale: 2 });
+  });
+});

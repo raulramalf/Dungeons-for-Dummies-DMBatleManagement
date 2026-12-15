@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ACCENTS, SHAPES, UI_SIZES, useSettings, type Side } from "../state/settings";
-import { setShadows, shadowsOn } from "../map3d/quality";
+import { LEVEL_HINT, LEVEL_LABEL, currentLevel, getPref, onQuality, setPref, setShadows, shadowsOn, type QualityPref } from "../map3d/quality";
 import { Icon } from "./Icon";
 
 const Seg = <T extends string | number>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) => (
@@ -14,6 +14,9 @@ const sides: { id: Side; label: string }[] = [{ id: "left", label: "Izquierda" }
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const dlg = useRef<HTMLDialogElement>(null);
   const s = useSettings();
+  const [pref, setPrefState] = useState<QualityPref>(getPref());
+  const [lvl, setLvl] = useState(currentLevel());
+  useEffect(() => onQuality(() => { setPrefState(getPref()); setLvl(currentLevel()); }), []);
   useEffect(() => { dlg.current?.showModal(); }, []);
 
   return (
@@ -49,9 +52,31 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       </section>
 
       <section className="set-sec">
+        <h3>Mapa 2D</h3>
+        <div className="set-row"><span>Cuadrícula</span>
+          <div className="seg-row">
+            <label className="range"><input type="range" min={0} max={0.8} step={0.02} value={s.gridOpacity} onChange={(e) => s.set({ gridOpacity: Number(e.target.value) })} aria-label="Opacidad de la cuadrícula" /><output>{Math.round(s.gridOpacity * 100)}%</output></label>
+            <label className="swatch custom" title="Color de la cuadrícula"><input type="color" value={s.gridColor} onChange={(e) => s.set({ gridColor: e.target.value })} aria-label="Color de la cuadrícula" /></label>
+          </div>
+        </div>
+        <div className="set-row"><span>Puertas, cofres y objetos</span><Seg label="Marcadores" value={s.featureStyle} options={[{ id: "icon", label: "Con icono" }, { id: "dot", label: "Punto discreto" }]} onChange={(featureStyle) => s.set({ featureStyle })} /></div>
+        <div className="set-row"><span>Niebla que ves tú</span>
+          <label className="range"><input type="range" min={0.3} max={0.9} step={0.02} value={s.dmFog} onChange={(e) => s.set({ dmFog: Number(e.target.value) })} aria-label="Opacidad de la niebla del DM" /><output>{Math.round(s.dmFog * 100)}%</output></label>
+        </div>
+        <div className="set-row"><span>Alturas</span>
+          <label className="toggle"><input type="checkbox" checked={s.heightNumbers} onChange={(e) => s.set({ heightNumbers: e.target.checked })} />Número de altura en las casillas elevadas</label>
+        </div>
+        <p className="hint">Con la rueda del ratón, los botones +/− o pellizcando con dos dedos acercas el mapa; arrástralo para moverte y pulsa 0 para ajustarlo.</p>
+      </section>
+
+      <section className="set-sec">
         <h3>Distribución</h3>
         <div className="set-row"><span>Herramientas del mapa</span><Seg label="Herramientas" value={s.railSide} options={sides} onChange={(railSide) => s.set({ railSide })} /></div>
         <div className="set-row"><span>Panel de turno e iniciativa</span><Seg label="Panel" value={s.sidePanel} options={sides} onChange={(sidePanel) => s.set({ sidePanel })} /></div>
+        <div className="set-row"><span>Calidad del 3D</span>
+          <Seg label="Calidad del 3D" value={pref} options={(["auto", "high", "medium", "low"] as QualityPref[]).map((id) => ({ id, label: LEVEL_LABEL[id] }))} onChange={setPref} />
+        </div>
+        <p className="hint">{LEVEL_HINT[pref]}{pref === "auto" ? ` (ahora: ${LEVEL_LABEL[lvl]})` : ""}.</p>
         <div className="set-row"><span>Sombras en el 3D</span>
           <label className="toggle"><input type="checkbox" defaultChecked={shadowsOn()} onChange={(e) => setShadows(e.target.checked)} />Activadas (quítalas si la tablet va justa)</label>
         </div>

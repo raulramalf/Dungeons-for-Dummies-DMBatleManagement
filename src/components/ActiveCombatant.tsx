@@ -3,10 +3,13 @@ import { useBattle } from "../state/store";
 import { CONDITIONS } from "../state/types";
 import { HpBar } from "./HpBar";
 import { PortraitPicker } from "./Portrait";
+import { TokenLookDialog } from "./TokenLookDialog";
+import { Icon } from "./Icon";
 
 export function ActiveCombatant() {
   const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait } = useBattle();
   const [amount, setAmount] = useState(5);
+  const [look, setLook] = useState(false);
   const c = combatants[turnIndex];
 
   if (!c) return <p className="empty">Cuando haya combatientes, aquí verás al que tiene el turno.</p>;
@@ -19,6 +22,8 @@ export function ActiveCombatant() {
           <p className="eyebrow">Turno de</p>
           <h2 className="active-name">{c.name}</h2>
           {c.imageKey && <button className="btn-link" onClick={() => setPortrait(c.id, null)}>Quitar imagen</button>}
+          <button className="btn-link" onClick={() => setLook(true)}><Icon n="settings" size={14} /> Tamaño e imagen de la ficha</button>
+          {look && <TokenLookDialog id={c.id} onClose={() => setLook(false)} />}
         </div>
       </div>
       <div className="stats">

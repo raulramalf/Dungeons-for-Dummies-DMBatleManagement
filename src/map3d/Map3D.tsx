@@ -5,23 +5,29 @@ import { loadImage } from "../state/images";
 import { DEFAULT_MAPS, roomCellSet, roomCellsOf, seenThroughFog, type Feature, type WallPiece } from "../state/defaultMaps";
 import { isOpenable, mapFeatures } from "../state/features";
 import { groundY, matOf, maxTop, topY, type Material } from "../state/terrain";
-import { areaInCells, cellAt, distanceCells, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
+import { areaInCells, cellAt, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
+import { cellOfToken, measure } from "../state/measure";
+import { sizeOf, snapCenter } from "../state/look";
+import type { MeasureMode } from "../state/ui";
 import type { Combatant, MapDef, Template, Terrain, Token } from "../state/types";
-import { areaYaw, snapToCell, toFraction } from "./coords";
+import { areaYaw, toFraction } from "./coords";
 import { getPortrait } from "./portraits";
 import { camBus } from "../sync";
 import { isPlayerView } from "../view";
 import { KIND_COLOR, SPRITE_H, SPRITE_W, drawTokenArt, tokenSignature, type TokenArt } from "./tokenArt";
 import { Icon } from "../components/Icon";
 import { paintSide, paintTile, tintOf, variantOf } from "../state/matArt";
-import { onQuality, setShadows, shadowsOn } from "./quality";
+import { LEVEL_HINT, LEVEL_LABEL, currentLevel, getPref, isSlow, onQuality, profile, setPref, setShadows, shadowsOn, stepDown, type QualityPref } from "./quality";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useSettings } from "../state/settings";
 
 export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" | "terrain";
 /** Muros de los mapas de ejemplo: altos (con volumen), bajos (no tapan las fichas) u ocultos. */
-export type WallMode = "high" | "low" | "off";
+export type { WallMode } from "../state/ui";
+import type { WallMode } from "../state/ui";
 
 export interface Map3DProps {
+  measureMode: MeasureMode;
   map: MapDef; walls: WallMode; snap: boolean; tool: Tool; brush: number; playerView: boolean; hideEnemyHp: boolean; presenting: boolean;
   tokens: Token[]; combatants: Combatant[]; activeId?: string;
   templates: Template[]; selectedId: string | null;
@@ -44,7 +50,7 @@ export interface Map3DProps {
 }
 
 interface TokenObj {
-  group: THREE.Group; sprite: THREE.Sprite; pedestal: THREE.Mesh; ringActive: THREE.Mesh; ringArea: THREE.Mesh;
+  group: THREE.Group; sprite: THREE.Sprite; pedestal: THREE.Mesh; ringActive: THREE.Mesh; ringArea: THREE.Mesh; shadow: THREE.Mesh;
   canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; sig: string; portrait: ImageBitmap | null; portraitKey: string | null;
 }
 interface Label { el: HTMLDivElement; at: THREE.Vector3 }
@@ -59,10 +65,13 @@ const FOG_PX = 12;
 const TABLE_Y = -2.65, CELL_BOTTOM = -2.45;
 
 function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // lanza si no hay WebGL
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  let P = profile();
+  const renderer = new THREE.WebGLRenderer({ antialias: P.msaa, alpha: true, powerPreference: "high-performance" }); // lanza si no hay WebGL
+  renderer.setPixelRatio(P.dpr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = shadowsOn(); renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = P.shadows; renderer.shadowMap.type = P.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  // Las sombras no cambian al mover la cámara: solo se recalculan cuando cambia la escena (fichas, puertas…). Es el mayor ahorro.
+  renderer.shadowMap.autoUpdate = false;
   host.appendChild(renderer.domElement);
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
@@ -83,25 +92,35 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const areaLayer = new THREE.Group(); scene.add(areaLayer);
   scene.add(new THREE.AmbientLight(0xffffff, 1.15));
   const sun = new THREE.DirectionalLight(0xfff1d6, 1.9); sun.position.set(-0.6, 1.2, 0.9); scene.add(sun, sun.target);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
+  sun.castShadow = true; sun.shadow.mapSize.set(P.shadowSize, P.shadowSize); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
   /** Encaja la cámara de sombras en el mapa: así la resolución no se desperdicia fuera del tablero. */
   const fitSun = (cols: number, rows: number) => {
     const cx = cols / 2, cz = rows / 2, k = Math.max(cols, rows), cam = sun.shadow.camera;
     sun.target.position.set(cx, 0, cz); sun.position.set(cx - 0.6 * k, 1.2 * k, cz + 0.9 * k);
     cam.left = -k * 0.85; cam.right = k * 0.85; cam.top = k * 0.85; cam.bottom = -k * 0.85; cam.near = 0.5; cam.far = k * 4; cam.updateProjectionMatrix();
   };
-  const shadowify = (root: THREE.Object3D, receive = false) => root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(m.material as THREE.Material).transparent) { m.castShadow = true; if (receive) m.receiveShadow = true; } });
-  const unsubQuality = onQuality(() => {
-    renderer.shadowMap.enabled = shadowsOn();
+  const shadowify = (root: THREE.Object3D, receive = false) => root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.noShadow && !(m.material as THREE.Material).transparent) { m.castShadow = true; if (receive) m.receiveShadow = true; } });
+  /** Aplica el nivel de calidad vigente: resolución, sombras y cuántas luces tienen las antorchas. */
+  const applyQuality = () => {
+    const prev = P; P = profile();
+    renderer.setPixelRatio(P.dpr); resize();
+    renderer.shadowMap.enabled = P.shadows; renderer.shadowMap.type = P.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    if (prev.shadowSize !== P.shadowSize) { sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.mapSize.set(P.shadowSize, P.shadowSize); }
     scene.traverse((o) => { const mt = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mt) ? mt : mt ? [mt] : []).forEach((x) => { x.needsUpdate = true; }); });
+    if (prev.lights !== P.lights) { featKey = ""; scheduleUpdate(); } // las luces puntuales se crean al construir los objetos
     mark();
-  });
+  };
+  const unsubQuality = onQuality(applyQuality);
   const rulerLayer = new THREE.Group(); scene.add(rulerLayer);
   const labelLayer = document.createElement("div"); labelLayer.className = "map3d-labels"; host.appendChild(labelLayer);
 
   let dirty = true, raf = 0, disposed = false, mapKey = "", lastMapId = "";
-  const mark = () => { dirty = true; };
-  controls.addEventListener("change", mark);
+  let shadowDirty = true;
+  /** Cambió la escena (y por tanto las sombras). */
+  const mark = () => { dirty = true; shadowDirty = true; };
+  /** Solo se movió la cámara: se redibuja, pero las sombras siguen valiendo. */
+  const markCam = () => { dirty = true; };
+  controls.addEventListener("change", markCam);
   // Cámara compartida: el DM manda la suya y la ventana de jugadores la sigue (sin controles propios).
   let unsubCam = () => {};
   if (isPlayerView) {
@@ -109,7 +128,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     unsubCam = camBus.subscribe((c) => {
       controls.target.set(c.t[0], 0, c.t[1]);
       camera.position.set(c.t[0] + c.o[0], c.o[1], c.t[1] + c.o[2]);
-      controls.update(); mark();
+      controls.update(); markCam();
     });
   } else {
     controls.addEventListener("change", () => {
@@ -138,7 +157,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     controls.target.set(cols / 2, 0, rows / 2);
     camera.position.set(cols / 2, d * Math.sin(0.9), rows / 2 + d * Math.cos(0.9));
     controls.minDistance = 4; controls.maxDistance = Math.max(cols, rows) * 2.2;
-    controls.update(); mark();
+    controls.update(); markCam();
   };
 
   const buildWorld = (m: MapDef, isNewMap: boolean) => {
@@ -303,7 +322,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   let lightBudget = 0, lastFlick = 0;
   const flame = (g: THREE.Group, x: number, y: number, z: number, size: number, power: number) => {
     const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.16 * size, 0.5 * size, 10), new THREE.MeshBasicMaterial({ color: ghost ? 0x88553a : 0xffa63a }));
-    mesh.position.set(x, y, z); g.add(mesh);
+    mesh.position.set(x, y, z); mesh.userData.noShadow = true; g.add(mesh);
     let light: THREE.PointLight | null = null;
     if (!ghost && lightBudget > 0) { lightBudget--; light = new THREE.PointLight(0xffa24a, power, 7.5, 2); light.position.set(x, y + 0.25, z); g.add(light); }
     flames.push({ mesh, light, base: power });
@@ -366,6 +385,27 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     return g;
   };
 
+  /**
+   * El decorado no se anima: se junta en una sola malla por material (un árbol pasa de ~4 llamadas de dibujo a 3, una mesa
+   * con sus sillas de ~10 a 2…). Las llamas, que parpadean, se quedan aparte.
+   */
+  const mergeStatic = (root: THREE.Group) => {
+    root.updateMatrixWorld(true);
+    const groups = new Map<THREE.Material, THREE.BufferGeometry[]>(); const merged: THREE.Mesh[] = [];
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.userData.noShadow || Array.isArray(m.material) || m.matrixWorld.determinant() <= 0) return;
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "uv") g.deleteAttribute(k);
+      g.applyMatrix4(m.matrixWorld);
+      const list = groups.get(m.material); if (list) list.push(g); else groups.set(m.material, [g]);
+      merged.push(m);
+    });
+    if (merged.length < 2) { for (const l of groups.values()) l.forEach((g) => g.dispose()); return; }
+    for (const m of merged) { m.parent?.remove(m); m.geometry.dispose(); }
+    for (const [mat, list] of groups) { const geo = mergeGeometries(list, false); if (geo) root.add(new THREE.Mesh(geo, mat)); list.forEach((g) => g.dispose()); }
+  };
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false }); // material compartido e invisible para las cajas de clic
   const makeFeature = (f: Feature, yOff: number): FeatObj => {
     const g = new THREE.Group();
     const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
@@ -413,11 +453,11 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       inner.add(grid);
       set = (p) => { grid.position.y = 1.25 * p; };
     } else { // mobiliario y decorado
-      const d = makeDecor(f); d.position.set(cx, 0, cy); inner.add(d);
+      const d = makeDecor(f); mergeStatic(d); d.position.set(cx, 0, cy); inner.add(d);
     }
     const clickable = isOpenable(f.kind) || (f.kind === "stairs" && !!f.link);
     const tall = f.kind === "tree" ? 2.6 : f.kind === "pillar" || f.kind === "statue" || f.kind === "bookshelf" ? 1.8 : 1.3;
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(f.w, tall, f.h), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(f.w, tall, f.h), hitMat); // caja de clic: se puede apuntar pero no se dibuja
     hit.position.set(cx, tall / 2, cy); hit.userData.featureId = f.id; hit.userData.clickable = clickable; inner.add(hit); featHits.push(hit);
     const turn = Math.abs(Math.sin(((f.rot ?? 0) * Math.PI) / 180)) > 0.2 ? Math.max(f.w, f.h) : 0;
     return { f, group: g, p: 0, target: 0, set, b: { x0: f.x - 1 - turn / 2, y0: f.y - 1 - turn / 2, x1: f.x + f.w + 1 + turn / 2, y1: f.y + f.h + 1 + turn / 2 } };
@@ -425,7 +465,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
 
   let fdrag: { id: string; dx: number; dy: number; x: number; y: number } | null = null;
   const buildFeatures = (m: MapDef, selectedId: string | null, hideHidden: boolean) => {
-    clearGroup(featLayer); featObjs = []; featHits = []; flames = []; lightBudget = 10; fmats.forEach((x) => x.dispose()); fmats.clear(); featSeen = null;
+    clearGroup(featLayer); featObjs = []; featHits = []; flames = []; lightBudget = P.lights; fmats.forEach((x) => x.dispose()); fmats.clear(); featSeen = null;
     const open = new Set(m.open ?? []);
     for (const f0 of mapFeatures(m)) {
       if (f0.hidden && hideHidden) continue;
@@ -473,7 +513,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   // ---------------------------------------------------------------- fichas
   const tokenObjs = new Map<string, TokenObj>();
   let hitTargets: THREE.Object3D[] = [];
-  let drag: { id: string; x: number; y: number } | null = null;
+  let drag: { id: string; x: number; y: number; size: number } | null = null;
 
   const makeToken = (): TokenObj => {
     const group = new THREE.Group();
@@ -491,7 +531,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
     shadow.position.y = 0.025;
     group.add(shadow, ringActive, ringArea, pedestal, sprite);
-    return { group, sprite, pedestal, ringActive, ringArea, canvas, tex, sig: "", portrait: null, portraitKey: null };
+    return { group, sprite, pedestal, ringActive, ringArea, shadow, canvas, tex, sig: "", portrait: null, portraitKey: null };
   };
 
   const redrawToken = (o: TokenObj, art: TokenArt) => {
@@ -517,13 +557,15 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       o.group.visible = !(fogOpaque && hiddenByFog && c.kind === "enemy");
       const pos = drag?.id === t.id ? drag : t;
       o.group.position.set(pos.x * m.cols, groundY(m.terrain, m.cols, m.rows, pos.x * m.cols, pos.y * m.rows), pos.y * m.rows);
-      const art: TokenArt = { name: c.name, kind: c.kind, hp: c.hp, maxHp: c.maxHp, tempHp: c.tempHp, revealed: c.revealed, showHp: st.tokenHp && !(p.hideEnemyHp && c.kind === "enemy"), imageKey: c.imageKey ?? null, shape: st.tokenShape, showName: st.tokenName };
+      const art: TokenArt = { name: c.name, kind: c.kind, hp: c.hp, maxHp: c.maxHp, tempHp: c.tempHp, revealed: c.revealed, showHp: st.tokenHp && !(p.hideEnemyHp && c.kind === "enemy"), imageKey: c.imageKey ?? null, shape: st.tokenShape, showName: st.tokenName, imgScale: c.imgScale, imgX: c.imgX, imgY: c.imgY };
       const wantKey = c.revealed ? (c.imageKey ?? null) : null;
       if (o.portraitKey !== wantKey) {
         o.portraitKey = wantKey; o.portrait = null;
         if (wantKey) getPortrait(wantKey).then((bmp) => { const cur = tokenObjs.get(t.id); if (cur && cur.portraitKey === wantKey && bmp) { cur.portrait = bmp; cur.sig = ""; scheduleUpdate(); } });
       }
-      o.sprite.scale.set(1.6 * st.tokenScale, (1.6 * st.tokenScale * SPRITE_H) / SPRITE_W, 1); o.pedestal.scale.set(st.tokenScale, 1, st.tokenScale);
+      const k = sizeOf(c) * st.tokenScale; // casillas de lado × ajuste del usuario
+      o.sprite.scale.set(1.6 * k, (1.6 * k * SPRITE_H) / SPRITE_W, 1); o.pedestal.scale.set(k, 1, k);
+      o.ringActive.scale.set(k, 1, k); o.ringArea.scale.set(k, 1, k); o.shadow.scale.set(k, 1, k);
       const sig = tokenSignature(art, !!o.portrait);
       if (sig !== o.sig) { o.sig = sig; redrawToken(o, art); }
       const down = c.hp <= 0;
@@ -592,15 +634,30 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   // ---------------------------------------------------------------- regla
   let ruler: { a: Cell; b: Cell } | null = null;
   let rulerLabel: Label | null = null;
+  let lastMode: MeasureMode = "line";
+  let rulerPending = false; // regla «de dos toques»: ya hay punto A y se espera el B
+  let measureDown: { x: number; y: number; moved: boolean } | null = null;
+  const cellY = (m: MapDef, c: Cell) => groundY(m.terrain, m.cols, m.rows, c.cx + 0.5, c.cy + 0.5) + 0.15;
   const drawRuler = (p: Map3DProps) => {
     clearGroup(rulerLayer); rulerLabel?.el.remove(); rulerLabel = null;
     if (ruler) {
-      const A = new THREE.Vector3(ruler.a.cx + 0.5, 0.15, ruler.a.cy + 0.5), B = new THREE.Vector3(ruler.b.cx + 0.5, 0.15, ruler.b.cy + 0.5);
-      rulerLayer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, B]), new THREE.LineBasicMaterial({ color: 0xffe27a })));
-      for (const v of [A, B]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffe27a })); s.position.copy(v); rulerLayer.add(s); }
-      const cells = distanceCells(ruler.a, ruler.b, p.map.diagonal);
+      const A = new THREE.Vector3(ruler.a.cx + 0.5, cellY(p.map, ruler.a), ruler.a.cy + 0.5), B = new THREE.Vector3(ruler.b.cx + 0.5, cellY(p.map, ruler.b), ruler.b.cy + 0.5);
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffe27a });
+      const m = measure(ruler.a, ruler.b, p.measureMode, p.map, p.tokens, p.combatants);
+      const dot = (v: THREE.Vector3) => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), mat); s.position.copy(v); rulerLayer.add(s); };
+      dot(A);
+      if (p.measureMode === "radius") {
+        const r = Math.max(0.01, m.cells), y = A.y + 0.04;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(Math.max(0, r - 0.07), r + 0.07, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+        ring.position.set(A.x, y, A.z); disc.position.set(A.x, y - 0.01, A.z); rulerLayer.add(ring, disc);
+        rulerLayer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, B]), new THREE.LineBasicMaterial({ color: 0xffe27a })));
+      } else {
+        rulerLayer.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([A, B]), new THREE.LineBasicMaterial({ color: 0xffe27a })));
+        dot(B);
+      }
       const el = document.createElement("div"); el.className = "map3d-label ruler"; el.setAttribute("role", "status");
-      el.textContent = `${formatDistance(cells, p.map.cellDist, p.map.unit)} · ${cells} ${cells === 1 ? "casilla" : "casillas"}`;
+      el.textContent = rulerPending ? `${m.label} · toca el destino` : m.label;
       labelLayer.appendChild(el); rulerLabel = { el, at: A.clone().add(B).multiplyScalar(0.5).setY(0.5) };
     }
     mark();
@@ -627,9 +684,9 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     const hit = ray.intersectObjects(hitTargets, false).find((h) => h.object.visible && h.object.parent?.visible);
     return (hit?.object.userData.tokenId as string | undefined) ?? null;
   };
-  const snapFrac = (px: number, py: number, p: Map3DProps) => {
+  const snapFrac = (px: number, py: number, p: Map3DProps, size = 1) => {
     const f = toFraction(px, py, p.map);
-    return p.snap ? snapToCell(f.x, f.y, p.map) : f;
+    return p.snap ? snapCenter(f.x, f.y, p.map.cols, p.map.rows, size) : f;
   };
 
   type Gesture = { kind: "token" | "measure" | "paint" | "area" | "feature" | "fdrag" | "terrain" };
@@ -643,8 +700,8 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     const p = getProps(); const g = groundPoint(e);
     if (!gesture || !g) return;
     if (gesture.kind === "fdrag" && fdrag) { fdrag = { ...fdrag, x: Math.round(g.x + fdrag.dx), y: Math.round(g.z + fdrag.dy) }; refreshFeatures(p); return; }
-    if (gesture.kind === "token" && drag) { const f = snapFrac(g.x, g.z, p); drag.x = f.x; drag.y = f.y; updateTokens(p); }
-    else if (gesture.kind === "measure" && ruler) { const f = toFraction(g.x, g.z, p.map); ruler = { a: ruler.a, b: cellAt(p.map, f.x, f.y) }; drawRuler(p); }
+    if (gesture.kind === "token" && drag) { const f = snapFrac(g.x, g.z, p, drag.size); drag.x = f.x; drag.y = f.y; updateTokens(p); }
+    else if (gesture.kind === "measure" && ruler) { if (measureDown && Math.hypot(e.clientX - measureDown.x, e.clientY - measureDown.y) > 6) measureDown.moved = true; const f = toFraction(g.x, g.z, p.map); ruler = { a: ruler.a, b: cellAt(p.map, f.x, f.y) }; drawRuler(p); }
     else if (gesture.kind === "paint") paintAt(g, p);
     else if (gesture.kind === "terrain") { const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); if (c.cx !== lastTerr.cx || c.cy !== lastTerr.cy) { lastTerr = c; p.onTerrain("move", c.cx, c.cy); } }
     else if (gesture.kind === "area" && tdrag) {
@@ -667,7 +724,17 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const onUpWin = (e: PointerEvent) => {
     // un toque sin arrastrar sobre una puerta, trampilla, cofre o reja la abre o la cierra
     if (e.type === "pointerup" && gesture?.kind === "feature" && featPress && !featPress.moved) getProps().onToggleFeature(featPress.id);
-    featPress = null; endGesture();
+    // un toque suelto con la regla deja el punto A fijado y espera un segundo toque (así se mide sin arrastrar, también con el dedo)
+    if (e.type === "pointerup" && gesture?.kind === "measure" && measureDown && !measureDown.moved && ruler) { rulerPending = true; drawRuler(getProps()); }
+    measureDown = null; featPress = null; endGesture();
+  };
+  /** Con el ratón, entre los dos toques la regla sigue al puntero. */
+  const onHover = (e: PointerEvent) => {
+    if (!rulerPending || !ruler || gesture || e.pointerType !== "mouse") return;
+    const p = getProps(); if (p.tool !== "measure") return;
+    const g = groundPoint(e); if (!g) return;
+    const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y);
+    if (c.cx !== ruler.b.cx || c.cy !== ruler.b.cy) { ruler = { a: ruler.a, b: c }; drawRuler(p); }
   };
 
   const onDown = (e: PointerEvent) => {
@@ -682,11 +749,14 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
         return;
       }
       const t = p.tokens.find((x) => x.id === id); if (!t) return;
-      drag = { id, x: t.x, y: t.y }; begin({ kind: "token" }); return;
+      drag = { id, x: t.x, y: t.y, size: sizeOf(p.combatants.find((x) => x.id === t.combatantId)) }; begin({ kind: "token" }); return;
     }
     const g = groundPoint(e); if (!g) return;
     if (p.tool === "measure") {
-      const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); ruler = { a: c, b: c }; drawRuler(p); begin({ kind: "measure" }); return;
+      const tid = pickToken(e), tk = tid ? p.tokens.find((x) => x.id === tid) : undefined; // sobre una ficha: mide desde su casilla
+      const f = toFraction(g.x, g.z, p.map); const c = tk ? cellOfToken(p.map, tk) : cellAt(p.map, f.x, f.y);
+      if (rulerPending && ruler) { e.stopPropagation(); rulerPending = false; ruler = { a: ruler.a, b: c }; drawRuler(p); return; } // segundo toque: fija el destino
+      ruler = { a: c, b: c }; rulerPending = false; measureDown = { x: e.clientX, y: e.clientY, moved: false }; drawRuler(p); begin({ kind: "measure" }); return;
     }
     if (p.tool === "reveal" || p.tool === "hide") { begin({ kind: "paint" }); paintAt(g, p); return; }
     if (p.tool === "terrain") { const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); lastTerr = c; begin({ kind: "terrain" }); p.onTerrain("down", c.cx, c.cy); return; }
@@ -715,7 +785,8 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   };
   // en captura sobre el contenedor: se ejecuta antes que OrbitControls (que escucha en el canvas)
   host.addEventListener("pointerdown", onDown, true);
-  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && ruler) { ruler = null; drawRuler(getProps()); } };
+  host.addEventListener("pointermove", onHover);
+  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && ruler) { ruler = null; rulerPending = false; drawRuler(getProps()); } };
   window.addEventListener("keydown", onKey);
 
   // ---------------------------------------------------------------- bucle, tamaño y API
@@ -725,7 +796,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const resize = () => {
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
     renderer.setSize(w, h, false); renderer.domElement.style.width = "100%"; renderer.domElement.style.height = "100%";
-    camera.aspect = w / h; camera.updateProjectionMatrix(); mark();
+    camera.aspect = w / h; camera.updateProjectionMatrix(); markCam();
   };
   const ro = new ResizeObserver(resize); ro.observe(host); resize();
 
@@ -739,27 +810,48 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       l.el.style.transform = `translate(-50%,-50%) translate(${((proj.x + 1) / 2) * w}px, ${((1 - proj.y) / 2) * h}px)`;
     }
   };
+  // Gancho de diagnóstico (solo lectura): permite medir llamadas de dibujo y tiempo por fotograma desde las pruebas.
+  (host as unknown as { __dfd?: unknown }).__dfd = {
+    info: renderer.info,
+    render: () => renderer.render(scene, camera),
+    /** Dibuja n fotogramas moviendo la cámara (como al orbitar) y espera a que la GPU termine: tiempo medio por fotograma en ms. */
+    bench: (n: number) => {
+      const gl = renderer.getContext(); const t0 = performance.now();
+      for (let i = 0; i < n; i++) { camera.position.x += Math.sin(i) * 0.01; camera.updateMatrixWorld(); renderer.render(scene, camera); }
+      gl.finish(); return (performance.now() - t0) / n;
+    },
+  };
+  // Medición de fluidez (solo el DM, solo en «Auto»): intervalos entre fotogramas seguidos mientras algo se mueve.
+  let lastDraw = 0, lastTickDrew = false, lastDrop = 0; const dts: number[] = [];
   const loop = () => {
     if (disposed) return;
     raf = requestAnimationFrame(loop);
     if (controls.update()) dirty = true;
-    if (flames.length) { const now = performance.now(); if (now - lastFlick > 110) { lastFlick = now; for (const f of flames) { const k = 0.82 + Math.random() * 0.36; if (f.light) f.light.intensity = f.base * k; f.mesh.scale.set(0.9 + Math.random() * 0.2, 0.8 + Math.random() * 0.4, 0.9 + Math.random() * 0.2); } dirty = true; } }
-    for (const o of featObjs) { const d = o.target - o.p; if (Math.abs(d) > 0.002) { o.p += d * 0.2; if (Math.abs(o.target - o.p) <= 0.002) o.p = o.target; o.set(o.p); dirty = true; } }
-    if (!dirty) return;
-    dirty = false; renderer.render(scene, camera); placeLabels();
+    if (P.flicker && flames.length) { const now = performance.now(); if (now - lastFlick > 130) { lastFlick = now; for (const f of flames) { const k = 0.82 + Math.random() * 0.36; if (f.light) f.light.intensity = f.base * k; f.mesh.scale.set(0.9 + Math.random() * 0.2, 0.8 + Math.random() * 0.4, 0.9 + Math.random() * 0.2); } dirty = true; } }
+    for (const o of featObjs) { const d = o.target - o.p; if (Math.abs(d) > 0.002) { o.p += d * 0.2; if (Math.abs(o.target - o.p) <= 0.002) o.p = o.target; o.set(o.p); dirty = true; shadowDirty = true; } }
+    if (!dirty) { lastTickDrew = false; return; }
+    dirty = false;
+    if (shadowDirty) { shadowDirty = false; renderer.shadowMap.needsUpdate = true; }
+    const t = performance.now();
+    renderer.render(scene, camera); placeLabels();
+    if (!isPlayerView && getPref() === "auto") {
+      if (lastTickDrew) { const dt = t - lastDraw; if (dt < 120) { dts.push(dt); if (dts.length > 60) dts.shift(); } }
+      if (isSlow(dts) && t - lastDrop > 4000 && stepDown()) { lastDrop = t; dts.length = 0; }
+    }
+    lastDraw = t; lastTickDrew = true;
   };
   raf = requestAnimationFrame(loop);
 
   const orbitBy = (angle: number) => {
     const off = camera.position.clone().sub(controls.target); const c = Math.cos(angle), s = Math.sin(angle);
-    camera.position.set(controls.target.x + off.x * c + off.z * s, camera.position.y, controls.target.z - off.x * s + off.z * c); controls.update(); mark();
+    camera.position.set(controls.target.x + off.x * c + off.z * s, camera.position.y, controls.target.z - off.x * s + off.z * c); controls.update(); markCam();
   };
 
   const api: Engine = {
     update() {
       const p = getProps(); const m = p.map;
       const key = `${m.id}|${m.imageKey ?? ""}|${m.cols}|${m.rows}|${m.showGrid}`;
-      if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; wallKey = ""; featKey = ""; fdrag = null; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
+      if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; rulerPending = false; wallKey = ""; featKey = ""; fdrag = null; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
       if (m.terrain !== terrainRef || m.showGrid !== terrainGrid || mapKey !== terrKey) { terrainRef = m.terrain; terrainGrid = m.showGrid; terrKey = mapKey; buildTerrain(m); }
       if (ground) ground.visible = !m.terrain;
       if (gridLines) gridLines.visible = m.showGrid && !m.terrain;
@@ -775,14 +867,15 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
         featSeen = { revealed: m.revealed, opaque: (p.presenting || p.playerView) && m.fogEnabled, fog: m.fogEnabled }; applyFogVisibility(m, featSeen.opaque);
       }
       updateTokens(p); updateTemplates(p);
-      if (ruler && p.tool !== "measure") { ruler = null; drawRuler(p); }
+      if (ruler && p.tool !== "measure") { ruler = null; rulerPending = false; drawRuler(p); }
+      else if (ruler && lastMode !== p.measureMode) { lastMode = p.measureMode; drawRuler(p); }
     },
     camera(action) {
       if (action === "reset") frameCamera(getProps().map.cols, getProps().map.rows);
       else if (action === "left") orbitBy(-Math.PI / 4);
       else if (action === "right") orbitBy(Math.PI / 4);
-      else if (action === "top") { const d = camera.position.distanceTo(controls.target); camera.position.set(controls.target.x, d, controls.target.z + 0.01); controls.update(); mark(); }
-      else { camera.position.sub(controls.target).multiplyScalar(action === "in" ? 0.8 : 1.25).add(controls.target); controls.update(); mark(); }
+      else if (action === "top") { const d = camera.position.distanceTo(controls.target); camera.position.set(controls.target.x, d, controls.target.z + 0.01); controls.update(); markCam(); }
+      else { camera.position.sub(controls.target).multiplyScalar(action === "in" ? 0.8 : 1.25).add(controls.target); controls.update(); markCam(); }
     },
     dispose() {
       unsubCam(); unsubQuality();
@@ -803,7 +896,10 @@ export default function Map3D(props: Map3DProps) {
   const propsRef = useRef(props); propsRef.current = props;
   const engine = useRef<Engine | null>(null);
   const [shadows, setShadowsState] = useState(shadowsOn());
-  useEffect(() => onQuality(() => setShadowsState(shadowsOn())), []);
+  const [pref, setPrefState] = useState<QualityPref>(getPref());
+  const [lvl, setLvl] = useState(currentLevel());
+  useEffect(() => onQuality(() => { setShadowsState(shadowsOn()); setPrefState(getPref()); setLvl(currentLevel()); }), []);
+  const cycle = () => setPref(({ auto: "high", high: "medium", medium: "low", low: "auto" } as Record<QualityPref, QualityPref>)[pref]);
 
   useEffect(() => {
     try { engine.current = createEngine(host.current!, () => propsRef.current); }
@@ -826,6 +922,7 @@ export default function Map3D(props: Map3DProps) {
           <button className="btn-icon" onClick={cam("out")} aria-label="Alejar" title="Alejar"><Icon n="minus" /></button>
           <button className="btn-icon" onClick={cam("top")} aria-label="Vista cenital" title="Vista cenital"><Icon n="target" /></button>
           <button className="btn-icon" onClick={cam("reset")} aria-label="Restablecer cámara" title="Restablecer cámara"><Icon n="home" /></button>
+          {!isPlayerView && <button className="btn-icon quality-btn" onClick={cycle} aria-label={`Calidad del 3D: ${LEVEL_LABEL[pref]}`} title={`Calidad del 3D: ${LEVEL_LABEL[pref]}${pref === "auto" ? ` (ahora ${LEVEL_LABEL[lvl]})` : ""}. ${LEVEL_HINT[pref]}. Pulsa para cambiar.`}><Icon n="gauge" /><span>{pref === "auto" ? `Auto · ${LEVEL_LABEL[lvl]}` : LEVEL_LABEL[pref]}</span></button>}
           {!isPlayerView && <button className="btn-icon" aria-pressed={shadows} onClick={() => setShadows(!shadows)} aria-label="Sombras" title={shadows ? "Quitar sombras (más fluido en tablets lentas)" : "Activar sombras"}><Icon n="shadow" /></button>}
         </div>
       )}

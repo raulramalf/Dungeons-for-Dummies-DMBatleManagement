@@ -237,3 +237,10 @@ La pantalla de jugadores puede estar en **otro aparato** (una tele con navegador
 **Despliegue en la web (solo para el código corto):** `php artisan migrate` y añadir el origen de la app a `CORS_ALLOWED_ORIGINS`. Por la web solo pasa la oferta de conexión, no la batalla.
 
 **Limitaciones:** si se corta la conexión, la pantalla avisa y hay que emparejar de nuevo con un código nuevo. No está probado con una tele ni una tablet reales, y el emparejamiento por código corto no está probado en un navegador contra la web real.
+
+## Menú superior, zoom 2D, medir y rendimiento
+- **Barra de menús:** Archivo, Mapa, Herramientas, Vista, Pantalla y Combate. Reúne todas las opciones de la app (nuevo mapa, niebla, plantas, herramientas, 2D/3D, zoom, muros, calidad del 3D, paneles, presentar, pantalla completa, exportar…). Los elementos con casilla se quedan abiertos; `Esc` o un toque fuera cierran. El menú y el mapa comparten el estado de `src/state/ui.ts`.
+- **Tamaño de ficha:** de 0,5 a 6 casillas (⚙ en la lista de iniciativa o al crear). Las de tamaño par se centran en la esquina de la cuadrícula. La imagen tiene escala y desplazamiento propios.
+- **Zoom del mapa 2D:** botones, rueda, pellizco y teclas `+ − 0`; se desplaza arrastrando el fondo con «Mover».
+- **Medir:** dos toques (A y B) en 2D y 3D, o arrastrar. Modo «Radio de zona» cuenta las fichas dentro.
+- **Calidad del 3D:** Auto / Alta / Media / Baja (menú Vista o Ajustes). Auto baja sola si los fotogramas van lentos. Las sombras se recalculan solo cuando algo cambia.

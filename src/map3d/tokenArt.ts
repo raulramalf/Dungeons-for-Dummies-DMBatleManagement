@@ -22,16 +22,18 @@ export interface TokenArt {
   shape: TokenShape;
   /** false: sin nombre sobre la ficha. */
   showName: boolean;
+  /** Encuadre de la imagen: escala y desplazamiento (fracción del radio). */
+  imgScale?: number; imgX?: number; imgY?: number;
 }
 
 /** Texto que cambia cuando la ficha hay que redibujarla (así no se rehace la textura sin motivo). */
 export const tokenSignature = (a: TokenArt, portraitReady: boolean) =>
-  [a.name, a.kind, a.hp, a.maxHp, a.tempHp, a.revealed ? 1 : 0, a.showHp ? 1 : 0, a.revealed ? (a.imageKey ?? "") : "", portraitReady ? 1 : 0, a.shape, a.showName ? 1 : 0].join("|");
+  [a.name, a.kind, a.hp, a.maxHp, a.tempHp, a.revealed ? 1 : 0, a.showHp ? 1 : 0, a.revealed ? (a.imageKey ?? "") : "", portraitReady ? 1 : 0, a.shape, a.showName ? 1 : 0, a.imgScale ?? 1, a.imgX ?? 0, a.imgY ?? 0].join("|");
 
 export const initialsOf = (name: string) => name.trim().slice(0, 2) || "?";
 
 export const SPRITE_W = 256;
-export const SPRITE_H = 340;
+export const SPRITE_H = 280;
 
 type Img = CanvasImageSource & { width: number; height: number };
 
@@ -41,25 +43,25 @@ export function drawTokenArt(ctx: CanvasRenderingContext2D, a: TokenArt, portrai
   ctx.clearRect(0, 0, W, H);
   const color = KIND_COLOR[a.kind];
   const down = a.hp <= 0;
-  const cx = W / 2, cy = 232, r = 96;
+  const cx = W / 2, cy = 200, r = 74; // el retrato ocupa ~0,93 casillas: la ficha cabe en su casilla
 
   // Retrato: disco, cuadrado redondeado o retrato con marco, según los ajustes
   const path = () => {
     ctx.beginPath();
     if (a.shape === "disc") ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    else ctx.roundRect(cx - r, cy - r, r * 2, r * 2, a.shape === "frame" ? 14 : 34);
+    else ctx.roundRect(cx - r, cy - r, r * 2, r * 2, a.shape === "frame" ? 11 : 26);
     ctx.closePath();
   };
   ctx.save(); path(); ctx.clip();
   ctx.fillStyle = "#2b2d36"; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
   if (a.revealed && portrait) {
-    const s = Math.max((r * 2) / portrait.width, (r * 2) / portrait.height);
+    const s = Math.max((r * 2) / portrait.width, (r * 2) / portrait.height) * (a.imgScale ?? 1);
     const w = portrait.width * s, h = portrait.height * s;
-    ctx.drawImage(portrait, cx - w / 2, cy - h / 2, w, h);
+    ctx.drawImage(portrait, cx - w / 2 + (a.imgX ?? 0) * r, cy - h / 2 + (a.imgY ?? 0) * r, w, h);
   } else {
-    ctx.fillStyle = "#eeeef2"; ctx.font = "bold 84px Inter, system-ui, sans-serif";
+    ctx.fillStyle = "#eeeef2"; ctx.font = "bold 66px Inter, system-ui, sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(a.revealed ? initialsOf(a.name) : "?", cx, cy + 4);
+    ctx.fillText(a.revealed ? initialsOf(a.name) : "?", cx, cy + 3);
   }
   if (down) { ctx.fillStyle = "rgba(10,10,14,.62)"; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); }
   ctx.restore();
@@ -70,8 +72,8 @@ export function drawTokenArt(ctx: CanvasRenderingContext2D, a: TokenArt, portrai
     for (const [x, y] of [[cx - r, cy - r], [cx + r, cy - r], [cx - r, cy + r], [cx + r, cy + r]]) { ctx.fillStyle = "#f2f2f5"; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); }
   } else { ctx.lineWidth = 12; ctx.strokeStyle = ring; path(); ctx.stroke(); }
   if (down) {
-    ctx.fillStyle = "#eeeef2"; ctx.font = "84px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("☠", cx, cy + 4);
+    ctx.fillStyle = "#eeeef2"; ctx.font = "66px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("☠", cx, cy + 3);
   }
 
   // Nombre

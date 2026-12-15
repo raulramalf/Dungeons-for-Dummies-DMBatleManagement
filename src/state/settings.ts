@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware";
 export type TokenShape = "disc" | "rounded" | "frame";
 export type Theme = "dark" | "night";
 export type Side = "left" | "right";
+export type FeatureStyle = "icon" | "dot";
 
 export interface Settings {
   accent: string;        // color de acento (#rrggbb)
@@ -16,10 +17,16 @@ export interface Settings {
   tokenHp: boolean;      // barra de PV en la ficha
   railSide: Side;        // herramientas del mapa a la izquierda o a la derecha
   sidePanel: Side;       // panel de turno e iniciativa
+  gridOpacity: number;   // 2D: opacidad de la cuadrícula (0 – 0,8)
+  gridColor: string;     // 2D: color de la cuadrícula
+  heightNumbers: boolean; // 2D: número de altura en cada casilla elevada
+  featureStyle: FeatureStyle; // 2D: cómo se marcan puertas, cofres y demás
+  dmFog: number;         // opacidad de la niebla que ve el DM (0,3 – 0,9)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   accent: "#e5504d", theme: "dark", ui: 1, tokenShape: "disc", tokenScale: 1, tokenName: true, tokenHp: true, railSide: "left", sidePanel: "right",
+  gridOpacity: 0.22, gridColor: "#f4ece6", heightNumbers: true, featureStyle: "icon", dmFog: 0.62,
 };
 
 export const ACCENTS: { name: string; color: string }[] = [
@@ -47,6 +54,11 @@ export function cleanSettings(raw: unknown): Settings {
     tokenHp: typeof r.tokenHp === "boolean" ? r.tokenHp : d.tokenHp,
     railSide: r.railSide === "right" ? "right" : "left",
     sidePanel: r.sidePanel === "left" ? "left" : "right",
+    gridOpacity: num(r.gridOpacity, 0, 0.8, d.gridOpacity),
+    gridColor: isHex(r.gridColor) ? r.gridColor.toLowerCase() : d.gridColor,
+    heightNumbers: typeof r.heightNumbers === "boolean" ? r.heightNumbers : d.heightNumbers,
+    featureStyle: r.featureStyle === "dot" ? "dot" : "icon",
+    dmFog: num(r.dmFog, 0.3, 0.9, d.dmFog),
   };
 }
 
@@ -79,6 +91,9 @@ export function applySettings(s: Settings, root: HTMLElement = document.document
   root.style.setProperty("--c-sobre-acento", onAccent(s.accent));
   root.style.setProperty("--ui", String(s.ui)); root.style.fontSize = `${16 * s.ui}px`;
   root.style.setProperty("--tok", String(s.tokenScale));
+  const g = parseInt(s.gridColor.slice(1), 16);
+  root.style.setProperty("--grid-line", `rgba(${g >> 16}, ${(g >> 8) & 255}, ${g & 255}, ${s.gridOpacity})`);
+  root.dataset.features = s.featureStyle;
   root.dataset.theme = s.theme; root.dataset.rail = s.railSide; root.dataset.side = s.sidePanel; root.dataset.shape = s.tokenShape;
 }
 

@@ -11,7 +11,7 @@ function tileOf(id: number, v: number): HTMLCanvasElement {
   return cv;
 }
 
-export function drawTerrain(t: Terrain, cols: number, rows: number, px: number, opts: { numbers?: boolean } = {}): HTMLCanvasElement {
+export function drawTerrain(t: Terrain, cols: number, rows: number, px: number, opts: { numbers?: boolean; shading?: boolean } = {}): HTMLCanvasElement {
   const cv = document.createElement("canvas"); cv.width = cols * px; cv.height = rows * px;
   const g = cv.getContext("2d")!;
   g.fillStyle = MATERIALS[0].color; g.fillRect(0, 0, cv.width, cv.height);
@@ -36,7 +36,42 @@ export function drawTerrain(t: Terrain, cols: number, rows: number, px: number, 
     }
     if (opts.numbers && px >= 18 && h !== 0 && !mt.wall) { g.fillStyle = "rgba(0,0,0,.65)"; g.font = `bold ${Math.floor(px * 0.42)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(h > 0 ? `+${h}` : String(h), x * px + px / 2, y * px + px / 2); }
   }
+  if (opts.shading !== false && px >= 14) shadePass(g, t, cols, rows, px);
   return cv;
+}
+
+/**
+ * Relieve de la vista 2D: sombra de contacto de muros y desniveles sobre el suelo (la luz viene del noroeste),
+ * un bisel en los muros y el borde oscuro de los acantilados. Da profundidad sin tocar los dibujos del material.
+ */
+function shadePass(g: CanvasRenderingContext2D, t: Terrain, cols: number, rows: number, px: number) {
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= cols || y >= rows ? null : { m: matOf(t.mat[y * cols + x]), h: t.h[y * cols + x] });
+  const band = (x: number, y: number, w: number, h: number, a: number) => { g.fillStyle = `rgba(6,4,10,${a.toFixed(3)})`; g.fillRect(x, y, w, h); };
+  const steps = px >= 28 ? 5 : 3, depth = px * 0.42;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const me = at(x, y)!; if (me.m.id === 0) continue;
+    const X = x * px, Y = y * px;
+    if (me.m.wall) { // bisel: luz arriba-izquierda, sombra abajo-derecha
+      const n = at(x, y - 1), w = at(x - 1, y), s = at(x, y + 1), e = at(x + 1, y);
+      const open = (c: ReturnType<typeof at>) => !c || !c.m.wall;
+      if (open(n)) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(X, Y, px, Math.max(1.5, px * 0.07)); }
+      if (open(w)) { g.fillStyle = "rgba(255,255,255,.14)"; g.fillRect(X, Y, Math.max(1.5, px * 0.07), px); }
+      if (open(s)) band(X, Y + px - Math.max(2, px * 0.1), px, Math.max(2, px * 0.1), 0.38);
+      if (open(e)) band(X + px - Math.max(2, px * 0.1), Y, Math.max(2, px * 0.1), px, 0.28);
+      continue;
+    }
+    const n = at(x, y - 1), w = at(x - 1, y), s = at(x, y + 1), e = at(x + 1, y);
+    const casts = (o: ReturnType<typeof at>) => !!o && o.m.id !== 0 && (o.m.wall || o.h > me.h);
+    for (let k = 0; k < steps; k++) { // sombra de contacto en escalones (cada banda más tenue)
+      const a = 0.36 * (1 - k / steps) ** 1.6, d = depth / steps;
+      if (casts(n)) band(X, Y + k * d, px, d, a);
+      if (casts(w)) band(X + k * d, Y, d, px, a * 0.85);
+    }
+    if (s && s.m.id !== 0 && !s.m.wall && s.h < me.h) band(X, Y + px - px * 0.14, px, px * 0.14, 0.34); // borde del desnivel
+    if (e && e.m.id !== 0 && !e.m.wall && e.h < me.h) band(X + px - px * 0.12, Y, px * 0.12, px, 0.26);
+    if (!s || s.m.id === 0) band(X, Y + px - px * 0.1, px, px * 0.1, 0.5); // orilla del vacío
+    if (!e || e.m.id === 0) band(X + px - px * 0.1, Y, px * 0.1, px, 0.4);
+  }
 }
 
 function shade(hex: string, k: number): string {
