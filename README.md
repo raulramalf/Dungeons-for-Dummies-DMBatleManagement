@@ -269,3 +269,8 @@ En **Archivo → Conectar con la web → Importar** hay tres orígenes: **Enemig
 - **Estadísticas:** al importar un personaje de la web, su ficha de consulta trae las seis características con su modificador, las salvaciones y las habilidades con el bonificador ya sumado (la competencia incluida, marcada con `*`), la CA, la iniciativa, la velocidad, la competencia y los idiomas. «FUE 17 (+3)», «Fue +5» y «Atletismo +5» son botones de dado (d20 con ese bonificador).
 - **Iniciativa:** la importación ya no tira dados. Por defecto usa solo el modificador, o 0 si prefieres escribirla tú. La tirada aleatoria sigue en **Combate → Tirar iniciativa**.
 - Requiere la versión de la web con las estadísticas en la API (`ApiPresenter::estadisticas`).
+
+## Ver la ficha de cualquier combatiente
+
+Al pulsar el icono de un combatiente (su avatar en la lista de iniciativa, o su ficha en el mapa, en 2D o en 3D), el panel de la derecha enseña **su** ficha —estadísticas, ataques, PV y condiciones— con el rótulo «Ficha de». «Volver al turno de …» (o pulsar de nuevo al elegido) vuelve a quien tiene el turno. Los botones de daño y curación del panel actúan sobre quien se está viendo. El cambio de imagen sigue en el botón de ajustes de cada fila y en el avatar grande del panel.
+

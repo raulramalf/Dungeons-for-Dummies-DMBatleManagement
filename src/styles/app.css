@@ -689,3 +689,9 @@ body { font-size: .9375rem; letter-spacing: 0; }
 .free-dice label { display: inline-flex; align-items: center; gap: .3rem; margin-right: .6rem; }
 .free-dice input { width: 3.6rem; }
 .dice-btn.check { border-color: #4a90d9; }
+
+/* ---- Ficha elegida al pulsar un icono (lista o mapa) ---- */
+.init-row { cursor: pointer; }
+.init-row.picked { box-shadow: inset 0 0 0 2px var(--c-acento, var(--c-oro)); }
+.token.picked { box-shadow: 0 0 0 3px #fff, 0 0 12px 3px rgba(255,255,255,.45); z-index: 4; }
+.back-turn { display: inline-flex; align-items: center; gap: .3rem; margin: .1rem 0 .4rem; }

@@ -8,7 +8,7 @@ import { groundY, matOf, maxTop, topY, type Material } from "../state/terrain";
 import { areaInCells, cellAt, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
 import { cellOfToken, measure } from "../state/measure";
 import { sizeOf, snapCenter } from "../state/look";
-import type { MeasureMode } from "../state/ui";
+import { useUi, type MeasureMode } from "../state/ui";
 import type { Combatant, MapDef, Template, Terrain, Token } from "../state/types";
 import { areaYaw, toFraction } from "./coords";
 import { getPortrait } from "./portraits";
@@ -749,6 +749,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
         return;
       }
       const t = p.tokens.find((x) => x.id === id); if (!t) return;
+      useUi.getState().set({ selectedId: t.combatantId });
       drag = { id, x: t.x, y: t.y, size: sizeOf(p.combatants.find((x) => x.id === t.combatantId)) }; begin({ kind: "token" }); return;
     }
     const g = groundPoint(e); if (!g) return;

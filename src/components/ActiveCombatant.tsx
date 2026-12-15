@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useBattle } from "../state/store";
+import { useUi } from "../state/ui";
 import { CONDITIONS } from "../state/types";
 import { HpBar } from "./HpBar";
 import { PortraitPicker } from "./Portrait";
@@ -12,7 +13,11 @@ export function ActiveCombatant() {
   const [amount, setAmount] = useState(5);
   const [look, setLook] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const c = combatants[turnIndex];
+  const selectedId = useUi((s) => s.selectedId);
+  const active = combatants[turnIndex];
+  const picked = selectedId ? combatants.find((x) => x.id === selectedId) : undefined;
+  const c = picked ?? active;
+  const other = !!picked && picked.id !== active?.id; // ficha de alguien que no tiene el turno
 
   if (!c) return <p className="empty">Cuando haya combatientes, aquí verás al que tiene el turno.</p>;
 
@@ -21,13 +26,18 @@ export function ActiveCombatant() {
       <div className="active-head">
         <PortraitPicker c={c} size="lg" />
         <div>
-          <p className="eyebrow">Turno de</p>
+          <p className="eyebrow">{other ? "Ficha de" : "Turno de"}</p>
           <h2 className="active-name">{c.name}</h2>
           {c.imageKey && <button className="btn-link" onClick={() => setPortrait(c.id, null)}>Quitar imagen</button>}
           <button className="btn-link" onClick={() => setLook(true)}><Icon n="settings" size={14} /> Tamaño e imagen de la ficha</button>
           {look && <TokenLookDialog id={c.id} onClose={() => setLook(false)} />}
         </div>
       </div>
+      {other && (
+        <button className="btn-link back-turn" onClick={() => useUi.getState().set({ selectedId: null })}>
+          <Icon n="prev" size={14} /> Volver al turno de {active?.name}
+        </button>
+      )}
       <div className="stats">
         <span>CA <strong className="num">{c.ac}</strong></span>
         <span>Iniciativa <strong className="num">{c.initiative}</strong></span>

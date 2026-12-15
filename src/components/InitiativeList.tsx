@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useBattle } from "../state/store";
+import { useUi } from "../state/ui";
 import { HpBar } from "./HpBar";
 import { PortraitPicker } from "./Portrait";
 import { TokenLookDialog } from "./TokenLookDialog";
@@ -31,6 +32,9 @@ function InitiativeInput({ id, value }: { id: string; value: number }) {
 export function InitiativeList() {
   const { combatants, turnIndex, toggleReveal, removeCombatant } = useBattle();
   const [lookId, setLookId] = useState<string | null>(null);
+  const selectedId = useUi((s) => s.selectedId);
+  // Pulsar a quien ya está elegido (o a quien tiene el turno) vuelve a la ficha del turno.
+  const pick = (id: string) => useUi.getState().set({ selectedId: id === selectedId ? null : id });
   const [sheetId, setSheetId] = useState<string | null>(null);
 
   if (combatants.length === 0) {
@@ -45,10 +49,11 @@ export function InitiativeList() {
         return (
           <li
             key={c.id}
-            className={`init-row kind-${c.kind} ${i === turnIndex ? "active" : ""} ${out ? "out" : ""}`}
+            className={`init-row kind-${c.kind} ${i === turnIndex ? "active" : ""} ${out ? "out" : ""} ${selectedId === c.id ? "picked" : ""}`}
+            onClick={(e) => { if (!(e.target as HTMLElement).closest("button, input, select, a")) pick(c.id); }}
           >
             <InitiativeInput id={c.id} value={c.initiative} />
-            <PortraitPicker c={c} />
+            <PortraitPicker c={c} onSelect={() => pick(c.id)} />
             <span className="init-main">
               <span className="init-name">
                 <span className="kind-ico" aria-hidden><Icon n={KIND_ICON[c.kind]} size={16} /></span> {c.revealed ? c.name : "???"}

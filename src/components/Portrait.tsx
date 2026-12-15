@@ -39,7 +39,7 @@ export function Portrait({ c }: { c: Pick<Combatant, "name" | "imageKey" | "reve
 }
 
 /** Avatar clicable que abre el selector de archivos y guarda el retrato en el combatiente. */
-export function PortraitPicker({ c, size = "sm" }: { c: Combatant; size?: "sm" | "lg" }) {
+export function PortraitPicker({ c, size = "sm", onSelect }: { c: Combatant; size?: "sm" | "lg"; onSelect?: () => void }) {
   const setPortrait = useBattle((s) => s.setPortrait);
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState(false);
@@ -60,9 +60,9 @@ export function PortraitPicker({ c, size = "sm" }: { c: Combatant; size?: "sm" |
       <button
         type="button"
         className={`avatar avatar-${size} kind-${c.kind}`}
-        onClick={() => input.current?.click()}
-        aria-label={`Cambiar imagen de ${c.name}`}
-        title={error ? "No se pudo leer la imagen" : "Cambiar imagen"}
+        onClick={() => (onSelect ? onSelect() : input.current?.click())}
+        aria-label={onSelect ? `Ver la ficha de ${c.name}` : `Cambiar imagen de ${c.name}`}
+        title={error ? "No se pudo leer la imagen" : onSelect ? "Ver su ficha" : "Cambiar imagen"}
       >
         <Portrait c={{ ...c, revealed: true }} />
         {error && <span className="avatar-error" aria-hidden>!</span>}

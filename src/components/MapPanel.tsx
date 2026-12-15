@@ -614,6 +614,7 @@ function MapBoard({
   const tokScale = useSettings((s) => s.tokenScale), tokName = useSettings((s) => s.tokenName), tokHp = useSettings((s) => s.tokenHp);
   const dmFog = useSettings((s) => s.dmFog);
   const zoom = useUi((s) => s.zoom), fitTick = useUi((s) => s.fitTick);
+  const pickedId = useUi((s) => s.selectedId);
   const wrapRef = useRef<HTMLDivElement>(null);
   // Zoom: se mantiene bajo el dedo o el cursor el punto del mapa que se está acercando.
   const anchor = useRef<{ fx: number; fy: number; ox: number; oy: number } | null>(null);
@@ -730,6 +731,8 @@ function MapBoard({
   // --- fichas (solo con la herramienta «mover») ---
   const tokenDown = (e: PointerEvent, id: string) => {
     if (tool !== "move" || !e.isPrimary || pinch.current) return;
+    const cid = tokens.find((x) => x.id === id)?.combatantId;
+    if (cid) useUi.getState().set({ selectedId: cid });
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setDrag({ id, ...toFraction(e, sizeOfToken(id)) });
   };
@@ -942,7 +945,7 @@ function MapBoard({
           return (
             <div
               key={t.id}
-              className={`token kind-${c.kind} ${inArea.has(t.id) ? "in-area" : ""} ${t.combatantId === activeId ? "active" : ""} ${out ? "out" : ""} ${drag?.id === t.id ? "dragging" : ""} ${tool !== "move" ? "passive" : ""}`}
+              className={`token kind-${c.kind} ${inArea.has(t.id) ? "in-area" : ""} ${t.combatantId === activeId ? "active" : ""} ${t.combatantId === pickedId ? "picked" : ""} ${out ? "out" : ""} ${drag?.id === t.id ? "dragging" : ""} ${tool !== "move" ? "passive" : ""}`}
               style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, width: `${(100 / map.cols) * tokScale * sizeOf(c)}%` }}
               onPointerDown={(e) => tokenDown(e, t.id)}
               onPointerMove={tokenMove}
