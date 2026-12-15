@@ -161,3 +161,28 @@ dialog .dialog-head { margin-bottom: .25rem; }
 .probe { width: 100%; border-collapse: collapse; margin-top: .75rem; font-size: .85rem; }
 .probe th, .probe td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid rgba(255, 255, 255, .08); vertical-align: top; overflow-wrap: anywhere; }
 .probe tr.ok td:nth-child(2) { color: #7bd88f; } .probe tr.bad td:nth-child(2) { color: #ff8b86; }
+
+/* Edición de la imagen de un mapa subido */
+.map-name { flex: 1 1 100%; } .map-name input { flex: 1 1 auto; min-width: 8rem; }
+.adj-panel { flex: 1 1 100%; border: 1px solid rgba(255, 255, 255, .1); border-radius: 12px; padding: .6rem .75rem .75rem; display: grid; gap: .5rem; margin: 0; min-width: 0; }
+.adj-panel legend { padding: 0 .4rem; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--t-secundario); }
+.adj-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.adj-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .6rem; align-items: center; font-size: .85rem; }
+.adj-row output { text-align: right; color: var(--t-secundario); font-variant-numeric: tabular-nums; }
+.adj-row input[type="range"] { grid-column: 1 / -1; width: 100%; -webkit-appearance: none; appearance: none; background: transparent; border: 0; padding: 0; height: 28px; margin: 0; cursor: pointer; }
+.adj-row input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .2); }
+.adj-row input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .2); }
+.adj-row input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--c-acento, var(--c-oro)); border: 2px solid #1a1a1f; }
+.adj-row input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--c-acento, var(--c-oro)); border: 2px solid #1a1a1f; }
+.adj-row input[type="range"]:focus-visible { outline: 2px solid var(--c-acento, var(--c-oro)); outline-offset: 2px; border-radius: 6px; }
+.adj-row output { grid-column: 2; grid-row: 1; }
+.adj-row > span { grid-column: 1; grid-row: 1; }
+.adj-row input[type="range"] { grid-row: 2; }
+.adj-actions .btn { padding-inline: .7rem; }
+
+/* La barra del objeto seleccionado no debe quedar bajo la columna de herramientas (ni su zoom); se deja sitio a la izquierda */
+.feature-float { left: 4.4rem; top: .6rem; max-width: calc(100% - 5.2rem); z-index: 8; }
+[data-rail="right"] .feature-float { left: .6rem; max-width: calc(100% - 5.2rem); }
+
+/* Plantilla para calcar: la imagen original, semitransparente, sobre el terreno del editor (no recibe toques) */
+.board-under { position: absolute; inset: 0; background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none; z-index: 1; border-radius: inherit; }

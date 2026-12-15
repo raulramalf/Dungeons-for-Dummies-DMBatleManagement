@@ -3,7 +3,7 @@ import { cleanLook, type Look } from "./look";
 import { cleanSheet, type Section } from "./sheet";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { isPlayerView } from "../view";
-import { clampSize, resizeTerrain } from "./terrain";
+import { clampSize, emptyTerrain, resizeTerrain } from "./terrain";
 import { generateMap, type GenKind } from "./mapGen";
 import { cellCenter, cellOf, landingCell, nearestFreeCell, tokensOn } from "./floors";
 import { mapFeatures } from "./features";
@@ -73,6 +73,8 @@ interface Actions {
   /** Crea un mapa editable (suelos, materiales y alturas por casilla) a partir de una plantilla generada. Devuelve su id. */
   /** Añade un mapa de ejemplo ya convertido en editable (terreno, objetos y salas). */
   addEditableSample(name: string, cols: number, rows: number, ed: Editable): string;
+  /** Convierte un mapa de imagen en uno editable: suelo de losas y la imagen como plantilla para calcar. */
+  traceImageMap(mapId: string): void;
   /** Hace editable un mapa de ejemplo que ya está en la batalla (conserva fichas, niebla y puertas abiertas). */
   makeEditable(mapId: string, ed: Editable): void;
   createMap(o: { name: string; cols: number; rows: number; kind: GenKind; seed?: number; building?: Building }): string;
@@ -305,6 +307,10 @@ export const useBattle = create<BattleStore>()(
           }));
           return id;
         },
+
+        traceImageMap: (mapId) => set((s) => ({
+          maps: s.maps.map((m) => (m.id !== mapId || !m.imageKey || m.terrain || m.sample ? m : { ...m, terrain: emptyTerrain(m.cols, m.rows, 2, 0), underlay: 0.5 })),
+        })),
 
         makeEditable: (mapId, ed) => set((s) => ({
           maps: s.maps.map((m) => {

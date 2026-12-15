@@ -45,6 +45,9 @@ export const CONDITIONS = [
   "Paralizado", "Petrificado", "Restringido", "Concentración",
 ] as const;
 
+/** Ajustes de la imagen de un mapa subido (giro en cuartos de vuelta, desplazamiento en casillas, zoom y brillo). */
+export interface ImageAdjust { rot: 0 | 1 | 2 | 3; dx: number; dy: number; zoom: number; bright: number }
+
 export interface MapDef {
   id: string;
   name: string;
@@ -71,6 +74,10 @@ export interface MapDef {
   terrain?: Terrain;
   /** Si el mapa es una planta de un edificio con varias. */
   building?: Building;
+  /** Ajustes de la imagen de fondo (giro, desplazamiento, zoom, brillo). */
+  imgAdj?: ImageAdjust;
+  /** Mapa de imagen convertido en editable: opacidad (0–1) con que la imagen se ve bajo el editor para calcar encima. 0 = oculta. */
+  underlay?: number;
   /** Salas propias del mapa (las de un mapa de ejemplo convertido en editable). */
   rooms?: Room[];
   /** Con salas: solo ellas deciden qué se ve bajo la niebla (si no, cuenta cualquier casilla). */

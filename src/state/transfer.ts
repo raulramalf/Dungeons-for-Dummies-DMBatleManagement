@@ -5,6 +5,7 @@ import { DEFAULT_MAPS } from "./defaultMaps";
 import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
 import type { Combatant, Encounter, Feature, EncounterCombatant, EncounterMap, Kind, LogEntry, MapDef, Narration, Room, Scene, Shape, Template, Token } from "./types";
 import { MAX_SIZE, cleanTerrain } from "./terrain";
+import { cleanAdj } from "./imageAdjust";
 
 /**
  * Formato de intercambio (un único archivo .json con las imágenes incrustadas en base64).
@@ -204,6 +205,8 @@ function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
     ...cleanObjects(r, cols, rows),
     ...cleanTerrainAndBuilding(r, cols, rows),
     ...cleanRooms(r, cols, rows),
+    ...(cleanAdj(r.imgAdj) ? { imgAdj: cleanAdj(r.imgAdj) } : {}),
+    ...(typeof r.underlay === "number" && Number.isFinite(r.underlay) ? { underlay: Math.min(1, Math.max(0, r.underlay)) } : {}),
   };
 }
 

@@ -22,8 +22,10 @@ import { drawTerrain } from "../state/terrainDraw";
 import { TerrainBar, FloorsBar } from "./MapEditor";
 import { NewMapDialog } from "./NewMapDialog";
 import type { WallMode } from "../state/ui";
-import type { Combatant, Feature, FeatureKind, MapDef, Shape, Template, Terrain, Token } from "../state/types";
+import type { Combatant, ImageAdjust, Feature, FeatureKind, MapDef, Shape, Template, Terrain, Token } from "../state/types";
 import { NumInput } from "./NumInput";
+import { adjKey, drawAdjusted } from "../state/imageAdjust";
+import { ImageAdjustPanel, MapNameField } from "./ImageAdjustPanel";
 
 const Map3D = lazy(() => import("../map3d/Map3D"));
 
@@ -34,18 +36,26 @@ interface Draft { name: string; shape: Shape; size: number; width: number; color
 const DEFAULT_DRAFT: Draft = { name: "Esfera", shape: "sphere", size: 6, width: 1.5, color: AREA_COLORS[0] };
 
 /** Carga la imagen de fondo de IndexedDB como URL de objeto (y la libera al cambiar). */
-function useMapImage(key: string | null) {
+function useMapImage(key: string | null, cols = 0, rows = 0, adj?: ImageAdjust) {
   const [url, setUrl] = useState<string | null>(null);
+  const ak = adjKey(adj);
   useEffect(() => {
     if (!key) { setUrl(null); return; }
     let revoked = false, made: string | null = null;
-    loadImage(key).then((blob) => {
+    loadImage(key).then(async (blob) => {
       if (!blob || revoked) return;
-      made = URL.createObjectURL(blob);
-      setUrl(made);
+      if (ak === "") { made = URL.createObjectURL(blob); setUrl(made); return; } // sin ajustes: la imagen tal cual
+      try { // con ajustes: se dibuja girada/escalada/desplazada con la forma del tablero
+        const bmp = await createImageBitmap(blob);
+        const cv = drawAdjusted(document.createElement("canvas"), bmp, cols, rows, adj);
+        const out = await new Promise<Blob | null>((res) => cv.toBlob(res, "image/jpeg", 0.92));
+        if (revoked) return;
+        made = URL.createObjectURL(out ?? blob); setUrl(made);
+      } catch { if (!revoked) { made = URL.createObjectURL(blob); setUrl(made); } }
     });
     return () => { revoked = true; if (made) URL.revokeObjectURL(made); };
-  }, [key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, ak, cols, rows]);
   return url;
 }
 
@@ -78,9 +88,10 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
     templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setRoomVisible, toggleFeature, travelStairs, moveTokenToFloor, addFeature, updateFeature, removeFeature, clearFeatures,
     addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle();
   const map = maps.find((m) => m.id === activeMapId) ?? null;
-  const bgImage = useMapImage(map?.imageKey ?? null);
+  const bgImage = useMapImage(map?.imageKey ?? null, map?.cols, map?.rows, map?.imgAdj);
   const terrainImage = useTerrainImage(map);
   const imageUrl = map?.terrain ? terrainImage : bgImage;
+  const underUrl = map?.terrain && map.imageKey && !presenting ? bgImage : null; // plantilla para calcar (solo el DM, solo en el editor)
   const { tool, brush, playerView, snap, view, walls, samples, newMap, measureMode } = useUi();
   const ui = useUi.getState;
   const setSnap = (v: boolean) => ui().set({ snap: v });
@@ -358,7 +369,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               />
             </Suspense>
           ) : <MapBoard
-            map={map} imageUrl={imageUrl} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
+            map={map} imageUrl={imageUrl} underUrl={underUrl} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
             tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
             templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
             onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
@@ -509,6 +520,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
           <details className="map-settings">
             <summary>Ajustes del mapa</summary>
             <div className="map-toolbar">
+              <MapNameField map={map} />
+              {map.imageKey && !map.sample && <ImageAdjustPanel map={map} />}
               <label className="toggle"><input type="checkbox" checked={map.showGrid} onChange={(e) => updateMap(map.id, { showGrid: e.target.checked })} />Cuadrícula</label>
               <label className="toggle"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />Ajustar a casilla</label>
               <label className="toggle">Columnas
@@ -587,7 +600,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
 }
 
 interface BoardProps {
-  map: MapDef; imageUrl: string | null; snap: boolean; tool: Tool; brush: number; playerView: boolean; measureMode: MeasureMode;
+  map: MapDef; imageUrl: string | null; underUrl: string | null; snap: boolean; tool: Tool; brush: number; playerView: boolean; measureMode: MeasureMode;
   /** Oculta la barra y los números de PV de los enemigos (presentación a los jugadores). */
   hideEnemyHp: boolean;
   tokens: Token[]; combatants: Combatant[]; activeId?: string;
@@ -610,7 +623,7 @@ interface BoardProps {
 }
 
 function MapBoard({
-  map, imageUrl, snap, tool, playerView, measureMode, hideEnemyHp, tokens, combatants, activeId,
+  map, imageUrl, underUrl, snap, tool, playerView, measureMode, hideEnemyHp, tokens, combatants, activeId,
   templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint, onToggleFeature, selectedFeatureId, onSelectFeature, onAddFeature, onUpdateFeature, onTerrain, hideHidden, zoomable,
 }: BoardProps) {
   const tokScale = useSettings((s) => s.tokenScale), tokName = useSettings((s) => s.tokenName), tokHp = useSettings((s) => s.tokenHp);
@@ -897,6 +910,7 @@ function MapBoard({
         style={style}
         onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerCancel={boardUp}
       >
+        {underUrl && (map.underlay ?? 0.5) > 0 && <div className="board-under" aria-hidden style={{ backgroundImage: `url(${underUrl})`, opacity: map.underlay ?? 0.5 }} />}
         <canvas ref={fogRef} className="fog" aria-hidden />
         {templates.length > 0 && (
           <svg className="areas" viewBox={`0 0 ${map.cols} ${map.rows}`} preserveAspectRatio="none" aria-hidden>

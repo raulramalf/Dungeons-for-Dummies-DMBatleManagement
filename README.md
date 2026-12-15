@@ -299,3 +299,9 @@ Mesas, sillas, barriles, cajas, pilares, camas, estanterías, antorchas, escombr
 ## Créditos de iconos
 
 Los iconos temáticos (dados, armas, mobiliario, mapas…) proceden de [game-icons.net](https://game-icons.net) (Lorc, Delapouite y colaboradores), con licencia [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Se incluyen recortados en `src/components/gameIcons.ts`. El resto de iconos de acción (flechas, cerrar, editar…) son propios.
+
+## Editar un mapa de imagen
+
+En **Ajustes del mapa** de un mapa subido como imagen puedes: cambiarle el **nombre**, **cambiar la imagen**, **girarla** 90°, **moverla y escalarla** bajo la cuadrícula (para que las casillas del dibujo coincidan con la rejilla) y ajustar el **brillo**. Los cambios se ven en 2D y 3D y viajan en la exportación. Sobre cualquier mapa de imagen se pueden colocar **puertas y objetos** con la herramienta «Objetos».
+
+**Convertir en mapa editable** crea un suelo editable del mismo tamaño y deja la imagen como **plantilla semitransparente** (solo para el DM) bajo el editor, para calcar encima suelos, muros y objetos. La visibilidad de la plantilla se regula con un deslizador y se puede ajustar su encaje.

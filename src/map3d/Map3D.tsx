@@ -17,6 +17,7 @@ import { isPlayerView } from "../view";
 import { KIND_COLOR, SPRITE_H, SPRITE_W, drawTokenArt, tokenSignature, type TokenArt } from "./tokenArt";
 import { Icon } from "../components/Icon";
 import { paintSide, paintTile, tintOf, variantOf } from "../state/matArt";
+import { adjKey, drawAdjusted } from "../state/imageAdjust";
 import { LEVEL_HINT, LEVEL_LABEL, currentLevel, getPref, isSlow, onQuality, profile, setPref, setShadows, shadowsOn, stepDown, type QualityPref } from "./quality";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useSettings } from "../state/settings";
@@ -192,9 +193,13 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     if (m.imageKey) {
       loadImage(m.imageKey).then((b) => (b ? createImageBitmap(b) : null)).then((bmp) => {
         if (!bmp || disposed || my !== imageToken || !ground) return;
-        const s = Math.min(1, 4096 / Math.max(bmp.width, bmp.height));
-        const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
-        cv.getContext("2d")!.drawImage(bmp, 0, 0, cv.width, cv.height);
+        const cv = document.createElement("canvas");
+        if (adjKey(m.imgAdj) !== "") drawAdjusted(cv, bmp, m.cols, m.rows, m.imgAdj, 4096); // giro, zoom, desplazamiento y brillo
+        else {
+          const s = Math.min(1, 4096 / Math.max(bmp.width, bmp.height));
+          cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
+          cv.getContext("2d")!.drawImage(bmp, 0, 0, cv.width, cv.height);
+        }
         groundTex = new THREE.CanvasTexture(cv); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
         const mat = ground.material as THREE.MeshBasicMaterial; mat.map = groundTex; mat.color.set(0xffffff); mat.needsUpdate = true; mark();
       }).catch(() => {});
@@ -984,7 +989,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const api: Engine = {
     update() {
       const p = getProps(); const m = p.map;
-      const key = `${m.id}|${m.imageKey ?? ""}|${m.cols}|${m.rows}|${m.showGrid}`;
+      const key = `${m.id}|${m.imageKey ?? ""}|${m.cols}|${m.rows}|${m.showGrid}|${adjKey(m.imgAdj)}`;
       if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; rulerPending = false; wallKey = ""; featKey = ""; fdrag = null; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
       if (m.terrain !== terrainRef || m.showGrid !== terrainGrid || mapKey !== terrKey) { terrainRef = m.terrain; terrainGrid = m.showGrid; terrKey = mapKey; buildTerrain(m); }
       if (ground) ground.visible = !m.terrain;
