@@ -291,3 +291,7 @@ Al pulsar el icono de un combatiente (su avatar en la lista de iniciativa, o su 
 
 `src/styles/polish.css` es una capa que va después de `app.css` y solo refina: barra superior fija y translúcida, tarjetas separadas por tono y sombra en vez de bordes, tres jerarquías de botón, pestañas con subrayado animado, turno activo con brillo suave, diálogos y menús con entrada animada, y una guía de tres pasos en la pantalla de bienvenida. Respeta `prefers-reduced-motion`.
 
+## Modelos 3D (KayKit, CC0)
+
+Mesas, sillas, barriles, cajas, pilares, camas, estanterías, antorchas, escombros, árboles, arbustos, rocas y cofres usan modelos reales de [KayKit](https://kaylousberg.com) (Kay Lousberg), licencia **CC0**: *Dungeon Remastered* y *Medieval Hexagon Pack*. Están en `public/models/` (con sus licencias), se cargan bajo demanda, se comparten entre copias y se guardan para usar sin conexión. Si un modelo no carga, el objeto se dibuja con formas simples. Los suelos, los muros y el resto de objetos (puertas, escaleras, altares, estatuas, hogueras…) siguen siendo procedurales.
+

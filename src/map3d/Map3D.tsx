@@ -25,6 +25,7 @@ export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" |
 /** Muros de los mapas de ejemplo: altos (con volumen), bajos (no tapan las fichas) u ocultos. */
 export type { WallMode } from "../state/ui";
 import type { WallMode } from "../state/ui";
+import { chestModel, decorModel, ensureModel, ghostify, modelInstance, onModelsLoaded } from "./models";
 
 export interface Map3DProps {
   measureMode: MeasureMode;
@@ -147,9 +148,9 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
 
   const disposeObj = (o: THREE.Object3D) => o.traverse((c) => {
     const m = c as THREE.Mesh;
-    m.geometry?.dispose?.();
+    if (!m.geometry?.userData?.shared) m.geometry?.dispose?.();
     const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-    (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => x.dispose());
+    (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => { if (!x.userData?.shared) x.dispose(); });
   });
   const clearGroup = (g: THREE.Group) => { for (const c of [...g.children]) { g.remove(c); disposeObj(c); } };
 
@@ -377,9 +378,9 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   /** Llamas (antorchas, hogueras, braseros): parpadean y, las primeras, iluminan de verdad. */
   let flames: { mesh: THREE.Object3D; light: THREE.PointLight | null; base: number }[] = [];
   let lightBudget = 0, lastFlick = 0;
-  const flame = (g: THREE.Group, x: number, y: number, z: number, size: number, power: number) => {
+  const flame = (g: THREE.Group, x: number, y: number, z: number, size: number, power: number, lightOnly = false) => {
     const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.16 * size, 0.5 * size, 10), new THREE.MeshBasicMaterial({ color: ghost ? 0x88553a : 0xffa63a }));
-    mesh.position.set(x, y, z); mesh.userData.noShadow = true; g.add(mesh);
+    mesh.position.set(x, y, z); mesh.userData.noShadow = true; mesh.visible = !lightOnly; g.add(mesh);
     let light: THREE.PointLight | null = null;
     if (!ghost && lightBudget > 0) { lightBudget--; light = new THREE.PointLight(0xffa24a, power, 7.5, 2); light.position.set(x, y + 0.25, z); g.add(light); }
     flames.push({ mesh, light, base: power });
@@ -390,6 +391,8 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   /** Mobiliario y decorado, centrado en (0,0) y de pie sobre y=0; w × h son las casillas que ocupa. */
   const makeDecor = (f: Feature): THREE.Group => {
     const g = new THREE.Group(); const w = f.w, d = f.h; const r = Math.min(w, d);
+    const plan = P.models ? decorModel(f) : null;
+    if (plan) { const inst = modelInstance(plan); if (inst) { if (ghost) ghostify(inst); g.add(inst); if (f.kind === "torch") flame(g, 0, 1.05, 0, 0.01, 26, true); return g; } }
     switch (f.kind) {
       case "pillar": { const k = 0.34 * Math.min(1.4, r); g.add(at(cyl(k * 1.35, k * 1.45, 0.16, "#8d8a92", 20), 0, 0.08, 0), at(cyl(k, k, 1.7, "#b9b6bd", 20), 0, 1.0, 0), at(cyl(k * 1.3, k * 1.3, 0.16, "#8d8a92", 20), 0, 1.92, 0)); break; }
       case "table": { g.add(at(box(w - 0.1, 0.09, d - 0.1, "#8a5a2c"), 0, 0.76, 0)); for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(at(box(0.1, 0.72, 0.1, "#5c3a1c"), sx * (w / 2 - 0.16), 0.36, sz * (d / 2 - 0.16))); break; }
@@ -492,7 +495,12 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       const panel = box(f.w - 0.1, 0.08, f.h - 0.1, "#7b5030"); panel.position.set((f.w - 0.1) / 2 + 0.02, 0, 0); pivot.add(panel);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 8, 16), fl("#d9b13b")); ring.rotation.x = Math.PI / 2; ring.position.set(f.w * 0.72, 0.06, 0); pivot.add(ring);
       set = (p) => { pivot.rotation.z = Math.PI * 0.56 * p; };
+    } else if (f.kind === "chest" && P.models && ensureModel(chestModel(f).file)) {
+      const inst = modelInstance(chestModel(f))!; if (ghost) ghostify(inst); inst.position.set(cx, 0, cy); inner.add(inst);
+      const lid = inst.getObjectByName("chest_gold_lid");
+      set = (p) => { if (lid) lid.rotation.x = -Math.PI * 0.62 * p; };
     } else if (f.kind === "chest") {
+      if (P.models) ensureModel(chestModel(f).file);
       const w = 0.82 * f.w, d = 0.56 * f.h;
       const body = box(w, 0.36, d, "#7a4a22"); body.position.set(cx, 0.18, cy); inner.add(body);
       const band = box(w + 0.02, 0.37, 0.08, "#d9b13b"); band.position.set(cx, 0.18, cy); inner.add(band);
@@ -850,6 +858,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   // ---------------------------------------------------------------- bucle, tamaño y API
   let updateQueued = false;
   const scheduleUpdate = () => { if (updateQueued) return; updateQueued = true; queueMicrotask(() => { updateQueued = false; if (!disposed) api.update(); }); };
+  const unsubModels = onModelsLoaded(() => { featKey = ""; scheduleUpdate(); }); // al llegar un modelo, se reconstruyen los objetos
 
   const resize = () => {
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
@@ -936,7 +945,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       else { camera.position.sub(controls.target).multiplyScalar(action === "in" ? 0.8 : 1.25).add(controls.target); controls.update(); markCam(); }
     },
     dispose() {
-      unsubCam(); unsubQuality();
+      unsubCam(); unsubQuality(); unsubModels();
       disposed = true; cancelAnimationFrame(raf); ro.disconnect();
       host.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey); endGesture();
       controls.dispose(); groundTex?.dispose();

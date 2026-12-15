@@ -28,7 +28,7 @@ export default defineConfig({
       },
       workbox: {
         // Todo el código, estilos y fuentes (Cinzel, Inter) se precachean: la app arranca sin red.
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest,glb,gltf,bin}"],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
       },
