@@ -38,10 +38,12 @@ interface Actions {
   toggleModule(m: ModuleId): void;
   /** Sustituye de golpe los paneles visibles (presets de vista). */
   setModules(m: Record<ModuleId, boolean>): void;
-  addMap(m: { name: string; imageKey: string | null; cols: number; rows: number } & Partial<Pick<MapDef, "unit" | "cellDist" | "diagonal">>): string;
+  addMap(m: { name: string; imageKey: string | null; cols: number; rows: number } & Partial<Pick<MapDef, "unit" | "cellDist" | "diagonal" | "sample">>): string;
   /** Pinta con el pincel (cuadrado de `size` casillas centrado en cx,cy): revela u oculta. */
   paintFog(mapId: string, cx: number, cy: number, size: number, reveal: boolean): void;
   setFogAll(mapId: string, reveal: boolean): void;
+  /** Revela u oculta un conjunto de casillas («x,y») como una unidad (una sala). Al ocultar con la niebla apagada, la enciende con todo lo demás revelado. */
+  setRoomVisible(mapId: string, cells: string[], visible: boolean): void;
   updateMap(id: string, patch: Partial<Omit<MapDef, "id">>): void;
   removeMap(id: string): void;
   setActiveMap(id: string): void;
@@ -259,6 +261,26 @@ export const useBattle = create<BattleStore>()(
               const all: string[] = [];
               if (reveal) for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) all.push(cellKey(x, y));
               return { ...m, revealed: all };
+            }),
+          })),
+
+        setRoomVisible: (mapId, cells, visible) =>
+          set((s) => ({
+            maps: s.maps.map((m) => {
+              if (m.id !== mapId) return m;
+              if (visible && !m.fogEnabled) return m; // sin niebla ya se ve todo
+              let fog = m.fogEnabled;
+              const rev = new Set(m.revealed);
+              if (!visible && !fog) { // primera sala que se oculta: la niebla pasa a estar activa con todo lo demás visible
+                fog = true;
+                for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) rev.add(cellKey(x, y));
+              }
+              for (const k of cells) {
+                const [x, y] = k.split(",").map(Number);
+                if (x >= m.cols || y >= m.rows) continue;
+                if (visible) rev.add(k); else rev.delete(k);
+              }
+              return { ...m, fogEnabled: fog, revealed: [...rev] };
             }),
           })),
 

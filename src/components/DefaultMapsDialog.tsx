@@ -16,7 +16,7 @@ export function DefaultMapsDialog({ onClose }: { onClose: () => void }) {
     setBusy(def.id); setMsg(null);
     try {
       const key = await saveImage(await renderDefaultMap(def), "map");
-      addMap({ name: def.name, imageKey: key, cols: def.cols, rows: def.rows });
+      addMap({ name: def.name, imageKey: key, cols: def.cols, rows: def.rows, sample: def.id });
       dlg.current?.close();
     } catch {
       setMsg("No se pudo crear el mapa.");
@@ -32,7 +32,7 @@ export function DefaultMapsDialog({ onClose }: { onClose: () => void }) {
           <h2 className="panel-title">Mapas de ejemplo</h2>
           <button className="btn-icon" onClick={() => dlg.current?.close()} aria-label="Cerrar">✕</button>
         </header>
-        <p className="hint">Se añaden como un mapa más: puedes colocar fichas, usar niebla, medir y editarlos como cualquier otro.</p>
+        <p className="hint">Se añaden como un mapa más: fichas, niebla, medir… Además tienen muros con volumen en 3D y salas que puedes ocultar o revelar de una vez.</p>
         <ul className="sample-maps">
           {DEFAULT_MAPS.map((m) => (
             <li key={m.id}>

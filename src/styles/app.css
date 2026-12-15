@@ -330,3 +330,10 @@ textarea { padding: .6rem .7rem; resize: vertical; }
 .sample-maps li { display: grid; gap: .5rem; padding: .6rem; background: var(--c-superficie-2, #1b0d11); border-radius: 10px; }
 .sample-maps img { width: 100%; height: auto; border-radius: 8px; display: block; }
 .sample-maps p { margin: .25rem 0 .5rem; color: var(--t-secundario, #b9a99b); }
+
+/* --- Salas y muros --- */
+.rooms-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: .25rem 0 .6rem; padding: .45rem .6rem; background: var(--c-superficie-2, #1b0d11); border-radius: 10px; }
+.rooms-bar .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.rooms-bar .chip { min-height: 2.4rem; }
+.rooms-bar .chip.room-hidden { opacity: .7; border-style: dashed; text-decoration: line-through; text-decoration-color: rgba(240,104,107,.6); }
+.rooms-bar .chip.room-partial { border-style: dashed; }

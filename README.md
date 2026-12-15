@@ -51,6 +51,13 @@ npm run build      # typecheck + build de producción
   sola. El motor 3D se carga bajo demanda y queda en la caché de la PWA, así que funciona sin conexión.
 - **🗺 Mapas de ejemplo:** Mazmorra, Bosque y claro, Taberna y Cueva. Se dibujan por código (sin descargar imágenes, con semilla
   fija: salen siempre iguales) y se añaden como un mapa normal (niebla, fichas, medir, exportar…).
+- **Muros con volumen** (solo en los mapas de ejemplo, en 3D): muros de piedra en la mazmorra, pared de roca en la cueva, paredes,
+  barra, chimenea, mesas y barriles en la taberna y árboles en el bosque. El selector **Muros** (Altos / Bajos / Ocultos) evita
+  que tapen las fichas; se recuerda entre sesiones. En 2D los muros siguen pintados en la imagen.
+- **Salas:** cada mapa de ejemplo trae sus salas (p. ej. «Sala del tesoro», «Celda», «Claro», «Barra»). Cada botón 👁 / 🚫 / ◐
+  oculta o revela la sala de una vez con la niebla de guerra: la primera que ocultas enciende la niebla con todo lo demás visible.
+  En la vista de jugadores y en la presentación, **los muros de una sala oculta desaparecen con ella**, para no delatar la planta.
+  Las salas son un atajo para pintar niebla: se puede seguir ajustando a mano con el pincel.
 
 ## Vista y pantalla completa
 

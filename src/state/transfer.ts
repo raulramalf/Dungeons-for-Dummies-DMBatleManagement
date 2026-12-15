@@ -154,6 +154,7 @@ function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
     unit: oneOf(r.unit, ["m", "ft"] as const, "m"),
     cellDist: num(r.cellDist, 0.1, 1000, 1.5),
     diagonal: oneOf(r.diagonal, ["simple", "alterna"] as const, "simple"),
+    ...(typeof r.sample === "string" && (["dungeon", "forest", "tavern", "cave"] as string[]).includes(r.sample) ? { sample: r.sample as MapDef["sample"] } : {}),
   };
 }
 

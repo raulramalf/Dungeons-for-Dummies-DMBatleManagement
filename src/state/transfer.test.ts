@@ -30,6 +30,15 @@ describe("exportar / importar", () => {
     expect(data.battle!.templates[0]).toMatchObject({ shape: "cone", angle: 45 });
   });
 
+  it("el vínculo con el mapa de ejemplo (muros y salas) sobrevive; un valor inventado se descarta", () => {
+    const s0 = src(); s0.maps = [{ ...s0.maps[0], sample: "cave" }];
+    expect(roundtrip("all", s0).data.maps![0].sample).toBe("cave");
+    const raw = JSON.parse(JSON.stringify(buildExport(src(), "all", imgs)));
+    raw.maps[0].sample = "<script>"; // archivo hostil
+    expect(parseImport(JSON.stringify(raw)).data.maps![0].sample).toBeUndefined();
+    expect("sample" in roundtrip("all").data.maps![0]).toBe(false); // un mapa normal no lo trae
+  });
+
   it("solo mapas: sin batalla; solo batalla: sin mapas ni fichas, y solo las imágenes que usa", () => {
     const m = roundtrip("maps");
     expect(m.data.battle).toBeUndefined();

@@ -7,6 +7,8 @@ import {
 } from "../state/geometry";
 import { Portrait } from "./Portrait";
 import { DefaultMapsDialog } from "./DefaultMapsDialog";
+import { DEFAULT_MAPS, type Room } from "../state/defaultMaps";
+import type { WallMode } from "../map3d/Map3D";
 import type { Combatant, MapDef, Shape, Template, Token } from "../state/types";
 
 const Map3D = lazy(() => import("../map3d/Map3D"));
@@ -43,7 +45,7 @@ function useMapImage(key: string | null) {
  */
 export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const { maps, activeMapId, tokens, combatants, turnIndex,
-    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll,
+    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setRoomVisible,
     addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle();
   const map = maps.find((m) => m.id === activeMapId) ?? null;
   const imageUrl = useMapImage(map?.imageKey ?? null);
@@ -58,6 +60,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const [view, setView] = useState<"3d" | "2d">(() => (localStorage.getItem("dfd-map-view") === "2d" ? "2d" : "3d"));
   const [gl, setGl] = useState(true); // false: este dispositivo no tiene WebGL
   const [samples, setSamples] = useState(false);
+  const [walls, setWalls] = useState<WallMode>(() => { const v = localStorage.getItem("dfd-walls"); return v === "low" || v === "off" ? v : "high"; });
+  const chooseWalls = (v: WallMode) => { setWalls(v); localStorage.setItem("dfd-walls", v); };
   const chooseView = (v: "3d" | "2d") => { setView(v); localStorage.setItem("dfd-map-view", v); };
 
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -131,6 +135,10 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
       {samples && <DefaultMapsDialog onClose={() => setSamples(false)} />}
       {!gl && !presenting && <p className="hint">Este dispositivo no admite 3D (WebGL): se usa el mapa 2D.</p>}
       {error && !presenting && <p role="alert" className="error">{error}</p>}
+      {!presenting && map?.sample && (
+        <RoomsBar map={map} view3d={view === "3d" && gl} walls={walls} onWalls={chooseWalls}
+          onToggle={(r, visible) => setRoomVisible(map.id, r.cells.map(([x, y]) => `${x},${y}`), visible)} />
+      )}
 
       {map && !presenting && (
         <>
@@ -272,7 +280,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
           {view === "3d" && gl ? (
             <Suspense fallback={<p className="empty">Cargando mapa 3D…</p>}>
               <Map3D
-                map={map} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
+                map={map} walls={walls} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
                 tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
                 templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
                 onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
@@ -592,6 +600,48 @@ function MapBoard({
 }
 
 /** Forma de una plantilla en su sistema local (origen en 0,0 apuntando a +x), en casillas. */
+type RoomState = "visible" | "hidden" | "partial";
+function roomState(map: MapDef, room: Room): RoomState {
+  if (!map.fogEnabled) return "visible";
+  const rev = new Set(map.revealed);
+  const n = room.cells.filter(([x, y]) => rev.has(`${x},${y}`)).length;
+  return n === 0 ? "hidden" : n === room.cells.length ? "visible" : "partial";
+}
+
+/** Salas del mapa de ejemplo (ocultar o revelar cada una de una vez) y altura de los muros en 3D. */
+function RoomsBar({ map, view3d, walls, onWalls, onToggle }: {
+  map: MapDef; view3d: boolean; walls: WallMode; onWalls: (m: WallMode) => void; onToggle: (r: Room, visible: boolean) => void;
+}) {
+  const rooms = DEFAULT_MAPS.find((d) => d.id === map.sample)?.rooms() ?? [];
+  if (rooms.length === 0) return null;
+  return (
+    <div className="rooms-bar">
+      <span className="eyebrow">Salas</span>
+      <div className="chips" role="group" aria-label="Salas del mapa">
+        {rooms.map((r) => {
+          const st = roomState(map, r);
+          return (
+            <button key={r.id} className={`chip room-${st}`} aria-pressed={st === "visible"}
+              title={st === "visible" ? "Ocultar esta sala" : "Revelar esta sala"}
+              onClick={() => onToggle(r, st !== "visible")}>
+              {st === "visible" ? "👁" : st === "hidden" ? "🚫" : "◐"} {r.name}
+            </button>
+          );
+        })}
+      </div>
+      {view3d && (
+        <label className="toggle">Muros
+          <select value={walls} onChange={(e) => onWalls(e.target.value as WallMode)} aria-label="Altura de los muros">
+            <option value="high">Altos</option>
+            <option value="low">Bajos</option>
+            <option value="off">Ocultos</option>
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+
 function AreaShape({ a }: { a: Area }) {
   const common = { fillOpacity: 0.28, strokeWidth: 2, vectorEffect: "non-scaling-stroke" as const };
   switch (a.shape) {

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadImage } from "../state/images";
+import { DEFAULT_MAPS, type WallPiece } from "../state/defaultMaps";
 import { areaInCells, cellAt, distanceCells, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
 import type { Combatant, MapDef, Template, Token } from "../state/types";
 import { areaYaw, snapToCell, toFraction } from "./coords";
@@ -9,9 +10,11 @@ import { getPortrait } from "./portraits";
 import { KIND_COLOR, SPRITE_H, SPRITE_W, drawTokenArt, tokenSignature, type TokenArt } from "./tokenArt";
 
 export type Tool = "move" | "reveal" | "hide" | "measure" | "area";
+/** Muros de los mapas de ejemplo: altos (con volumen), bajos (no tapan las fichas) u ocultos. */
+export type WallMode = "high" | "low" | "off";
 
 export interface Map3DProps {
-  map: MapDef; snap: boolean; tool: Tool; brush: number; playerView: boolean; hideEnemyHp: boolean; presenting: boolean;
+  map: MapDef; walls: WallMode; snap: boolean; tool: Tool; brush: number; playerView: boolean; hideEnemyHp: boolean; presenting: boolean;
   tokens: Token[]; combatants: Combatant[]; activeId?: string;
   templates: Template[]; selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -54,7 +57,10 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
 
   const world = new THREE.Group(); scene.add(world);        // suelo, rejilla, niebla
   const tokenLayer = new THREE.Group(); scene.add(tokenLayer);
+  const wallLayer = new THREE.Group(); scene.add(wallLayer);
   const areaLayer = new THREE.Group(); scene.add(areaLayer);
+  scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.9); sun.position.set(-0.6, 1.2, 0.9); scene.add(sun);
   const rulerLayer = new THREE.Group(); scene.add(rulerLayer);
   const labelLayer = document.createElement("div"); labelLayer.className = "map3d-labels"; host.appendChild(labelLayer);
 
@@ -134,6 +140,58 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     ctx.fillRect(0, 0, fogCv.width, fogCv.height);
     for (const k of m.revealed) { const [x, y] = k.split(",").map(Number); ctx.clearRect(x * FOG_PX, y * FOG_PX, FOG_PX, FOG_PX); }
     fogTex.needsUpdate = true; mark();
+  };
+
+  // ---------------------------------------------------------------- muros con volumen (mapas de ejemplo)
+  interface WallObj { obj: THREE.Object3D; x0: number; y0: number; x1: number; y1: number } // x0..y1: casillas que lo «ven»
+  let wallObjs: WallObj[] = [];
+  let wallRoomCells: Set<string> | null = null; // casillas de sala (null: cuenta cualquiera, p. ej. el bosque)
+  let wallKey = "", wallFog: { revealed: unknown; opaque: boolean; mode: WallMode; fog: boolean } | null = null;
+  const matCache = new Map<string, THREE.Material>();
+  const lambert = (color: string) => { let m = matCache.get(color); if (!m) { m = new THREE.MeshLambertMaterial({ color }); matCache.set(color, m); } return m; };
+
+  const buildWalls = (m: MapDef, mode: WallMode) => {
+    clearGroup(wallLayer); wallObjs = []; wallRoomCells = null; matCache.forEach((x) => x.dispose()); matCache.clear();
+    if (mode === "off" || !m.sample) return;
+    const def = DEFAULT_MAPS.find((d) => d.id === m.sample); if (!def) return;
+    const k = mode === "low" ? 0.22 : 1;
+    if (def.id !== "forest") wallRoomCells = new Set(def.rooms().flatMap((r) => r.cells.map(([x, y]) => `${x},${y}`)));
+    const piece = (w: WallPiece): WallObj => {
+      if (w.kind === "box") {
+        const hh = w.height * k;
+        const mats = [lambert(w.color), lambert(w.color), lambert(w.top), lambert(w.color), lambert(w.color), lambert(w.color)];
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.w, hh, w.h), mats);
+        mesh.position.set(w.x + w.w / 2, hh / 2, w.y + w.h / 2);
+        return { obj: mesh, x0: w.x - 1, y0: w.y - 1, x1: w.x + w.w + 1, y1: w.y + w.h + 1 };
+      }
+      if (w.kind === "cyl") {
+        const hh = w.height * k;
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(w.r, w.r, hh, 24), [lambert(w.color), lambert(w.top), lambert(w.color)]);
+        mesh.position.set(w.x, hh / 2, w.y);
+        return { obj: mesh, x0: w.x - w.r - 1, y0: w.y - w.r - 1, x1: w.x + w.r + 1, y1: w.y + w.r + 1 };
+      }
+      const g = new THREE.Group(); // árbol: tronco y dos copas cónicas
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(w.r * 0.1, w.r * 0.14, 0.9, 8), lambert("#5a3d24")); trunk.position.y = 0.45;
+      const low = new THREE.Mesh(new THREE.ConeGeometry(w.r * 0.85, 1.7, 12), lambert("#2f7a3a")); low.position.y = 1.5;
+      const high = new THREE.Mesh(new THREE.ConeGeometry(w.r * 0.6, 1.4, 12), lambert("#3f9a48")); high.position.y = 2.4;
+      g.add(trunk, low, high); g.position.set(w.x, 0, w.y); g.scale.y = k;
+      return { obj: g, x0: w.x - w.r - 1, y0: w.y - w.r - 1, x1: w.x + w.r + 1, y1: w.y + w.r + 1 };
+    };
+    for (const w of def.walls()) { const o = piece(w); wallLayer.add(o.obj); wallObjs.push(o); }
+    wallFog = null; mark();
+  };
+
+  /** Con la niebla opaca (jugadores / presentación) un muro solo se ve si alguna casilla junto a él está revelada: así no delata la planta. */
+  const updateWallVisibility = (m: MapDef, opaque: boolean, mode: WallMode) => {
+    if (wallFog && wallFog.revealed === m.revealed && wallFog.opaque === opaque && wallFog.mode === mode && wallFog.fog === m.fogEnabled) return;
+    wallFog = { revealed: m.revealed, opaque, mode, fog: m.fogEnabled };
+    const rev = new Set(m.revealed), hide = opaque && m.fogEnabled;
+    for (const o of wallObjs) {
+      let vis = !hide;
+      if (hide) outer: for (let j = Math.max(0, Math.floor(o.y0)); j < Math.min(m.rows, Math.ceil(o.y1)); j++) for (let i = Math.max(0, Math.floor(o.x0)); i < Math.min(m.cols, Math.ceil(o.x1)); i++) { const key = `${i},${j}`; if (rev.has(key) && (!wallRoomCells || wallRoomCells.has(key))) { vis = true; break outer; } }
+      o.obj.visible = vis;
+    }
+    mark();
   };
 
   // ---------------------------------------------------------------- fichas
@@ -386,10 +444,13 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     update() {
       const p = getProps(); const m = p.map;
       const key = `${m.id}|${m.imageKey ?? ""}|${m.cols}|${m.rows}|${m.showGrid}`;
-      if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
+      if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; wallKey = ""; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
       if (gridLines) gridLines.visible = m.showGrid;
       renderer.domElement.style.cursor = p.tool === "move" ? "grab" : p.tool === "measure" ? "copy" : p.tool === "area" ? "cell" : "crosshair";
+      const wk = `${m.id}|${m.sample ?? ""}|${p.walls}|${m.cols}|${m.rows}`;
+      if (wk !== wallKey) { wallKey = wk; buildWalls(m, p.walls); }
       updateFog(m, (p.presenting || p.playerView) && m.fogEnabled);
+      updateWallVisibility(m, (p.presenting || p.playerView) && m.fogEnabled, p.walls);
       updateTokens(p); updateTemplates(p);
       if (ruler && p.tool !== "measure") { ruler = null; drawRuler(p); }
     },

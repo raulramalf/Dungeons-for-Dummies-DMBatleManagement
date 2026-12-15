@@ -4,6 +4,15 @@
  */
 export const CELL_PX = 48;
 
+/** Una pieza con volumen del mapa 3D, en casillas. Los muros y mobiliario se dibujan además en la imagen (para el 2D). */
+export type WallPiece =
+  | { kind: "box"; x: number; y: number; w: number; h: number; height: number; color: string; top: string }
+  | { kind: "cyl"; x: number; y: number; r: number; height: number; color: string; top: string }
+  | { kind: "tree"; x: number; y: number; r: number };
+
+/** Una sala del mapa: un conjunto de casillas que el DM puede ocultar o revelar de una vez. */
+export interface Room { id: string; name: string; cells: [number, number][] }
+
 export interface DefaultMap {
   id: "dungeon" | "forest" | "tavern" | "cave";
   name: string;
@@ -11,6 +20,8 @@ export interface DefaultMap {
   cols: number;
   rows: number;
   draw(ctx: CanvasRenderingContext2D, cell: number): void;
+  walls(): WallPiece[];
+  rooms(): Room[];
 }
 
 /** Generador pseudoaleatorio con semilla (mulberry32). */
@@ -162,6 +173,19 @@ export function forestFree(px: number, py: number): boolean {
   return !(inClear || inPond || distToPath(px, py) < 1.5);
 }
 
+/** Árboles del bosque (x, y, radio en casillas), con semilla propia: la imagen y el 3D usan los mismos. Ordenados de arriba abajo. */
+export function forestTrees(): [number, number, number][] {
+  const rand = seeded(2003);
+  const trees: [number, number, number][] = [];
+  for (let n = 0; n < 420 && trees.length < 95; n++) {
+    const x = rand() * 28, y = rand() * 18, r = 0.85 + rand() * 0.75;
+    if (!forestFree(x, y)) continue;
+    if (trees.some(([tx, ty, tr]) => Math.hypot(tx - x, ty - y) < (tr + r) * 0.62)) continue;
+    trees.push([x, y, r]);
+  }
+  return trees.sort((a, b) => a[1] - b[1]);
+}
+
 function drawForest(ctx: CanvasRenderingContext2D, S: number) {
   const rand = seeded(2002);
   const W = 28 * S, H = 18 * S;
@@ -205,14 +229,7 @@ function drawForest(ctx: CanvasRenderingContext2D, S: number) {
   ctx.save(); ctx.translate(19.5 * S, 12 * S); ctx.rotate(-0.35);
   ctx.fillStyle = "#5a3d24"; ctx.fillRect(-S * 1.3, -9, S * 2.6, 18); ctx.fillStyle = "#8b6a44"; ctx.beginPath(); ctx.ellipse(S * 1.3, 0, 7, 9, 0, 0, 7); ctx.fill(); ctx.restore();
   // Árboles: copas con volumen, sombra y puntos de luz. Se dibujan de arriba abajo para que se solapen bien.
-  const trees: [number, number, number][] = [];
-  for (let n = 0; n < 420 && trees.length < 95; n++) {
-    const x = rand() * 28, y = rand() * 18, r = 0.85 + rand() * 0.75;
-    if (!forestFree(x, y)) continue;
-    if (trees.some(([tx, ty, tr]) => Math.hypot(tx - x, ty - y) < (tr + r) * 0.62)) continue;
-    trees.push([x, y, r]);
-  }
-  trees.sort((a, b) => a[1] - b[1]);
+  const trees = forestTrees();
   for (const [x, y, r] of trees) {
     const cx = x * S, cy = y * S, R = r * S * 0.9;
     ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(cx + R * 0.25, cy + R * 0.3, R, R * 0.92, 0, 0, 7); ctx.fill();
@@ -341,11 +358,110 @@ function drawCave(ctx: CanvasRenderingContext2D, S: number) {
   for (const [x, y] of [[4.3, 15], [23.8, 14.6]]) { ctx.beginPath(); ctx.moveTo(x * S - 9, y * S - 3); ctx.lineTo(x * S + 9, y * S + 3); ctx.moveTo(x * S - 7, y * S + 5); ctx.lineTo(x * S + 8, y * S - 5); ctx.stroke(); ctx.beginPath(); ctx.arc(x * S + 14, y * S + 2, 5, 0, 7); ctx.stroke(); }
 }
 
+// ---------------------------------------------------------------- muros y salas (datos puros)
+
+const cellsOfRect = ([x, y, w, h]: Rect): [number, number][] => {
+  const out: [number, number][] = [];
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) out.push([i, j]);
+  return out;
+};
+
+/** Anillo de casillas (8 vecinas) alrededor de un conjunto, fuera de él y dentro del tablero. */
+function ringAround(inside: (x: number, y: number) => boolean, cols: number, rows: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    if (inside(i, j)) continue;
+    let near = false;
+    for (let dj = -1; dj <= 1 && !near; dj++) for (let di = -1; di <= 1 && !near; di++) if ((di || dj) && inside(i + di, j + dj)) near = true;
+    if (near) out.push([i, j]);
+  }
+  return out;
+}
+
+/** Junta casillas contiguas de una misma fila en una sola caja. */
+function mergeRows(cells: [number, number][], height: (x: number, y: number) => number, color: string, top: string): WallPiece[] {
+  const set = new Set(cells.map(([x, y]) => `${x},${y}`));
+  const out: WallPiece[] = [];
+  for (const [x, y] of cells) {
+    if (set.has(`${x - 1},${y}`) && height(x - 1, y) === height(x, y)) continue; // no es el inicio de un tramo
+    let w = 1;
+    while (set.has(`${x + w},${y}`) && height(x + w, y) === height(x, y)) w++;
+    out.push({ kind: "box", x, y, w, h: 1, height: height(x, y), color, top });
+  }
+  return out;
+}
+
+const DUNGEON_ROOMS: [string, string, number[]][] = [
+  ["entrada", "Entrada", [0]], ["pasillo", "Pasillo", [1]], ["pilares", "Sala de los pilares", [2]], ["sur", "Pasillo sur", [3]],
+  ["tesoro", "Sala del tesoro", [4]], ["oeste", "Pasillo oeste", [5]], ["celda", "Celda", [6, 7]],
+];
+const dungeonFloor = (() => { const s = new Set<string>(); for (const r of DUNGEON_FLOOR) for (const [x, y] of cellsOfRect(r)) s.add(`${x},${y}`); return s; })();
+
+function dungeonWalls(): WallPiece[] {
+  return mergeRows(ringAround((x, y) => dungeonFloor.has(`${x},${y}`), 28, 18), () => 1.3, "#4b4651", "#7a7480");
+}
+const dungeonRooms = (): Room[] => DUNGEON_ROOMS.map(([id, name, idx]) => ({ id, name, cells: idx.flatMap((i) => cellsOfRect(DUNGEON_FLOOR[i])) }));
+
+const TAVERN_TABLES: [number, number, number][] = [[5, 5.5, 0.75], [5, 11.5, 0.75], [19, 10.5, 0.75], [18, 13.2, 0.6], [12, 8.5, 0.8]];
+function tavernWalls(): WallPiece[] {
+  const wall = (x: number, y: number, w: number, h: number): WallPiece => ({ kind: "box", x, y, w, h, height: 1.35, color: "#4a2d18", top: "#7a5230" });
+  const out: WallPiece[] = [wall(0, 0, 24, 1), wall(0, 15, 11, 1), wall(13, 15, 11, 1), wall(0, 1, 1, 14), wall(23, 1, 1, 14)];
+  out.push({ kind: "box", x: 3, y: 1.2, w: 11, h: 1.1, height: 0.62, color: "#5b3a1e", top: "#8a5a2c" });       // barra
+  out.push({ kind: "box", x: 20.8, y: 4, w: 2.2, h: 3, height: 1.1, color: "#66625b", top: "#8c8880" });          // chimenea
+  for (const [x, y, r] of TAVERN_TABLES) out.push({ kind: "cyl", x, y, r, height: 0.5, color: "#8a5e2e", top: "#b88a50" });
+  for (const [x, y] of [[15.2, 1.7], [16.3, 1.7], [21.5, 14.2]]) out.push({ kind: "cyl", x, y, r: 0.36, height: 0.62, color: "#5e3a1c", top: "#8a6a3a" });
+  return out;
+}
+function tavernRooms(): Room[] {
+  const barra = cellsOfRect([3, 1, 11, 2]), chim = cellsOfRect([20, 4, 3, 3]);
+  const taken = new Set([...barra, ...chim].map(([x, y]) => `${x},${y}`));
+  const salon = cellsOfRect([1, 1, 22, 14]).filter(([x, y]) => !taken.has(`${x},${y}`));
+  return [{ id: "barra", name: "Barra", cells: barra }, { id: "chimenea", name: "Chimenea", cells: chim }, { id: "salon", name: "Salón", cells: salon }];
+}
+
+const caveInside = (x: number, y: number) => CAVE_BLOBS.some(([bx, by, br]) => Math.hypot(bx - (x + 0.5), by - (y + 0.5)) < br);
+const CAVE_CHAMBERS: [number, number, string, string][] = [
+  [4, 14, "sur", "Cueva del sur"], [10, 9, "cristales", "Galería de cristales"], [17, 12, "charca", "Cámara de la charca"],
+  [22, 6, "gran", "Gran cámara"], [13, 3.5, "mirador", "Mirador"], [24, 14, "guarida", "Guarida"],
+];
+/** Casilla de muro de cueva: el centro queda fuera de las cámaras y, como mucho, una esquina dentro (así el muro es continuo y casi no tapa el suelo). */
+const caveClear = (x: number, y: number) => [[0, 0], [1, 0], [0, 1], [1, 1]].filter(([dx, dy]) => CAVE_BLOBS.some(([bx, by, br]) => Math.hypot(bx - (x + dx), by - (y + dy)) < br)).length <= 1;
+function caveWalls(): WallPiece[] {
+  const rand = seeded(4006);
+  const hs = new Map<string, number>();
+  const ring = ringAround(caveInside, 28, 18).filter(([x, y]) => caveClear(x, y));
+  for (const [x, y] of ring) hs.set(`${x},${y}`, [0.8, 1.05, 1.3][Math.floor(rand() * 3)]);
+  return mergeRows(ring, (x, y) => hs.get(`${x},${y}`)!, "#3d3640", "#5f5766");
+}
+function caveRooms(): Room[] {
+  const rooms: Room[] = CAVE_CHAMBERS.map(([, , id, name]) => ({ id, name, cells: [] }));
+  for (let j = 0; j < 18; j++) for (let i = 0; i < 28; i++) {
+    if (!caveInside(i, j)) continue;
+    let best = 0, bd = Infinity;
+    CAVE_CHAMBERS.forEach(([cx, cy], k) => { const d = Math.hypot(cx - (i + 0.5), cy - (j + 0.5)); if (d < bd) { bd = d; best = k; } });
+    rooms[best].cells.push([i, j]);
+  }
+  return rooms.filter((r) => r.cells.length > 0);
+}
+
+function forestWalls(): WallPiece[] { return forestTrees().map(([x, y, r]) => ({ kind: "tree", x, y, r })); }
+function forestRooms(): Room[] {
+  const c = FOREST_CLEARING;
+  const claro: [number, number][] = [], estanque: [number, number][] = [], camino: [number, number][] = [];
+  for (let j = 0; j < 18; j++) for (let i = 0; i < 28; i++) {
+    const px = i + 0.5, py = j + 0.5;
+    if (((px - 6) / 3) ** 2 + ((py - 4.5) / 2.1) ** 2 < 1) estanque.push([i, j]);
+    else if (((px - c.x) / c.rx) ** 2 + ((py - c.y) / c.ry) ** 2 < 1) claro.push([i, j]);
+    else if (distToPath(px, py) < 1.1) camino.push([i, j]);
+  }
+  return [{ id: "claro", name: "Claro", cells: claro }, { id: "estanque", name: "Estanque", cells: estanque }, { id: "camino", name: "Camino", cells: camino }];
+}
+
 export const DEFAULT_MAPS: DefaultMap[] = [
-  { id: "dungeon", name: "Mazmorra", description: "Salas de piedra, pilares, antorchas y una celda.", cols: 28, rows: 18, draw: drawDungeon },
-  { id: "forest", name: "Bosque y claro", description: "Un camino de tierra, un claro, un estanque y mucho árbol.", cols: 28, rows: 18, draw: drawForest },
-  { id: "tavern", name: "Taberna", description: "Barra, mesas, chimenea, escalera y una alfombra.", cols: 24, rows: 16, draw: drawTavern },
-  { id: "cave", name: "Cueva", description: "Cámaras irregulares, cristales luminosos y una charca.", cols: 28, rows: 18, draw: drawCave },
+  { id: "dungeon", name: "Mazmorra", description: "Salas de piedra, pilares, antorchas y una celda.", cols: 28, rows: 18, draw: drawDungeon, walls: dungeonWalls, rooms: dungeonRooms },
+  { id: "forest", name: "Bosque y claro", description: "Un camino de tierra, un claro, un estanque y mucho árbol.", cols: 28, rows: 18, draw: drawForest, walls: forestWalls, rooms: forestRooms },
+  { id: "tavern", name: "Taberna", description: "Barra, mesas, chimenea, escalera y una alfombra.", cols: 24, rows: 16, draw: drawTavern, walls: tavernWalls, rooms: tavernRooms },
+  { id: "cave", name: "Cueva", description: "Cámaras irregulares, cristales luminosos y una charca.", cols: 28, rows: 18, draw: drawCave, walls: caveWalls, rooms: caveRooms },
 ];
 
 /** Rasteriza un mapa por defecto a una imagen (WebP, o PNG si el navegador no lo admite). */

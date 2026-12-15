@@ -53,6 +53,8 @@ export interface MapDef {
   cellDist: number;
   /** «simple»: la diagonal cuenta como una casilla; «alterna»: 1,2,1,2… (regla opcional del DMG). */
   diagonal: Diagonal;
+  /** Si viene de «Mapas de ejemplo»: de cuál (de él salen los muros 3D y las salas). */
+  sample?: "dungeon" | "forest" | "tavern" | "cave";
 }
 
 export type Unit = "m" | "ft";
