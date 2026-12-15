@@ -88,7 +88,7 @@ function dungeon(cols: number, rows: number, rng: () => number): Generated {
   };
   const tree = split({ x: 0, y: 0, w: cols, h: rows }, 0);
 
-  const roomMat = rooms.map(() => pick(rng, [1, 2, 2, 12]));
+  const roomMat = rooms.map((r) => (r.w * r.h >= 70 && rng() < 0.5 ? 11 : pick(rng, [1, 2, 2, 12])));
   const inRoom = (x: number, y: number) => rooms.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
   rooms.forEach((r, i) => b.fill(r.x, r.y, r.w, r.h, roomMat[i], 0));
 
@@ -141,6 +141,16 @@ function dungeon(cols: number, rows: number, rng: () => number): Generated {
     if (rng() < 0.4) b.add("chest", "Cofre", r.x + ri(rng, 1, r.w - 2), r.y + r.h - 2, 1, 1, { hidden: rng() < 0.25 });
     if (rng() < 0.35) { b.add("barrel", "Barril", r.x + r.w - 1 - ri(rng, 0, 1), r.y + ri(rng, 0, 1)); b.add("crate", "Caja", r.x + r.w - 2, r.y); }
     if (rng() < 0.3) b.add("brazier", "Brasero", r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2));
+    // ambiente: antorchas en los muros, escombros, huesos, vasijas, charcos y alfombra
+    if (area >= 30) {
+      for (const tx of [r.x + Math.floor(r.w / 3), r.x + Math.floor((2 * r.w) / 3)]) { b.add("torch", "Antorcha", tx, r.y); if (r.h >= 7) b.add("torch", "Antorcha", tx, r.y + r.h - 1); }
+      if (r.h >= 8) { b.add("torch", "Antorcha", r.x, r.y + Math.floor(r.h / 2)); b.add("torch", "Antorcha", r.x + r.w - 1, r.y + Math.floor(r.h / 2)); }
+    }
+    if (rng() < 0.45) b.add("rubble", "Escombros", r.x, r.y + r.h - 1 - ri(rng, 0, 1), ri(rng, 1, 2), ri(rng, 1, 2));
+    if (rng() < 0.4) b.add("bones", "Huesos", r.x + ri(rng, 1, r.w - 2), r.y + ri(rng, 2, r.h - 2));
+    if (rng() < 0.4) { b.add("pot", "Vasija", r.x + r.w - 1, r.y + r.h - 1); if (rng() < 0.5) b.add("pot", "Vasija", r.x + r.w - 2, r.y + r.h - 1); }
+    if (i !== biggest && area >= 40 && rng() < 0.25) { const px = r.x + ri(rng, 2, r.w - 4), py = r.y + ri(rng, 2, r.h - 4); b.fill(px, py, 2, 2, 7, -1); }
+    if (i === biggest && r.w >= 8 && r.h >= 7) b.fill(r.x + Math.floor(r.w / 2) - 1, r.y + 4, 2, r.h - 5, 10, 0);
   });
   return b.done();
 }
@@ -171,6 +181,10 @@ function cave(cols: number, rows: number, rng: () => number): Generated {
   const cells = best.slice(); const free = () => cells[Math.floor(rng() * cells.length)];
   for (let p = 0; p < Math.max(1, Math.floor(best.length / 220)); p++) { const c = free(); const cx = c % cols, cy = (c - cx) / cols; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 4 && floor.has(idx(cols, cx + dx, cy + dy))) b.set(cx + dx, cy + dy, 7, -1); }
   for (let r = 0; r < Math.floor(best.length / 60); r++) { const c = free(); const x = c % cols, y = (c - x) / cols; if (b.mat(x, y) !== 7) b.add("rock", "Roca", x, y); }
+  for (let k = 0; k < Math.floor(best.length / 55); k++) { const c = free(); const x = c % cols, y = (c - x) / cols; if (b.mat(x, y) !== 7) b.add("stalagmite", "Estalagmita", x, y); }
+  for (let k = 0; k < Math.floor(best.length / 90); k++) { const c = free(); const x = c % cols, y = (c - x) / cols; if (b.mat(x, y) !== 7) b.add("mushroom", "Setas", x, y, 1, 1); }
+  for (let k = 0; k < Math.floor(best.length / 160); k++) { const c = free(); const x = c % cols, y = (c - x) / cols; if (b.mat(x, y) !== 7) b.add(k % 2 ? "bones" : "rubble", k % 2 ? "Huesos" : "Escombros", x, y); }
+  if (best.length > 40) { const c = free(); const x = c % cols, y = (c - x) / cols; if (b.mat(x, y) !== 7) b.add("campfire", "Hoguera", x, y); }
   b.add("chest", "Cofre", best.length ? best[best.length - 1] % cols : 1, best.length ? Math.floor(best[best.length - 1] / cols) : 1, 1, 1, { hidden: true });
   return b.done();
 }
@@ -190,8 +204,14 @@ function forest(cols: number, rows: number, rng: () => number): Generated {
   // claros elevados y árboles
   for (let k = 0; k < Math.max(2, Math.floor((cols * rows) / 500)); k++) { const cx = ri(rng, 4, cols - 5), cy = ri(rng, 4, rows - 5); for (let dy = -2; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if (b.mat(cx + dx, cy + dy) === 4) b.set(cx + dx, cy + dy, 4, 1); }
   const trees = Math.min(200, Math.floor(cols * rows * 0.07));
-  for (let k = 0; k < trees; k++) { const x = ri(rng, 0, cols - 1), yy = ri(rng, 0, rows - 1); if (b.mat(x, yy) === 4) b.add("tree", "Árbol", x, yy); }
+  for (let k = 0; k < trees; k++) { const x = ri(rng, 0, cols - 1), yy = ri(rng, 0, rows - 1); if (b.mat(x, yy) === 4) { const big = rng() < 0.12 && b.mat(x + 1, yy) === 4 && b.mat(x, yy + 1) === 4 && b.mat(x + 1, yy + 1) === 4; b.add("tree", big ? "Árbol grande" : "Árbol", x, yy, big ? 2 : 1, big ? 2 : 1); } }
   for (let k = 0; k < Math.floor(trees / 4); k++) { const x = ri(rng, 0, cols - 1), yy = ri(rng, 0, rows - 1); if (b.mat(x, yy) === 4) b.add("bush", "Arbusto", x, yy); }
+  // orillas de arena junto al arroyo, flores, troncos, rocas y una hoguera en un claro
+  for (let yy = 0; yy < rows; yy++) for (let x = 0; x < cols; x++) if (b.mat(x, yy) === 4) { let near = false; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (b.mat(x + dx, yy + dy) === 7) near = true; if (near && rng() < 0.7) b.set(x, yy, 6, 0); }
+  for (let k = 0; k < Math.floor(trees / 3); k++) { const x = ri(rng, 0, cols - 2), yy = ri(rng, 0, rows - 2); if (b.mat(x, yy) === 4 && b.mat(x + 1, yy + 1) === 4) b.add("flowers", "Flores", x, yy, 2, 2); }
+  for (let k = 0; k < Math.floor(trees / 10); k++) { const x = ri(rng, 0, cols - 4), yy = ri(rng, 0, rows - 1); if (b.mat(x, yy) === 4 && b.mat(x + 2, yy) === 4) b.add("log", "Tronco", x, yy, 3, 1, { rot: rng() < 0.5 ? 0 : 15 }); }
+  for (let k = 0; k < Math.floor(trees / 6); k++) { const x = ri(rng, 0, cols - 1), yy = ri(rng, 0, rows - 1); if (b.mat(x, yy) === 4) b.add("rock", "Roca", x, yy); }
+  for (let k = 0; k < 40; k++) { const x = ri(rng, 3, cols - 4), yy = ri(rng, 3, rows - 4); if (b.mat(x, yy) === 4 && b.mat(x + 1, yy) === 4 && b.mat(x, yy + 1) === 4) { b.add("campfire", "Hoguera", x, yy); b.add("log", "Tronco", x + 1, yy + 1, 2, 1); break; } }
   b.add("trapdoor", "Trampilla del cazador", ri(rng, 2, cols - 3), ri(rng, 2, rows - 3), 1, 1, { hidden: true });
   return b.done();
 }
@@ -211,6 +231,11 @@ function tavern(cols: number, rows: number): Generated {
   b.add("trapdoor", "Bodega", x0 + 2, y0 + 3);
   b.add("stairs", "Escalera a los cuartos", x0 + w - 2, y0 + 3, 1, 2);
   b.add("chest", "Cofre", x0 + w - 2, y0 + h - 2);
+  for (const tx of [x0 + Math.floor(w / 4), x0 + Math.floor((3 * w) / 4)]) b.add("torch", "Antorcha", tx, y0);
+  for (let i = 0; i < Math.min(6, Math.floor(w / 2)); i++) b.add("chair", "Taburete", x0 + 2 + i * 2, y0 + 2);
+  b.add("rug", "Alfombra del hogar", x0 + w - 5, y0 + 1, 3, 2);
+  b.add("pot", "Vasija", x0 + w - 1, y0 + h - 1); b.add("pot", "Vasija", x0, y0);
+  b.add("bookshelf", "Estantería", x0 + Math.floor(w / 2), y0, 2, 1);
   return b.done();
 }
 

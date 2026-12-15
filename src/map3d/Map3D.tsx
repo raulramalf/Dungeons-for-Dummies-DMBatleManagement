@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadImage } from "../state/images";
@@ -13,6 +13,8 @@ import { camBus } from "../sync";
 import { isPlayerView } from "../view";
 import { KIND_COLOR, SPRITE_H, SPRITE_W, drawTokenArt, tokenSignature, type TokenArt } from "./tokenArt";
 import { Icon } from "../components/Icon";
+import { paintSide, paintTile, tintOf, variantOf } from "../state/matArt";
+import { onQuality, setShadows, shadowsOn } from "./quality";
 
 export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" | "terrain";
 /** Muros de los mapas de ejemplo: altos (con volumen), bajos (no tapan las fichas) u ocultos. */
@@ -59,6 +61,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // lanza si no hay WebGL
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = shadowsOn(); renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
@@ -78,7 +81,20 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const featLayer = new THREE.Group(); scene.add(featLayer);
   const areaLayer = new THREE.Group(); scene.add(areaLayer);
   scene.add(new THREE.AmbientLight(0xffffff, 1.15));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 1.9); sun.position.set(-0.6, 1.2, 0.9); scene.add(sun);
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.9); sun.position.set(-0.6, 1.2, 0.9); scene.add(sun, sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
+  /** Encaja la cámara de sombras en el mapa: así la resolución no se desperdicia fuera del tablero. */
+  const fitSun = (cols: number, rows: number) => {
+    const cx = cols / 2, cz = rows / 2, k = Math.max(cols, rows), cam = sun.shadow.camera;
+    sun.target.position.set(cx, 0, cz); sun.position.set(cx - 0.6 * k, 1.2 * k, cz + 0.9 * k);
+    cam.left = -k * 0.85; cam.right = k * 0.85; cam.top = k * 0.85; cam.bottom = -k * 0.85; cam.near = 0.5; cam.far = k * 4; cam.updateProjectionMatrix();
+  };
+  const shadowify = (root: THREE.Object3D, receive = false) => root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(m.material as THREE.Material).transparent) { m.castShadow = true; if (receive) m.receiveShadow = true; } });
+  const unsubQuality = onQuality(() => {
+    renderer.shadowMap.enabled = shadowsOn();
+    scene.traverse((o) => { const mt = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mt) ? mt : mt ? [mt] : []).forEach((x) => { x.needsUpdate = true; }); });
+    mark();
+  });
   const rulerLayer = new THREE.Group(); scene.add(rulerLayer);
   const labelLayer = document.createElement("div"); labelLayer.className = "map3d-labels"; host.appendChild(labelLayer);
 
@@ -127,6 +143,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const buildWorld = (m: MapDef, isNewMap: boolean) => {
     clearGroup(world); groundTex?.dispose(); groundTex = null; ground = null; fogMesh = null; fogTex = null; fogCv = null; fogRevealed = null; fogKey = "";
     const { cols, rows } = m;
+    fitSun(cols, rows);
     // mesa de madera
     const table = new THREE.Mesh(new THREE.BoxGeometry(cols + 6, 0.4, rows + 6), new THREE.MeshBasicMaterial({ color: 0x1b1c22 }));
     table.position.set(cols / 2, m.terrain ? TABLE_Y : -0.21, rows / 2); world.add(table);
@@ -180,48 +197,50 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const terrTex = new Map<string, THREE.CanvasTexture>();
   let terrKey = "";
   let terrainRef: unknown = null, terrainGrid = true, terrainHits: { mesh: THREE.InstancedMesh; cells: number[] }[] = [];
-  const noiseRng = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-  const shade = (hex: string, k: number) => { const n = parseInt(hex.slice(1), 16); const c = (v: number) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`; };
-  const matTexture = (mt: Material, grid: boolean): THREE.CanvasTexture => {
-    const key = `${mt.id}|${grid}`; const hit = terrTex.get(key); if (hit) return hit;
-    const S = 64, cv = document.createElement("canvas"); cv.width = cv.height = S; const g = cv.getContext("2d")!; const r = noiseRng(mt.id * 977 + 13);
-    g.fillStyle = mt.color; g.fillRect(0, 0, S, S);
-    const speck = (n: number, k0: number, k1: number, sz = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = shade(mt.color, k0 + r() * (k1 - k0)); g.fillRect(r() * S, r() * S, 1 + r() * sz, 1 + r() * sz); } };
-    switch (mt.pattern) {
-      case "noise": speck(160, 0.8, 1.15); break;
-      case "flags": speck(60, 0.9, 1.08); g.strokeStyle = shade(mt.color, 0.62); g.lineWidth = 2; g.strokeRect(1, 1, S - 2, S - 2); g.beginPath(); g.moveTo(S / 2, 1); g.lineTo(S / 2, S / 2); g.moveTo(1, S / 2); g.lineTo(S - 1, S / 2); g.moveTo(S / 4, S / 2); g.lineTo(S / 4, S - 1); g.moveTo(S * 0.75, S / 2); g.lineTo(S * 0.75, S - 1); g.stroke(); break;
-      case "planks": for (let y = 0; y < S; y += 16) { g.fillStyle = shade(mt.color, 0.88 + r() * 0.22); g.fillRect(0, y, S, 15); g.fillStyle = shade(mt.color, 0.55); g.fillRect(0, y + 15, S, 1); } speck(40, 0.8, 1.1, 3); break;
-      case "grass": speck(220, 0.75, 1.3, 2); break;
-      case "water": g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1.5; for (let y = 10; y < S; y += 18) { g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(S / 4, y - 4, S / 2, y); g.quadraticCurveTo((S * 3) / 4, y + 4, S, y); g.stroke(); } break;
-      case "lava": speck(60, 0.9, 1.1); g.strokeStyle = "#ffd060"; g.lineWidth = 2; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(r() * S, r() * S); g.lineTo(r() * S, r() * S); g.stroke(); } break;
-      case "carpet": g.strokeStyle = "#d9b13b"; g.lineWidth = 3; g.strokeRect(5, 5, S - 10, S - 10); g.fillStyle = shade(mt.color, 0.8); g.fillRect(S / 2 - 6, S / 2 - 6, 12, 12); break;
-      case "cobble": for (let i = 0; i < 14; i++) { g.fillStyle = shade(mt.color, 0.8 + r() * 0.4); g.beginPath(); g.ellipse(r() * S, r() * S, 8 + r() * 6, 6 + r() * 5, 0, 0, 7); g.fill(); g.strokeStyle = shade(mt.color, 0.55); g.lineWidth = 1; g.stroke(); } break;
-      case "bricks": for (let y = 0; y < S; y += 16) { const off = (y / 16) % 2 ? 16 : 0; for (let x = -off; x < S; x += 32) { g.fillStyle = shade(mt.color, 0.85 + r() * 0.3); g.fillRect(x + 1, y + 1, 30, 14); } } break;
-      default: break;
-    }
-    if (grid) { g.strokeStyle = mt.id === 0 ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.2)"; g.lineWidth = 2; g.strokeRect(0, 0, S, S); }
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.anisotropy = 4;
-    terrTex.set(key, tex); return tex;
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const toTexture = (cv: HTMLCanvasElement): THREE.CanvasTexture => { const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso; return tex; };
+  /** Cara superior: una de las variantes del dibujo del material. Los muros llevan una cornisa de losas. */
+  const matTexture = (mt: Material, grid: boolean, variant = 0): THREE.CanvasTexture => {
+    const key = `${mt.id}|${grid}|${variant}`; const hit = terrTex.get(key); if (hit) return hit;
+    const S = 128, cv = document.createElement("canvas"); cv.width = cv.height = S;
+    const art = mt.wall ? { ...mt, pattern: "flags" as const, color: "#8c8a92" } : mt;
+    paintTile(cv.getContext("2d")!, art, variant, S, grid);
+    const tex = toTexture(cv); terrTex.set(key, tex); return tex;
   };
-  const clearTerrain = () => { for (const c of [...terrainLayer.children]) { terrainLayer.remove(c); const im = c as THREE.InstancedMesh; (im.material as THREE.Material).dispose(); im.dispose(); } terrainHits = []; };
+  /** Cara lateral (tarimas, fosos, muros). */
+  const sideTexture = (mt: Material): THREE.CanvasTexture => {
+    const key = `${mt.id}|side`; const hit = terrTex.get(key); if (hit) return hit;
+    const S = 128, cv = document.createElement("canvas"); cv.width = cv.height = S;
+    paintSide(cv.getContext("2d")!, mt, S);
+    const tex = toTexture(cv); tex.wrapS = THREE.RepeatWrapping; terrTex.set(key, tex); return tex;
+  };
+  const clearTerrain = () => { for (const c of [...terrainLayer.children]) { terrainLayer.remove(c); const im = c as THREE.InstancedMesh; (Array.isArray(im.material) ? im.material : [im.material]).forEach((x) => x.dispose()); im.dispose(); } terrainHits = []; };
   const buildTerrain = (m: MapDef) => {
     clearTerrain();
     if (!m.terrain) { mark(); return; }
     const { cols, terrain: t } = m;
-    const byMat = new Map<number, number[]>();
-    for (let i = 0; i < t.mat.length; i++) { const a = byMat.get(t.mat[i]) ?? []; a.push(i); byMat.set(t.mat[i], a); }
-    const geo = new THREE.BoxGeometry(1, 1, 1); const dummy = new THREE.Object3D();
-    for (const [id, cells] of byMat) {
+    // Una malla por material y variante de dibujo: así el suelo no repite siempre la misma baldosa.
+    const buckets = new Map<string, { id: number; v: number; cells: number[] }>();
+    for (let i = 0; i < t.mat.length; i++) {
+      const x = i % cols, y = (i - x) / cols, id = t.mat[i], v = id === 0 ? 0 : variantOf(x, y);
+      const k = `${id}|${v}`; const b = buckets.get(k) ?? { id, v, cells: [] }; b.cells.push(i); buckets.set(k, b);
+    }
+    const geo = new THREE.BoxGeometry(1, 1, 1); const dummy = new THREE.Object3D(); const col = new THREE.Color();
+    for (const { id, v, cells } of buckets.values()) {
       const mt = matOf(id);
-      const mat = new THREE.MeshLambertMaterial({ map: matTexture(mt, m.showGrid), emissive: mt.glow ? new THREE.Color(0xff5a1a) : new THREE.Color(0x000000), emissiveMap: mt.glow ? matTexture(mt, m.showGrid) : null, emissiveIntensity: mt.glow ? 0.9 : 1 });
-      const im = new THREE.InstancedMesh(geo, mat, cells.length);
+      const top = matTexture(mt, m.showGrid, v);
+      const opts = (map: THREE.Texture) => new THREE.MeshLambertMaterial({ map, emissive: mt.glow ? new THREE.Color(0xff5a1a) : new THREE.Color(0x000000), emissiveMap: mt.glow ? map : null, emissiveIntensity: mt.glow ? 0.9 : 1 });
+      const sideMat = id === 0 ? opts(top) : opts(sideTexture(mt)), topMat = opts(top);
+      const im = new THREE.InstancedMesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat], cells.length);
       cells.forEach((ci, k) => {
         const x = ci % cols, y = (ci - x) / cols;
-        const top = id === 0 ? -0.02 : topY(id, t.h[ci]);
-        const hgt = top - CELL_BOTTOM;
+        const topH = id === 0 ? -0.02 : topY(id, t.h[ci]);
+        const hgt = topH - CELL_BOTTOM;
         dummy.position.set(x + 0.5, CELL_BOTTOM + hgt / 2, y + 0.5); dummy.scale.set(1, hgt, 1); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix);
+        const tn = id === 0 || mt.glow ? 1 : tintOf(x, y); im.setColorAt(k, col.setRGB(tn, tn, tn));
       });
-      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = false;
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = false;
+      im.castShadow = id !== 0; im.receiveShadow = true;
       terrainLayer.add(im); terrainHits.push({ mesh: im, cells });
     }
     if (fogMesh) fogMesh.position.y = maxTop(t) + 0.04;
@@ -261,7 +280,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       g.add(trunk, low, high); g.position.set(w.x, 0, w.y); g.scale.y = k;
       return { obj: g, x0: w.x - w.r - 1, y0: w.y - w.r - 1, x1: w.x + w.r + 1, y1: w.y + w.r + 1 };
     };
-    for (const w of def.walls()) { const o = piece(w); wallLayer.add(o.obj); wallObjs.push(o); }
+    for (const w of def.walls()) { const o = piece(w); wallLayer.add(o.obj); shadowify(o.obj, true); wallObjs.push(o); }
     wallFog = null; mark();
   };
 
@@ -277,6 +296,19 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const box = (w: number, h: number, d: number, color: string) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fl(color));
   const cyl = (rt: number, rb: number, h: number, color: string, seg = 16) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), fl(color));
   const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
+
+  /** Llamas (antorchas, hogueras, braseros): parpadean y, las primeras, iluminan de verdad. */
+  let flames: { mesh: THREE.Object3D; light: THREE.PointLight | null; base: number }[] = [];
+  let lightBudget = 0, lastFlick = 0;
+  const flame = (g: THREE.Group, x: number, y: number, z: number, size: number, power: number) => {
+    const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.16 * size, 0.5 * size, 10), new THREE.MeshBasicMaterial({ color: ghost ? 0x88553a : 0xffa63a }));
+    mesh.position.set(x, y, z); g.add(mesh);
+    let light: THREE.PointLight | null = null;
+    if (!ghost && lightBudget > 0) { lightBudget--; light = new THREE.PointLight(0xffa24a, power, 7.5, 2); light.position.set(x, y + 0.25, z); g.add(light); }
+    flames.push({ mesh, light, base: power });
+  };
+  const prng = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const blob = (rad: number, color: string, sy = 0.8) => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 0), fl(color)); m.scale.y = sy; return m; };
 
   /** Mobiliario y decorado, centrado en (0,0) y de pie sobre y=0; w × h son las casillas que ocupa. */
   const makeDecor = (f: Feature): THREE.Group => {
@@ -294,11 +326,38 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       case "bookshelf": { g.add(at(box(w - 0.08, 1.7, 0.42, "#5c3a1c"), 0, 0.85, 0)); const cols = ["#8b2f2f", "#2f5a8b", "#3a7a3a", "#a98a2a"]; for (let i = 0; i < 4; i++) g.add(at(box(w - 0.3, 0.16, 0.3, cols[i]), 0, 0.3 + i * 0.4, 0.06)); break; }
       case "statue": { g.add(at(box(0.7, 0.3, 0.7, "#7d7b80"), 0, 0.15, 0), at(cyl(0.2, 0.28, 1.1, "#b5b2ba"), 0, 0.85, 0), at(new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), fl("#b5b2ba")), 0, 1.58, 0)); break; }
       case "altar": { g.add(at(box(w * 0.85, 0.8, d * 0.6, "#9d9aa2"), 0, 0.4, 0), at(box(w * 0.95, 0.1, d * 0.7, "#8d8a92"), 0, 0.85, 0), at(box(w * 0.6, 0.02, d * 0.5, "#8f1d2a"), 0, 0.91, 0)); break; }
-      case "brazier": { g.add(at(cyl(0.3, 0.12, 0.45, "#3b3b42"), 0, 0.5, 0), at(cyl(0.05, 0.05, 0.3, "#3b3b42"), 0, 0.15, 0), at(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 10), new THREE.MeshBasicMaterial({ color: ghost ? 0x88553a : 0xff8a2a })), 0, 0.95, 0)); break; }
+      case "brazier": { g.add(at(cyl(0.3, 0.12, 0.45, "#3b3b42"), 0, 0.5, 0), at(cyl(0.05, 0.05, 0.3, "#3b3b42"), 0, 0.15, 0)); flame(g, 0, 0.95, 0, 1.3, 24); break; }
       case "well": { g.add(at(cyl(0.8 * Math.min(1, r / 2) + 0.1, 0.8 * Math.min(1, r / 2) + 0.1, 0.6, "#8d8a92", 22), 0, 0.3, 0), at(cyl(0.6 * Math.min(1, r / 2) + 0.05, 0.6 * Math.min(1, r / 2) + 0.05, 0.02, "#1f4f8a", 22), 0, 0.62, 0)); break; }
       case "rug": { g.add(at(box(w - 0.1, 0.03, d - 0.1, "#8f1d2a"), 0, 0.02, 0), at(box(w - 0.4, 0.035, d - 0.4, "#c0a14a"), 0, 0.025, 0)); break; }
       case "stairs": { // sube hacia el «norte» (y menor); con el giro, hacia donde quieras
         const n = Math.max(4, Math.round(d * 2)); for (let i = 0; i < n; i++) { const hh = ((i + 1) / n) * 1.0, dz = d / n; g.add(at(box(w - 0.08, hh, dz, i % 2 ? "#8d8a92" : "#9d9aa2"), 0, hh / 2, d / 2 - dz * (i + 0.5))); }
+        break;
+      }
+      case "torch": { g.add(at(cyl(0.05, 0.06, 1.25, "#5a3d24", 8), 0, 0.62, 0), at(cyl(0.13, 0.07, 0.16, "#2f2f35", 10), 0, 1.3, 0)); flame(g, 0, 1.6, 0, 1.15, 26); break; }
+      case "campfire": {
+        const rr = prng(f.x * 73 + f.y * 151);
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; g.add(at(blob(0.13 + rr() * 0.05, "#7d7b80"), Math.cos(a) * 0.42, 0.08, Math.sin(a) * 0.42)); }
+        for (const a of [0.5, 2.1, 3.7]) { const l = cyl(0.06, 0.06, 0.8, "#4a2d18", 8); l.rotation.z = Math.PI / 2 - 0.3; l.rotation.y = a; g.add(at(l, 0, 0.14, 0)); }
+        flame(g, 0, 0.5, 0, 1.6, 16); break;
+      }
+      case "rubble": { const rr = prng(f.x * 31 + f.y * 97); for (let i = 0; i < 6 + Math.round(w * d); i++) g.add(at(blob(0.1 + rr() * 0.16, rr() < 0.5 ? "#7d7b80" : "#66646a", 0.7), (rr() - 0.5) * (w - 0.3), 0.07, (rr() - 0.5) * (d - 0.3))); break; }
+      case "bones": {
+        const rr = prng(f.x * 53 + f.y * 11);
+        g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 9), fl("#e8e2cf")), -0.15, 0.13, 0.05), at(box(0.1, 0.07, 0.1, "#e8e2cf"), -0.15, 0.06, 0.15));
+        for (let i = 0; i < 4; i++) { const b = cyl(0.025, 0.025, 0.4 + rr() * 0.2, "#e8e2cf", 6); b.rotation.z = Math.PI / 2; b.rotation.y = rr() * 3; g.add(at(b, 0.1 + (rr() - 0.5) * 0.4, 0.04, (rr() - 0.5) * 0.5)); }
+        break;
+      }
+      case "pot": { const m = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10), fl("#b5693a")); m.scale.y = 1.1; g.add(at(m, 0, 0.3, 0), at(cyl(0.12, 0.17, 0.14, "#9a5530", 12), 0, 0.62, 0)); break; }
+      case "log": { const l = cyl(0.2, 0.2, Math.max(1, w) - 0.1, "#6a4a2c", 10); l.rotation.z = Math.PI / 2; g.add(at(l, 0, 0.2, 0)); for (const sx of [-1, 1]) { const e = cyl(0.17, 0.17, 0.02, "#c9a56b", 10); e.rotation.z = Math.PI / 2; g.add(at(e, sx * ((Math.max(1, w) - 0.1) / 2), 0.2, 0)); } break; }
+      case "stalagmite": { const rr = prng(f.x * 17 + f.y * 61); for (let i = 0; i < 3; i++) { const hh = 0.5 + rr() * 0.9; g.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.16 + rr() * 0.12, hh, 8), fl(i % 2 ? "#6f6a64" : "#85807a")), (rr() - 0.5) * 0.5, hh / 2, (rr() - 0.5) * 0.5)); } break; }
+      case "mushroom": {
+        const rr = prng(f.x * 29 + f.y * 83), cap = rr() < 0.5 ? "#c9473c" : "#7a6bd0";
+        for (let i = 0; i < 4; i++) { const s = 0.5 + rr() * 0.7, x = (rr() - 0.5) * 0.6, z = (rr() - 0.5) * 0.6; g.add(at(cyl(0.04 * s, 0.05 * s, 0.3 * s, "#e8dfc8", 8), x, 0.15 * s, z)); const c = new THREE.Mesh(new THREE.SphereGeometry(0.15 * s, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), fl(cap)); g.add(at(c, x, 0.3 * s, z)); }
+        break;
+      }
+      case "flowers": {
+        const rr = prng(f.x * 13 + f.y * 71); const cols = ["#f5f0e6", "#f2c94c", "#e86a92", "#8e7be8"];
+        for (let i = 0; i < 6 + Math.round(w * d * 2); i++) { const x = (rr() - 0.5) * (w - 0.2), z = (rr() - 0.5) * (d - 0.2), hh = 0.15 + rr() * 0.12; g.add(at(cyl(0.012, 0.012, hh, "#3f8a3a", 4), x, hh / 2, z), at(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), fl(cols[Math.floor(rr() * cols.length)])), x, hh + 0.02, z)); }
         break;
       }
       default: break;
@@ -365,7 +424,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
 
   let fdrag: { id: string; dx: number; dy: number; x: number; y: number } | null = null;
   const buildFeatures = (m: MapDef, selectedId: string | null, hideHidden: boolean) => {
-    clearGroup(featLayer); featObjs = []; featHits = []; fmats.forEach((x) => x.dispose()); fmats.clear(); featSeen = null;
+    clearGroup(featLayer); featObjs = []; featHits = []; flames = []; lightBudget = 10; fmats.forEach((x) => x.dispose()); fmats.clear(); featSeen = null;
     const open = new Set(m.open ?? []);
     for (const f0 of mapFeatures(m)) {
       if (f0.hidden && hideHidden) continue;
@@ -379,7 +438,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
         const frame = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffe27a }));
         featLayer.add(frame);
       }
-      featLayer.add(o.group); featObjs.push(o);
+      featLayer.add(o.group); shadowify(o.group); featObjs.push(o);
     }
     mark();
   };
@@ -449,7 +508,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       if (!c) continue;
       seen.add(t.id);
       let o = tokenObjs.get(t.id);
-      if (!o) { o = makeToken(); tokenObjs.set(t.id, o); tokenLayer.add(o.group); o.group.userData.tokenId = t.id; }
+      if (!o) { o = makeToken(); tokenObjs.set(t.id, o); tokenLayer.add(o.group); shadowify(o.group); o.group.userData.tokenId = t.id; }
       const { cx, cy } = cellAt(m, t.x, t.y);
       const hiddenByFog = m.fogEnabled && !fogSet.has(`${cx},${cy}`);
       const fogOpaque = (p.presenting || p.playerView) && m.fogEnabled;
@@ -681,6 +740,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     if (disposed) return;
     raf = requestAnimationFrame(loop);
     if (controls.update()) dirty = true;
+    if (flames.length) { const now = performance.now(); if (now - lastFlick > 110) { lastFlick = now; for (const f of flames) { const k = 0.82 + Math.random() * 0.36; if (f.light) f.light.intensity = f.base * k; f.mesh.scale.set(0.9 + Math.random() * 0.2, 0.8 + Math.random() * 0.4, 0.9 + Math.random() * 0.2); } dirty = true; } }
     for (const o of featObjs) { const d = o.target - o.p; if (Math.abs(d) > 0.002) { o.p += d * 0.2; if (Math.abs(o.target - o.p) <= 0.002) o.p = o.target; o.set(o.p); dirty = true; } }
     if (!dirty) return;
     dirty = false; renderer.render(scene, camera); placeLabels();
@@ -722,7 +782,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       else { camera.position.sub(controls.target).multiplyScalar(action === "in" ? 0.8 : 1.25).add(controls.target); controls.update(); mark(); }
     },
     dispose() {
-      unsubCam();
+      unsubCam(); unsubQuality();
       disposed = true; cancelAnimationFrame(raf); ro.disconnect();
       host.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey); endGesture();
       controls.dispose(); groundTex?.dispose();
@@ -739,6 +799,8 @@ export default function Map3D(props: Map3DProps) {
   const host = useRef<HTMLDivElement>(null);
   const propsRef = useRef(props); propsRef.current = props;
   const engine = useRef<Engine | null>(null);
+  const [shadows, setShadowsState] = useState(shadowsOn());
+  useEffect(() => onQuality(() => setShadowsState(shadowsOn())), []);
 
   useEffect(() => {
     try { engine.current = createEngine(host.current!, () => propsRef.current); }
@@ -754,12 +816,13 @@ export default function Map3D(props: Map3DProps) {
       <div ref={host} className="map3d" role="img" aria-label="Mapa en 3D" />
       {!props.presenting && (
         <div className="map3d-hud" role="group" aria-label="Cámara">
-          <button className="btn-icon" onClick={cam("left")} aria-label="Girar a la izquierda" title="Girar a la izquierda">⟲</button>
-          <button className="btn-icon" onClick={cam("right")} aria-label="Girar a la derecha" title="Girar a la derecha">⟳</button>
+          <button className="btn-icon" onClick={cam("left")} aria-label="Girar a la izquierda" title="Girar a la izquierda"><Icon n="rotl" /></button>
+          <button className="btn-icon" onClick={cam("right")} aria-label="Girar a la derecha" title="Girar a la derecha"><Icon n="rotr" /></button>
           <button className="btn-icon" onClick={cam("in")} aria-label="Acercar" title="Acercar"><Icon n="plus" /></button>
-          <button className="btn-icon" onClick={cam("out")} aria-label="Alejar" title="Alejar">−</button>
+          <button className="btn-icon" onClick={cam("out")} aria-label="Alejar" title="Alejar"><Icon n="minus" /></button>
           <button className="btn-icon" onClick={cam("top")} aria-label="Vista cenital" title="Vista cenital"><Icon n="target" /></button>
           <button className="btn-icon" onClick={cam("reset")} aria-label="Restablecer cámara" title="Restablecer cámara"><Icon n="home" /></button>
+          {!isPlayerView && <button className="btn-icon" aria-pressed={shadows} onClick={() => setShadows(!shadows)} aria-label="Sombras" title={shadows ? "Quitar sombras (más fluido en tablets lentas)" : "Activar sombras"}><Icon n="shadow" /></button>}
         </div>
       )}
     </div>

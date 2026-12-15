@@ -5,17 +5,19 @@ export const MAX_FEATURES = 300;
 export const MAX_FEATURE_LEN = 8;
 
 export const OPEN_KINDS: OpenKind[] = ["door", "trapdoor", "chest", "gate"];
-export const DECOR_KINDS: DecorKind[] = ["pillar", "table", "chair", "barrel", "crate", "tree", "bush", "rock", "bed", "bookshelf", "statue", "altar", "brazier", "well", "rug", "stairs"];
+export const DECOR_KINDS: DecorKind[] = ["pillar", "table", "chair", "barrel", "crate", "tree", "bush", "rock", "bed", "bookshelf", "statue", "altar", "brazier", "well", "rug", "stairs", "torch", "campfire", "rubble", "bones", "pot", "log", "stalagmite", "mushroom", "flowers"];
 export const FEATURE_KINDS: FeatureKind[] = [...OPEN_KINDS, ...DECOR_KINDS];
 export const FEATURE_LABEL: Record<FeatureKind, string> = {
   door: "Puerta", trapdoor: "Trampilla", chest: "Cofre", gate: "Reja",
   pillar: "Columna", table: "Mesa", chair: "Silla", barrel: "Barril", crate: "Caja", tree: "Árbol", bush: "Arbusto", rock: "Roca", bed: "Cama",
   bookshelf: "Estantería", statue: "Estatua", altar: "Altar", brazier: "Brasero", well: "Pozo", rug: "Alfombra", stairs: "Escalera",
+  torch: "Antorcha", campfire: "Hoguera", rubble: "Escombros", bones: "Huesos", pot: "Vasija", log: "Tronco", stalagmite: "Estalagmita", mushroom: "Setas", flowers: "Flores",
 };
 export const FEATURE_ICON: Record<FeatureKind, string> = {
   door: "door", trapdoor: "trapdoor", chest: "chest", gate: "gate",
   pillar: "pillar", table: "table", chair: "chair", barrel: "barrel", crate: "crate", tree: "tree", bush: "bush", rock: "rock", bed: "bed",
   bookshelf: "shelf", statue: "statue", altar: "altar", brazier: "brazier", well: "well", rug: "rug", stairs: "stairs",
+  torch: "torch", campfire: "campfire", rubble: "rubble", bones: "bones", pot: "pot", log: "log", stalagmite: "stalagmite", mushroom: "mushroom", flowers: "flowers",
 };
 /** Lo que se abre y se cierra. */
 export const isOpenable = (k: FeatureKind): k is OpenKind => (OPEN_KINDS as string[]).includes(k);
@@ -26,7 +28,7 @@ export const isResizable = (k: FeatureKind) => !isOpenable(k);
 /** Máximo de casillas por lado del mobiliario. */
 export const MAX_DECOR_SIDE = 6;
 /** Tamaño inicial del mobiliario (casillas). */
-export const DECOR_DEFAULT: Partial<Record<DecorKind, [number, number]>> = { table: [2, 1], bed: [1, 2], bookshelf: [2, 1], rug: [3, 2], stairs: [1, 2], altar: [1, 1], well: [2, 2], tree: [1, 1] };
+export const DECOR_DEFAULT: Partial<Record<DecorKind, [number, number]>> = { table: [2, 1], bed: [1, 2], bookshelf: [2, 1], rug: [3, 2], stairs: [1, 2], altar: [1, 1], well: [2, 2], tree: [1, 1], rubble: [2, 2], log: [3, 1], flowers: [2, 2], mushroom: [1, 1], bones: [1, 1] };
 
 const clampInt = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(n) ? n : lo)));
 

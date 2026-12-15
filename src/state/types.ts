@@ -68,7 +68,8 @@ export interface MapDef {
 /** Objeto que se abre y se cierra: puerta, trampilla, cofre o reja. Rectángulo en casillas (en una puerta o reja, el lado largo es el ancho). */
 export type OpenKind = "door" | "trapdoor" | "chest" | "gate";
 /** Mobiliario y decorado (no se abren): columna, mesa, barril, árbol, escalera… */
-export type DecorKind = "pillar" | "table" | "chair" | "barrel" | "crate" | "tree" | "rock" | "bed" | "bookshelf" | "statue" | "altar" | "brazier" | "well" | "stairs" | "rug" | "bush";
+export type DecorKind = "pillar" | "table" | "chair" | "barrel" | "crate" | "tree" | "rock" | "bed" | "bookshelf" | "statue" | "altar" | "brazier" | "well" | "stairs" | "rug" | "bush"
+  | "torch" | "campfire" | "rubble" | "bones" | "pot" | "log" | "stalagmite" | "mushroom" | "flowers";
 export type FeatureKind = OpenKind | DecorKind;
 export interface Feature {
   id: string; kind: FeatureKind; name: string; x: number; y: number; w: number; h: number;

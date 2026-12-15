@@ -173,3 +173,16 @@ Conecta con la API v1 de la web (Laravel + Sanctum, ver `docs/api-app-batalla.md
 Interfaz neutra y plana, inspirada en D&D Beyond Maps: paleta gris con un único acento rojo, **iconos propios en SVG** (`src/components/Icon.tsx`, sin emojis)
 y un **raíl vertical de herramientas** sobre el borde izquierdo del mapa (con tooltip). La tipografía de grimorio (Cinzel) queda solo para la narración
 que leen los jugadores.
+
+## Mapas con detalle (v2)
+
+- **Suelos con carácter** (`src/state/matArt.ts`): losas con bisel y grietas, tablas de madera con vetas y clavos, hierba con briznas y flores, adoquines,
+  ladrillo con mortero y musgo, mármol con vetas, agua, lava… Cada material tiene **4 variantes** y un brillo propio por casilla, así que el suelo no repite
+  la misma baldosa. Las caras laterales de tarimas, fosos y muros tienen su propio dibujo (estratos, borde de hierba) y los muros llevan cornisa.
+- **Sombras reales** del sol sobre muros, mobiliario y fichas (botón de la luna en la cámara para quitarlas en tablets lentas) y **luz cálida parpadeante**
+  en antorchas, hogueras y braseros (las 10 primeras iluminan de verdad).
+- **9 objetos de ambiente nuevos**: antorcha, hoguera, escombros, huesos, vasija, tronco, estalagmita, setas y flores.
+- **Generadores más ricos**: la mazmorra suma antorchas, escombros, huesos, vasijas, charcos, suelos de mármol y alfombra hacia el altar; la cueva,
+  estalagmitas, setas y una hoguera; el bosque, orillas de arena, flores, troncos, rocas, árboles grandes y un campamento; la taberna, antorchas,
+  taburetes, estantería y alfombra del hogar.
+- La vista 2D usa las mismas texturas.

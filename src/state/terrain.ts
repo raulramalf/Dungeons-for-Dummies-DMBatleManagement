@@ -3,7 +3,7 @@ import type { Terrain } from "./types";
 /** Materiales del editor. El número de cada uno se guarda en los archivos: NO se reordena ni se reutiliza. */
 export interface Material { id: number; name: string; color: string; pattern: "none" | "noise" | "flags" | "planks" | "grass" | "water" | "lava" | "carpet" | "cobble" | "bricks"; liquid?: boolean; glow?: boolean; wall?: boolean }
 export const MATERIALS: Material[] = [
-  { id: 0, name: "Vacío", color: "#0b0709", pattern: "none" },
+  { id: 0, name: "Vacío", color: "#0b0b0e", pattern: "none" },
   { id: 1, name: "Piedra", color: "#7c7a80", pattern: "noise" },
   { id: 2, name: "Losas", color: "#8a8378", pattern: "flags" },
   { id: 3, name: "Madera", color: "#8b5a2b", pattern: "planks" },
