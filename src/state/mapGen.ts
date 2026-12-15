@@ -1,6 +1,6 @@
 import type { Feature, FeatureKind, Terrain } from "./types";
 import { seeded } from "./defaultMaps";
-import { VOID, WALL, WALL_HEIGHT, clampSize, emptyTerrain, idx, patchTerrain, rectIdx } from "./terrain";
+import { VOID, WALL, ROCK, WALL_HEIGHT, isWallMat, clampSize, emptyTerrain, idx, patchTerrain, rectIdx } from "./terrain";
 import { fitRect, isResizable } from "./features";
 
 /** Mapas de partida del editor, generados por código y con semilla: el mismo tamaño y semilla dan siempre el mismo mapa. */
@@ -125,7 +125,7 @@ function dungeon(cols: number, rows: number, rng: () => number): Generated {
   link(tree);
 
   // Muros alrededor de todo lo transitable
-  const walk = (x: number, y: number) => { const m = b.mat(x, y); return m !== VOID && m !== WALL; };
+  const walk = (x: number, y: number) => { const m = b.mat(x, y); return m !== VOID && !isWallMat(m); };
   const wallCells: [number, number][] = [];
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     if (b.mat(x, y) !== VOID) continue;
@@ -182,7 +182,7 @@ function cave(cols: number, rows: number, rng: () => number): Generated {
   }
   const floor = new Set(best);
   for (const i of best) b.t.mat[i] = rng() < 0.15 ? 5 : 1;
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = idx(cols, x, y); if (floor.has(i)) continue; let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < cols && yy < rows && floor.has(idx(cols, xx, yy))) { near = true; break; } } if (near) { b.t.mat[i] = WALL; b.t.h[i] = rng() < 0.5 ? WALL_HEIGHT : WALL_HEIGHT - 1; } }
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) { const i = idx(cols, x, y); if (floor.has(i)) continue; let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < cols && yy < rows && floor.has(idx(cols, xx, yy))) { near = true; break; } } if (near) { b.t.mat[i] = ROCK; b.t.h[i] = rng() < 0.5 ? WALL_HEIGHT : WALL_HEIGHT - 1; } }
   // Charcas y rocas
   const cells = best.slice(); const free = () => cells[Math.floor(rng() * cells.length)];
   for (let p = 0; p < Math.max(1, Math.floor(best.length / 220)); p++) { const c = free(); const cx = c % cols, cy = (c - cx) / cols; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 4 && floor.has(idx(cols, cx + dx, cy + dy))) b.set(cx + dx, cy + dy, 7, -1); }
@@ -249,7 +249,7 @@ function tavern(cols: number, rows: number): Generated {
 // ------------------------------------------------------------------------------------------------ castillo, cripta y templo
 /** Muro alrededor de todo lo transitable: las casillas vacías pegadas a un suelo pasan a muro. */
 function wrapWalls(b: Builder, h = WALL_HEIGHT) {
-  const walk = (x: number, y: number) => { const m = b.mat(x, y); return m !== VOID && m !== WALL; };
+  const walk = (x: number, y: number) => { const m = b.mat(x, y); return m !== VOID && !isWallMat(m); };
   const cells: [number, number][] = [];
   for (let y = 0; y < b.rows; y++) for (let x = 0; x < b.cols; x++) {
     if (b.mat(x, y) !== VOID) continue;

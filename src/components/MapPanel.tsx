@@ -14,7 +14,7 @@ import { Icon } from "./Icon";
 import { useSettings } from "../state/settings";
 import { useEditor, history } from "../state/editor";
 import { floorLabel, floorsOf } from "../state/floors";
-import { WALL, WALL_HEIGHT, VOID, floodIdx, idx, patchTerrain, rectBorderIdx, rectIdx } from "../state/terrain";
+import { WALL_HEIGHT, VOID, floodIdx, idx, patchTerrain, rectBorderIdx, rectIdx } from "../state/terrain";
 import { drawTerrain } from "../state/terrainDraw";
 import { TerrainBar, FloorsBar } from "./MapEditor";
 import { NewMapDialog } from "./NewMapDialog";
@@ -152,7 +152,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
     const m = useBattle.getState().maps.find((x) => x.id === map?.id);
     if (!m?.terrain) return;
     const e = useEditor.getState();
-    const patch = e.tool === "paint" ? { mat: e.mat } : e.tool === "wall" ? { mat: WALL, h: WALL_HEIGHT } : e.tool === "erase" ? { mat: VOID, h: 0 } : { h: e.level };
+    const patch = e.tool === "paint" ? { mat: e.mat } : e.tool === "wall" ? { mat: e.wallMat, h: WALL_HEIGHT } : e.tool === "erase" ? { mat: VOID, h: 0 } : { h: e.level };
     if (phase === "down") {
       stroke.current = { base: m.terrain, ax: cx, ay: cy };
       if (e.shape === "fill") { setTerrain(m.id, patchTerrain(m.terrain, floodIdx(m.terrain, m.cols, m.rows, cx, cy), patch)); return; }

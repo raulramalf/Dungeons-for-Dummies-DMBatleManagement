@@ -139,6 +139,28 @@ export function paintTile(g: CanvasRenderingContext2D, mt: Material, variant: nu
       } }
       break;
     }
+    case "rock": {
+      // Roca natural: facetas angulosas de distinto tono sobre un fondo de fisuras oscuras, estratos y grietas.
+      g.fillStyle = mix(c, 0.5); g.fillRect(0, 0, S, S);
+      const facets: { cx: number; cy: number; pts: [number, number][]; k: number }[] = [];
+      for (let i = 0; i < 11; i++) {
+        const cx = r() * S, cy = r() * S, rad = S * (0.13 + r() * 0.2), n = 5 + Math.floor(r() * 3), a0 = r() * 6.28, pts: [number, number][] = [];
+        for (let q = 0; q < n; q++) { const a = a0 + (q / n) * 6.283 + (r() - 0.5) * 0.45, rr = rad * (0.7 + r() * 0.45); pts.push([Math.cos(a) * rr, Math.sin(a) * rr * 0.82]); }
+        facets.push({ cx, cy, pts, k: 0.72 + r() * 0.55 });
+      }
+      for (const f of facets) for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        g.beginPath(); f.pts.forEach(([dx, dy], q) => (q ? g.lineTo(f.cx + ox + dx, f.cy + oy + dy) : g.moveTo(f.cx + ox + dx, f.cy + oy + dy))); g.closePath();
+        g.fillStyle = mix(c, f.k); g.fill();
+        g.strokeStyle = "rgba(255,255,255,.1)"; g.lineWidth = 1.4 * u + 0.4; g.stroke();
+        g.strokeStyle = "rgba(0,0,0,.28)"; g.lineWidth = 1; g.beginPath(); g.moveTo(f.cx + ox + f.pts[2][0], f.cy + oy + f.pts[2][1]); g.lineTo(f.cx + ox + f.pts[3 % f.pts.length][0], f.cy + oy + f.pts[3 % f.pts.length][1]); g.stroke();
+      }
+      mottle(g, c, S, r, 8, 0.3);
+      g.lineWidth = 1.2; for (let i = 0; i < 4; i++) { const y = r() * S; g.strokeStyle = `rgba(20,16,12,${0.15 + r() * 0.15})`; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(S * 0.3, y - 7, S * 0.6, y + 7, S, y + (r() - 0.5) * 10); g.stroke(); }
+      for (let i = 0; i < (variant % 2 ? 3 : 2); i++) crack(g, S, r, r() * S, r() * S, 4 + Math.floor(r() * 4), 0.55);
+      speckle(g, c, S, r, 220 * u * u, 0.6, 1.2, 2 * u);
+      if (r() < 0.5) for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(70,105,60,${0.16 + r() * 0.16})`; g.beginPath(); g.ellipse(r() * S, r() * S, (3 + r() * 6) * u, (2 + r() * 3) * u, r() * 3, 0, 7); g.fill(); }
+      break;
+    }
     default: break;
   }
   if (grid) { g.strokeStyle = mt.id === 0 ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.22)"; g.lineWidth = 2; g.strokeRect(0, 0, S, S); }

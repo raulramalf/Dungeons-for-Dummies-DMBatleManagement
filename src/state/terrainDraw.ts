@@ -7,7 +7,7 @@ const tiles = new Map<string, HTMLCanvasElement>();
 /** Baldosa del material (la misma que usa el 3D), en caché. */
 function tileOf(id: number, v: number): HTMLCanvasElement {
   const k = `${id}|${v}`; let cv = tiles.get(k);
-  if (!cv) { cv = document.createElement("canvas"); cv.width = cv.height = 96; const mt = matOf(id); paintTile(cv.getContext("2d")!, mt.wall ? { ...mt, pattern: "bricks" } : mt, v, 96); tiles.set(k, cv); }
+  if (!cv) { cv = document.createElement("canvas"); cv.width = cv.height = 96; const mt = matOf(id); paintTile(cv.getContext("2d")!, mt.wall && mt.pattern !== "rock" ? { ...mt, pattern: "bricks" } : mt, v, 96); tiles.set(k, cv); }
   return cv;
 }
 
@@ -30,7 +30,7 @@ export function drawTerrain(t: Terrain, cols: number, rows: number, px: number, 
     if (px >= 10 && px < 14) {
       g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 1;
       if (mt.pattern === "water" || mt.pattern === "lava") { g.strokeStyle = mt.pattern === "lava" ? "rgba(255,220,120,.5)" : "rgba(255,255,255,.35)"; g.beginPath(); g.moveTo(x * px + 2, y * px + px * 0.35); g.quadraticCurveTo(x * px + px / 2, y * px + px * 0.2, x * px + px - 2, y * px + px * 0.35); g.moveTo(x * px + 2, y * px + px * 0.7); g.quadraticCurveTo(x * px + px / 2, y * px + px * 0.55, x * px + px - 2, y * px + px * 0.7); g.stroke(); }
-      else if (mt.wall) { g.strokeStyle = "rgba(255,255,255,.12)"; g.strokeRect(x * px + 0.5, y * px + 0.5, px - 1, px - 1); g.beginPath(); g.moveTo(x * px, y * px + px / 2); g.lineTo(x * px + px, y * px + px / 2); g.stroke(); }
+      else if (mt.wall && mt.pattern !== "rock") { g.strokeStyle = "rgba(255,255,255,.12)"; g.strokeRect(x * px + 0.5, y * px + 0.5, px - 1, px - 1); g.beginPath(); g.moveTo(x * px, y * px + px / 2); g.lineTo(x * px + px, y * px + px / 2); g.stroke(); }
       else if (mt.pattern === "planks") { g.beginPath(); g.moveTo(x * px, y * px + px / 2); g.lineTo(x * px + px, y * px + px / 2); g.stroke(); }
       else if (mt.pattern === "flags" || mt.pattern === "cobble") g.strokeRect(x * px + 0.5, y * px + 0.5, px - 1, px - 1);
     }

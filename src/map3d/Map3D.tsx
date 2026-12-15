@@ -204,7 +204,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const matTexture = (mt: Material, grid: boolean, variant = 0): THREE.CanvasTexture => {
     const key = `${mt.id}|${grid}|${variant}`; const hit = terrTex.get(key); if (hit) return hit;
     const S = 128, cv = document.createElement("canvas"); cv.width = cv.height = S;
-    const art = mt.wall ? { ...mt, pattern: "flags" as const, color: "#8c8a92" } : mt;
+    const art = !mt.wall ? mt : mt.pattern === "rock" ? { ...mt, color: "#8a8174" } : { ...mt, pattern: "flags" as const, color: "#8c8a92" };
     paintTile(cv.getContext("2d")!, art, variant, S, grid);
     const tex = toTexture(cv); terrTex.set(key, tex); return tex;
   };

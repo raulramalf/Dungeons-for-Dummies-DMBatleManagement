@@ -1,7 +1,7 @@
 import type { Feature, MapDef, Room, Terrain } from "./types";
 import { CELL_PX, DEFAULT_MAPS, roomCellSet, type DefaultMap, type WallPiece } from "./defaultMaps";
 import { fitRect, MAX_FEATURES } from "./features";
-import { MATERIALS, VOID, WALL, emptyTerrain, idx } from "./terrain";
+import { MATERIALS, ROCK, VOID, WALL, emptyTerrain, idx, isWallMat } from "./terrain";
 
 /**
  * Convierte un mapa de ejemplo (imagen pintada + piezas sueltas) en un mapa editable: terreno por casilla,
@@ -54,15 +54,15 @@ export function smoothModes(mat: number[], cols: number, rows: number): number[]
 }
 
 /** Un muro de piedra (o vacío) solo tiene sentido pegado a un suelo: lo demás queda vacío. */
-export function wallsFromRaster(mat: number[], cols: number, rows: number): Terrain {
+export function wallsFromRaster(mat: number[], cols: number, rows: number, wallMat: number = WALL): Terrain {
   const t = emptyTerrain(cols, rows, VOID);
-  const isFloor = (x: number, y: number) => x >= 0 && y >= 0 && x < cols && y < rows && mat[idx(cols, x, y)] !== VOID && mat[idx(cols, x, y)] !== WALL;
+  const isFloor = (x: number, y: number) => x >= 0 && y >= 0 && x < cols && y < rows && mat[idx(cols, x, y)] !== VOID && !isWallMat(mat[idx(cols, x, y)]);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const i = idx(cols, x, y), m = mat[i];
-    if (m !== VOID && m !== WALL) { t.mat[i] = m; continue; }
+    if (m !== VOID && !isWallMat(m)) { t.mat[i] = m; continue; }
     let near = false;
     for (let j = -1; j <= 1 && !near; j++) for (let k = -1; k <= 1; k++) if (isFloor(x + k, y + j)) { near = true; break; }
-    if (near) { t.mat[i] = WALL; t.h[i] = WALL_H; }
+    if (near) { t.mat[i] = wallMat; t.h[i] = WALL_H; }
   }
   return t;
 }
@@ -121,7 +121,7 @@ export function sampleToEditable(def: DefaultMap): Editable {
     const m = classifyColor(r / 16, g / 16, b / 16, cand);
     mat[idx(cols, x, y)] = known ? (m === VOID ? cand[0] : m) : mask ? VOID : m;
   }
-  const terrain = wallsFromRaster(smoothModes(mat, cols, rows), cols, rows);
+  const terrain = wallsFromRaster(smoothModes(mat, cols, rows), cols, rows, def.id === "cave" ? ROCK : WALL);
   return { terrain, ...sampleParts(def) };
 }
 

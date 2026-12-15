@@ -209,3 +209,10 @@ Se eligen en «＋ Mapa → Nuevo mapa editable». Cada uno es un mapa de terren
 - **Cripta (44×36, mín. 30×28):** nave con alfombra y columnas, reja al sepulcro, criptas laterales con sarcófagos, estatuas y ofrendas, una puerta secreta oculta (la ves tú; los jugadores no) y la cámara del señor con estrado, tesoro oculto y un pozo a la cripta inferior.
 - **Templo (48×36, mín. 40×28):** pórtico con columnas, nave con alfombra, bancos y estatuas, pilas de agua, ábside con altar en tres niveles, sacristía y archivo, y jardín alrededor.
 - Por debajo del tamaño mínimo se crea una sala en su lugar.
+
+## Muros de roca
+
+- **Material «Roca»:** un muro natural (facetas angulosas, estratos, grietas y algo de musgo) que se comporta como un muro: no se camina por él y las fichas nuevas no caen encima. Se ve igual en 3D (con su cornisa rocosa) y en 2D.
+- **Editor:** con la herramienta «Muro» eliges entre **Muro** (ladrillo) y **Roca**.
+- **Cuevas:** la cueva generada y el ejemplo de la cueva (al convertirlo en editable) se rodean de roca. Mazmorra, castillo, templo y taberna siguen con muro de ladrillo.
+- **Archivos:** la roca viaja en la exportación como cualquier otro material.

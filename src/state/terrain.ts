@@ -1,7 +1,7 @@
 import type { Terrain } from "./types";
 
 /** Materiales del editor. El número de cada uno se guarda en los archivos: NO se reordena ni se reutiliza. */
-export interface Material { id: number; name: string; color: string; pattern: "none" | "noise" | "flags" | "planks" | "grass" | "water" | "lava" | "carpet" | "cobble" | "bricks"; liquid?: boolean; glow?: boolean; wall?: boolean }
+export interface Material { id: number; name: string; color: string; pattern: "none" | "noise" | "flags" | "planks" | "grass" | "water" | "lava" | "carpet" | "cobble" | "bricks" | "rock"; liquid?: boolean; glow?: boolean; wall?: boolean }
 export const MATERIALS: Material[] = [
   { id: 0, name: "Vacío", color: "#0b0b0e", pattern: "none" },
   { id: 1, name: "Piedra", color: "#7c7a80", pattern: "noise" },
@@ -17,10 +17,14 @@ export const MATERIALS: Material[] = [
   { id: 11, name: "Mármol", color: "#d8d4cc", pattern: "flags" },
   { id: 12, name: "Adoquín", color: "#6b6a6e", pattern: "cobble" },
   { id: 13, name: "Muro", color: "#55535a", pattern: "bricks", wall: true },
+  { id: 14, name: "Roca", color: "#6e655a", pattern: "rock", wall: true },
 ];
 export const MATERIAL_COUNT = MATERIALS.length;
 export const VOID = 0;
 export const WALL = 13;
+export const ROCK = 14;
+/** ¿Es un muro (de ladrillo o de roca)? Se camina por el resto de materiales con suelo. */
+export const isWallMat = (id: number): boolean => MATERIALS[id]?.wall === true;
 export const WALL_HEIGHT = 4;
 
 /** Alturas por casilla: niveles enteros; cada nivel sube medio «paso» de casilla en 3D. */

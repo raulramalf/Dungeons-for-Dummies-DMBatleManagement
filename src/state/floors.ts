@@ -1,5 +1,5 @@
 import type { Feature, MapDef, Token } from "./types";
-import { VOID, WALL, idx } from "./terrain";
+import { VOID, idx, isWallMat } from "./terrain";
 
 /** Las plantas del edificio de un mapa (de arriba abajo), o solo el mapa si no está en un edificio. */
 export function floorsOf(maps: MapDef[], map: MapDef): MapDef[] {
@@ -25,7 +25,7 @@ const walkable = (m: MapDef, cx: number, cy: number) => {
   if (cx < 0 || cy < 0 || cx >= m.cols || cy >= m.rows) return false;
   if (!m.terrain) return true;
   const mat = m.terrain.mat[idx(m.cols, cx, cy)];
-  return mat !== VOID && mat !== WALL;
+  return mat !== VOID && !isWallMat(mat);
 };
 
 /**

@@ -22,6 +22,7 @@ export function TerrainBar({ map }: { map: MapDef }) {
   const ed = useEditor();
   const setTerrain = useBattle((s) => s.setTerrain);
   const showMat = ed.tool === "paint";
+  const WALLS = MATERIALS.filter((m) => m.wall);
   const undo = () => { if (!map.terrain) return; const t = history.undo(map.id, map.terrain); if (t) setTerrain(map.id, t); };
   const redo = () => { if (!map.terrain) return; const t = history.redo(map.id, map.terrain); if (t) setTerrain(map.id, t); };
   const clearAll = () => {
@@ -50,6 +51,16 @@ export function TerrainBar({ map }: { map: MapDef }) {
         <div className="mat-palette" role="radiogroup" aria-label="Material">
           {MATERIALS.filter((m) => m.id !== 0 && !m.wall).map((m) => (
             <button key={m.id} role="radio" aria-checked={ed.mat === m.id} className={`mat${ed.mat === m.id ? " on" : ""}`} onClick={() => ed.set({ mat: m.id })} title={m.name}>
+              <span className="mat-swatch" style={{ background: m.color }} aria-hidden />
+              <span>{m.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {ed.tool === "wall" && (
+        <div className="mat-palette" role="radiogroup" aria-label="Material del muro">
+          {WALLS.map((m) => (
+            <button key={m.id} role="radio" aria-checked={ed.wallMat === m.id} className={`mat${ed.wallMat === m.id ? " on" : ""}`} onClick={() => ed.set({ wallMat: m.id })} title={m.name}>
               <span className="mat-swatch" style={{ background: m.color }} aria-hidden />
               <span>{m.name}</span>
             </button>

@@ -56,3 +56,30 @@ describe("presets de castillo, cripta y templo", () => {
     }
   });
 });
+
+import { ROCK, WALL as WALL_BRICK, cleanTerrain, isWallMat, matOf } from "./terrain";
+import { wallsFromRaster } from "./sampleToEditable";
+import { nearestFreeCell } from "./floors";
+import type { MapDef } from "./types";
+
+describe("muros de roca", () => {
+  it("la roca es un muro, tiene su dibujo y no se camina", () => {
+    expect(matOf(ROCK).name).toBe("Roca");
+    expect(isWallMat(ROCK)).toBe(true); expect(isWallMat(WALL_BRICK)).toBe(true); expect(isWallMat(2)).toBe(false);
+    expect(matOf(ROCK).pattern).toBe("rock");
+    // en un mapa de 2×1 con roca en la primera casilla, la ficha que pide la 0,0 acaba en la 1,0
+    const m = { cols: 2, rows: 1, terrain: { mat: [ROCK, 2], h: [4, 0] } } as unknown as MapDef;
+    expect(nearestFreeCell(m, [], 0, 0)).toEqual({ cx: 1, cy: 0 });
+  });
+  it("la cueva generada se rodea de roca, sin ladrillo; la mazmorra sigue con ladrillo", () => {
+    const cave = generateMap("cave", 44, 32, 4).terrain.mat, dun = generateMap("dungeon", 40, 30, 4).terrain.mat;
+    expect(cave.includes(ROCK)).toBe(true); expect(cave.includes(WALL_BRICK)).toBe(false);
+    expect(dun.includes(WALL_BRICK)).toBe(true); expect(dun.includes(ROCK)).toBe(false);
+  });
+  it("un archivo con roca la conserva y el muro de un ejemplo puede ser de roca", () => {
+    const t = { mat: [ROCK, 2, 2, 0], h: [4, 0, 0, 0] };
+    expect(cleanTerrain(t, 2, 2)!.mat[0]).toBe(ROCK);
+    const w = wallsFromRaster([0, 0, 0, 0, 2, 0, 0, 0, 0], 3, 3, ROCK);
+    expect(w.mat[0]).toBe(ROCK); expect(w.mat[4]).toBe(2);
+  });
+});

@@ -8,12 +8,14 @@ const MAX_HISTORY = 40;
 
 interface EditorState {
   tool: EditTool; shape: EditShape; mat: number; brush: number; level: number;
+  /** Material del muro que levanta la herramienta «Muro» (ladrillo o roca). */
+  wallMat: number;
   /** Cuántos pasos se pueden deshacer / rehacer en el mapa activo (los guardados viven en `history`). */
   canUndo: boolean; canRedo: boolean;
-  set(p: Partial<Pick<EditorState, "tool" | "shape" | "mat" | "brush" | "level">>): void;
+  set(p: Partial<Pick<EditorState, "tool" | "shape" | "mat" | "brush" | "level" | "wallMat">>): void;
 }
 export const useEditor = create<EditorState>((set) => ({
-  tool: "paint", shape: "brush", mat: 2, brush: 1, level: 1, canUndo: false, canRedo: false,
+  tool: "paint", shape: "brush", mat: 2, brush: 1, level: 1, wallMat: 13, canUndo: false, canRedo: false,
   set: (p) => set(p),
 }));
 
