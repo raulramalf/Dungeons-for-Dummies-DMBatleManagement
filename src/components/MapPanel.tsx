@@ -7,7 +7,8 @@ import {
 } from "../state/geometry";
 import { Portrait } from "./Portrait";
 import { DefaultMapsDialog } from "./DefaultMapsDialog";
-import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Room } from "../state/defaultMaps";
+import { sampleToEditable } from "../state/sampleToEditable";
+import { DEFAULT_MAPS, roomCellSet, roomCellsOf, seenThroughFog, type Room } from "../state/defaultMaps";
 import { DECOR_KINDS, FEATURE_ICON, FEATURE_LABEL, MAX_DECOR_SIDE, MAX_FEATURE_LEN, OPEN_KINDS, defaultFeatureName, featureAt, hasLength, isOpenable, isResizable, mapFeatures, placeRect } from "../state/features";
 import { Icon } from "./Icon";
 import { useSettings } from "../state/settings";
@@ -511,7 +512,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             </div>
           </details>
 
-          {map.sample || (map.features?.length ?? 0) > 0 ? (
+          {map.sample || (map.rooms?.length ?? 0) > 0 || (map.features?.length ?? 0) > 0 ? (
         <RoomsBar map={map} view3d={view === "3d" && gl} walls={walls} onWalls={chooseWalls} onFeature={onToggleObj}
           onToggle={(r, visible) => setRoomVisible(map.id, r.cells.map(([x, y]) => `${x},${y}`), visible)} />
           ) : null}
@@ -751,7 +752,7 @@ function MapBoard({
   const features = mapFeatures(map);
   const openIds = new Set(map.open ?? []);
   const hideByFog = playerView && map.fogEnabled;
-  const roomCells = sampleDef ? roomCellSet(sampleDef) : null;
+  const roomCells = sampleDef ? roomCellSet(sampleDef) : roomCellsOf(map);
   const revealedSet = new Set(map.revealed);
   const featSeen = (f: Feature) => !(f.hidden && hideHidden) && (!hideByFog || seenThroughFog({ x0: f.x - 1, y0: f.y - 1, x1: f.x + f.w + 1, y1: f.y + f.h + 1 }, revealedSet, map.cols, map.rows, roomCells));
 
@@ -887,9 +888,16 @@ function roomState(map: MapDef, room: Room): RoomState {
 function RoomsBar({ map, view3d, walls, onWalls, onToggle, onFeature }: {
   map: MapDef; view3d: boolean; walls: WallMode; onWalls: (m: WallMode) => void; onToggle: (r: Room, visible: boolean) => void; onFeature: (id: string) => void;
 }) {
+  const makeEditable = useBattle((s) => s.makeEditable);
+  const [converting, setConverting] = useState(false);
+  const convert = () => {
+    const d = DEFAULT_MAPS.find((x) => x.id === map.sample); if (!d) return;
+    setConverting(true);
+    try { makeEditable(map.id, sampleToEditable(d)); } finally { setConverting(false); }
+  };
   const def = DEFAULT_MAPS.find((d) => d.id === map.sample);
   // Solo lo que se puede abrir (o una escalera enlazada): el mobiliario no necesita botón.
-  const rooms = def?.rooms() ?? [], features = mapFeatures(map).filter((f) => isOpenable(f.kind) || (f.kind === "stairs" && !!f.link));
+  const rooms = map.rooms ?? def?.rooms() ?? [], features = mapFeatures(map).filter((f) => isOpenable(f.kind) || (f.kind === "stairs" && !!f.link));
   const open = new Set(map.open ?? []);
   const [roomsOpen, setRoomsOpen] = useState(() => localStorage.getItem("dfd-rooms-open") !== "0");
   if (rooms.length === 0 && features.length === 0) return null;
@@ -922,6 +930,11 @@ function RoomsBar({ map, view3d, walls, onWalls, onToggle, onFeature }: {
             ))}
           </div>
         </>
+      )}
+      {map.sample && !map.terrain && (
+        <button className="btn" disabled={converting} onClick={convert} title="Pasa el suelo, los objetos y las salas a un mapa que puedes editar. Las fichas, la niebla y las puertas abiertas se conservan.">
+          <Icon n="edit" size={15} /> {converting ? "Convirtiendo…" : "Hacer editable"}
+        </button>
       )}
       {view3d && (def?.walls().length ?? 0) > 0 && (
         <label className="toggle">Relieve

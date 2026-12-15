@@ -8,6 +8,7 @@ import { mapFeatures } from "./features";
 import { brushCells, cellKey } from "./geometry";
 import type { Instance } from "./encounters";
 import type { ImportData } from "./transfer";
+import { convertedPatch, type Editable } from "./sampleToEditable";
 import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
 import type { Building, Terrain, Combatant, Feature, LogEntry, MapDef, ModuleId, Narration, Template, Token } from "./types";
 
@@ -60,6 +61,10 @@ interface Actions {
   clearFeatures(mapId: string): void;
   updateMap(id: string, patch: Partial<Omit<MapDef, "id">>): void;
   /** Crea un mapa editable (suelos, materiales y alturas por casilla) a partir de una plantilla generada. Devuelve su id. */
+  /** Añade un mapa de ejemplo ya convertido en editable (terreno, objetos y salas). */
+  addEditableSample(name: string, cols: number, rows: number, ed: Editable): string;
+  /** Hace editable un mapa de ejemplo que ya está en la batalla (conserva fichas, niebla y puertas abiertas). */
+  makeEditable(mapId: string, ed: Editable): void;
   createMap(o: { name: string; cols: number; rows: number; kind: GenKind; seed?: number; building?: Building }): string;
   /** Lleva una ficha a otra planta del mismo edificio, junto a la escalera que vuelve (o en la misma casilla). Devuelve false si no se puede. */
   moveTokenToFloor(tokenId: string, mapId: string): boolean;
@@ -263,6 +268,26 @@ export const useBattle = create<BattleStore>()(
           }));
           return id;
         },
+
+        addEditableSample: (name, cols, rows, ed) => {
+          const id = uid();
+          set((s) => ({
+            maps: [...s.maps, {
+              id, name: name.trim().slice(0, 80) || "Mapa", imageKey: null, cols, rows, showGrid: true, fogEnabled: false, revealed: [],
+              unit: "m", cellDist: 1.5, diagonal: "simple", terrain: ed.terrain, features: ed.features, rooms: ed.rooms, roomsOnly: ed.roomsOnly,
+            }],
+            activeMapId: id,
+          }));
+          return id;
+        },
+
+        makeEditable: (mapId, ed) => set((s) => ({
+          maps: s.maps.map((m) => {
+            if (m.id !== mapId || !m.sample || m.terrain) return m;
+            const { sample: _s, ...rest } = m; void _s;
+            return { ...rest, ...convertedPatch(m, ed) };
+          }),
+        })),
 
         createMap: (o) => {
           const id = uid();

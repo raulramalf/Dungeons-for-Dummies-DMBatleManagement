@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadImage } from "../state/images";
-import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Feature, type WallPiece } from "../state/defaultMaps";
+import { DEFAULT_MAPS, roomCellSet, roomCellsOf, seenThroughFog, type Feature, type WallPiece } from "../state/defaultMaps";
 import { isOpenable, mapFeatures } from "../state/features";
 import { groundY, matOf, maxTop, topY, type Material } from "../state/terrain";
 import { areaInCells, cellAt, distanceCells, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
@@ -464,7 +464,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   };
   const applyFogVisibility = (m: MapDef, opaque: boolean) => {
     const rev = new Set(m.revealed), hide = opaque && m.fogEnabled;
-    const def = DEFAULT_MAPS.find((d) => d.id === m.sample); const rooms = def ? roomCellSet(def) : null;
+    const def = DEFAULT_MAPS.find((d) => d.id === m.sample); const rooms = def ? roomCellSet(def) : roomCellsOf(m);
     for (const o of wallObjs) o.obj.visible = !hide || seenThroughFog(o, rev, m.cols, m.rows, rooms);
     for (const o of featObjs) o.group.visible = !hide || seenThroughFog(o.b, rev, m.cols, m.rows, rooms);
     mark();

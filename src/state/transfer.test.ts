@@ -347,4 +347,24 @@ describe("editor de mapas: exportar / importar", () => {
     const stairs = out[0].features!.find((f) => f.kind === "stairs")!;
     expect(stairs.rot).toBeUndefined(); expect(stairs.link).toBeUndefined();
   });
+
+  it("las salas de un mapa convertido viajan; casillas fuera, repetidas y salas vacías se descartan", () => {
+    const s0 = src(); const cols = s0.maps[0].cols, rows = s0.maps[0].rows;
+    s0.maps = [{ ...s0.maps[0], rooms: [{ id: "sala-1", name: "Sótano", cells: [[0, 0], [1, 0]] }], roomsOnly: true }];
+    const m0 = roundtrip("all", s0).data.maps![0];
+    expect(m0.rooms).toEqual([{ id: "sala-1", name: "Sótano", cells: [[0, 0], [1, 0]] }]);
+    expect(m0.roomsOnly).toBe(true);
+    const raw = JSON.parse(JSON.stringify(buildExport(s0, "all", imgs)));
+    raw.maps[0].rooms = [
+      { id: "a b!", name: "<img src=x>".repeat(20), cells: [[0, 0], [0, 0], [cols - 1, rows - 1], [cols, rows], [-1, 2], "x", null] },
+      { id: "vacía", name: "Nada", cells: [] }, 5, null,
+      { id: "a b!", name: "Otra", cells: [[1, 1]] },
+    ];
+    const m = parseImport(JSON.stringify(raw)).data.maps![0];
+    expect(m.rooms!.length).toBe(2);
+    expect(m.rooms![0].cells).toEqual([[0, 0], [cols - 1, rows - 1]]);
+    expect(m.rooms![0].name.length).toBeLessThanOrEqual(60);
+    expect(new Set(m.rooms!.map((r) => r.id)).size).toBe(2);
+    expect("rooms" in roundtrip("all").data.maps![0]).toBe(false);
+  });
 });

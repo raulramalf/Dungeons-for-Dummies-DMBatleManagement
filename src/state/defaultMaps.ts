@@ -1,5 +1,5 @@
-import type { Feature, FeatureKind } from "./types";
-export type { Feature, FeatureKind } from "./types";
+import type { Feature, FeatureKind, Room } from "./types";
+export type { Feature, FeatureKind, Room } from "./types";
 
 /**
  * Mapas por defecto, dibujados por código (sin descargar imágenes) y con semilla fija: salen siempre iguales.
@@ -13,8 +13,6 @@ export type WallPiece =
   | { kind: "cyl"; x: number; y: number; r: number; height: number; color: string; top: string }
   | { kind: "tree"; x: number; y: number; r: number };
 
-/** Una sala del mapa: un conjunto de casillas que el DM puede ocultar o revelar de una vez. */
-export interface Room { id: string; name: string; cells: [number, number][] }
 
 export interface DefaultMap {
   id: "dungeon" | "forest" | "tavern" | "cave";
@@ -443,6 +441,11 @@ const forestFeatures = (): Feature[] => [
 ];
 
 /** Casillas de sala del mapa (null en el bosque, donde cuenta cualquier casilla): solo ellas deciden si algo se ve bajo la niebla. */
+export function roomCellsOf(map: { rooms?: Room[]; roomsOnly?: boolean }): Set<string> | null {
+  if (!map.rooms || !map.roomsOnly) return null;
+  return new Set(map.rooms.flatMap((r) => r.cells.map(([x, y]) => `${x},${y}`)));
+}
+
 export function roomCellSet(def: DefaultMap): Set<string> | null {
   if (def.id === "forest") return null;
   return new Set(def.rooms().flatMap((r) => r.cells.map(([x, y]) => `${x},${y}`)));

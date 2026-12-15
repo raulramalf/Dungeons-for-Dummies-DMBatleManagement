@@ -193,3 +193,10 @@ que leen los jugadores.
 - **Forma de la ficha:** disco, cuadrado redondeado o retrato con marco. Se aplica en el mapa 3D, en 2D y en la ventana de jugadores.
 - **Ajustes (Menú → Ajustes):** color de acento, fondo (gris o negro), tamaño de la interfaz, tamaño de las fichas, mostrar nombre y PV en fichas, lado de la columna de herramientas y del panel lateral, y sombras. Se guardan por dispositivo y la ventana de jugadores del mismo navegador los sigue.
 - **Colocar fichas:** en mapas con terreno entran en la casilla libre y transitable más cercana al centro.
+
+## Mapas de ejemplo editables
+
+- **Todos los ejemplos son editables:** «＋ Mapa → Mapas de ejemplo» crea un mapa con terreno por casilla, objetos propios y salas, igual que uno hecho en el editor. Se puede pintar suelo, cambiar alturas, mover o quitar objetos y ocultar o revelar salas.
+- **Cómo se convierten:** el suelo sale de mirar de qué color está pintada cada casilla del ejemplo y se pasa al material más parecido (con una lista de materiales posibles por mapa). Las salas del ejemplo marcan dónde hay suelo; lo de alrededor queda como muro o vacío. Las piezas con volumen (pilares, mesas, barriles, árboles…) pasan a ser objetos.
+- **Mapas antiguos:** un mapa de ejemplo que ya tuvieras en la batalla muestra el botón «Hacer editable». Conserva fichas, niebla, puertas abiertas y tus objetos.
+- **Exportar e importar:** las salas del mapa viajan en el archivo (con límites y saneado).

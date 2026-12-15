@@ -1,7 +1,7 @@
 import { CONDITIONS } from "./types";
 import { DEFAULT_MAPS } from "./defaultMaps";
 import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
-import type { Combatant, Encounter, Feature, EncounterCombatant, EncounterMap, Kind, LogEntry, MapDef, Narration, Scene, Shape, Template, Token } from "./types";
+import type { Combatant, Encounter, Feature, EncounterCombatant, EncounterMap, Kind, LogEntry, MapDef, Narration, Room, Scene, Shape, Template, Token } from "./types";
 import { MAX_SIZE, cleanTerrain } from "./terrain";
 
 /**
@@ -200,7 +200,31 @@ function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
     diagonal: oneOf(r.diagonal, ["simple", "alterna"] as const, "simple"),
     ...cleanObjects(r, cols, rows),
     ...cleanTerrainAndBuilding(r, cols, rows),
+    ...cleanRooms(r, cols, rows),
   };
+}
+
+/** Salas propias del mapa: nombres acotados y solo casillas dentro del mapa, sin repetir. */
+function cleanRooms(r: Obj, cols: number, rows: number): Pick<MapDef, "rooms" | "roomsOnly"> {
+  const rooms: Room[] = [];
+  const ids = new Set<string>();
+  for (const x of arr(r.rooms, 40)) {
+    if (!isObj(x)) continue;
+    const seen = new Set<string>(), cells: [number, number][] = [];
+    for (const c of arr(x.cells, cols * rows)) {
+      if (!Array.isArray(c)) continue;
+      const cx = Number(c[0]), cy = Number(c[1]);
+      if (!Number.isInteger(cx) || !Number.isInteger(cy) || cx < 0 || cy < 0 || cx >= cols || cy >= rows) continue;
+      const k = `${cx},${cy}`; if (seen.has(k)) continue;
+      seen.add(k); cells.push([cx, cy]);
+    }
+    if (cells.length === 0) continue;
+    let id = str(x.id, 40).replace(/[^a-zA-Z0-9_-]/g, "") || `sala-${rooms.length + 1}`;
+    while (ids.has(id)) id += "x";
+    ids.add(id);
+    rooms.push({ id, name: str(x.name, 60, "Sala").trim() || "Sala", cells });
+  }
+  return rooms.length ? { rooms, roomsOnly: bool(r.roomsOnly, false) } : {};
 }
 
 /** Un área de conjuro del archivo (sin id ni mapa). */

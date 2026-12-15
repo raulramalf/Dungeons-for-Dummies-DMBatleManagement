@@ -63,7 +63,14 @@ export interface MapDef {
   terrain?: Terrain;
   /** Si el mapa es una planta de un edificio con varias. */
   building?: Building;
+  /** Salas propias del mapa (las de un mapa de ejemplo convertido en editable). */
+  rooms?: Room[];
+  /** Con salas: solo ellas deciden qué se ve bajo la niebla (si no, cuenta cualquier casilla). */
+  roomsOnly?: boolean;
 }
+
+/** Una sala del mapa: un conjunto de casillas que el DM puede ocultar o revelar de una vez. */
+export interface Room { id: string; name: string; cells: [number, number][] }
 
 /** Objeto que se abre y se cierra: puerta, trampilla, cofre o reja. Rectángulo en casillas (en una puerta o reja, el lado largo es el ancho). */
 export type OpenKind = "door" | "trapdoor" | "chest" | "gate";
