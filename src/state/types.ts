@@ -59,11 +59,33 @@ export interface MapDef {
   open?: string[];
   /** Puertas y objetos colocados por el DM en este mapa (se suman a los del mapa de ejemplo). */
   features?: Feature[];
+  /** Mapa creado en el editor (suelos, materiales y alturas por casilla). Sin él, el mapa usa imagen o es de ejemplo. */
+  terrain?: Terrain;
+  /** Si el mapa es una planta de un edificio con varias. */
+  building?: Building;
 }
 
 /** Objeto que se abre y se cierra: puerta, trampilla, cofre o reja. Rectángulo en casillas (en una puerta o reja, el lado largo es el ancho). */
-export type FeatureKind = "door" | "trapdoor" | "chest" | "gate";
-export interface Feature { id: string; kind: FeatureKind; name: string; x: number; y: number; w: number; h: number }
+export type OpenKind = "door" | "trapdoor" | "chest" | "gate";
+/** Mobiliario y decorado (no se abren): columna, mesa, barril, árbol, escalera… */
+export type DecorKind = "pillar" | "table" | "chair" | "barrel" | "crate" | "tree" | "rock" | "bed" | "bookshelf" | "statue" | "altar" | "brazier" | "well" | "stairs" | "rug" | "bush";
+export type FeatureKind = OpenKind | DecorKind;
+export interface Feature {
+  id: string; kind: FeatureKind; name: string; x: number; y: number; w: number; h: number;
+  /** Oculto a los jugadores (puerta secreta, cofre escondido…): el DM lo ve en fantasma. */
+  hidden?: boolean;
+  /** Puerta doble (dos hojas que se abren en sentidos opuestos). */
+  double?: boolean;
+  /** Giro en grados (múltiplos de 15). */
+  rot?: number;
+  /** Escalera: a qué planta (id de otro mapa del mismo edificio) lleva. */
+  link?: string;
+}
+
+/** Terreno editable: un material y una altura por casilla (fila a fila, `cols × rows`). */
+export interface Terrain { mat: number[]; h: number[] }
+/** Planta de un edificio: las plantas de un mismo edificio comparten `id` y se ordenan por `level` (0 = planta baja, negativo = sótano). */
+export interface Building { id: string; level: number }
 
 export type Unit = "m" | "ft";
 export type Diagonal = "simple" | "alterna";

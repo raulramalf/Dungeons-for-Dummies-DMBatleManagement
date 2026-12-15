@@ -1,11 +1,13 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { isPlayerView } from "../view";
+import { clampSize, resizeTerrain } from "./terrain";
+import { generateMap, type GenKind } from "./mapGen";
 import { brushCells, cellKey } from "./geometry";
 import type { Instance } from "./encounters";
 import type { ImportData } from "./transfer";
 import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
-import type { Combatant, Feature, LogEntry, MapDef, ModuleId, Narration, Template, Token } from "./types";
+import type { Building, Terrain, Combatant, Feature, LogEntry, MapDef, ModuleId, Narration, Template, Token } from "./types";
 
 type Snapshot = Pick<Battle, "combatants" | "turnIndex" | "round">;
 
@@ -55,6 +57,12 @@ interface Actions {
   removeFeature(mapId: string, id: string): void;
   clearFeatures(mapId: string): void;
   updateMap(id: string, patch: Partial<Omit<MapDef, "id">>): void;
+  /** Crea un mapa editable (suelos, materiales y alturas por casilla) a partir de una plantilla generada. Devuelve su id. */
+  createMap(o: { name: string; cols: number; rows: number; kind: GenKind; seed?: number; building?: Building }): string;
+  /** Sustituye el terreno de un mapa editable (el editor lo usa tras cada trazo). */
+  setTerrain(mapId: string, terrain: Terrain): void;
+  /** Añade una planta (arriba +1 o sótano -1) al edificio del mapa, del mismo tamaño y vacía. Devuelve su id. */
+  addFloor(mapId: string, dir: 1 | -1): string | null;
   removeMap(id: string): void;
   setActiveMap(id: string): void;
   placeToken(combatantId: string, mapId?: string): void;
@@ -81,7 +89,24 @@ export type BattleStore = Battle & Actions;
 const uid = () => Math.random().toString(36).slice(2, 10);
 const MAX_UNDO = 50;
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-const clampInt = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n) || lo));
+
+/** Campos opcionales de un objeto ya validados: oculto, puerta doble, giro (múltiplos de 15°) y a qué planta lleva una escalera. */
+function featureExtras(kind: Feature["kind"], p: Partial<Pick<Feature, "hidden" | "double" | "rot" | "link">>, maps: MapDef[], map: MapDef, len = 2): Partial<Feature> {
+  const out: Partial<Feature> = {};
+  if (p.hidden === true) out.hidden = true;
+  if (kind === "door" && p.double === true && len >= 2) out.double = true;
+  const rot = Number(p.rot);
+  if (Number.isFinite(rot) && rot !== 0) out.rot = (((Math.round(rot / 15) * 15) % 360) + 360) % 360 || undefined;
+  if (out.rot === undefined) delete out.rot;
+  if (kind === "stairs" && typeof p.link === "string" && p.link && map.building && maps.some((m) => m.id === p.link && m.id !== map.id && m.building?.id === map.building!.id)) out.link = p.link;
+  return out;
+}
+
+/** Una copia suelta de un mapa (p. ej. al cargar un encuentro) no pertenece a ningún edificio ni enlaza con otras plantas. */
+function stripFloors<T extends Partial<MapDef>>(m: T): T {
+  const { building: _b, ...rest } = m; void _b;
+  return { ...rest, ...(m.features ? { features: m.features.map(({ link: _l, ...f }) => { void _l; return f; }) } : {}) } as T;
+}
 
 const sortByInitiative = (list: Combatant[]) =>
   [...list].sort((a, b) => b.initiative - a.initiative);
@@ -227,7 +252,45 @@ export const useBattle = create<BattleStore>()(
         addMap: (m) => {
           const id = uid();
           set((s) => ({
-            maps: [...s.maps, { id, showGrid: true, fogEnabled: false, revealed: [], unit: "m", cellDist: 1.5, diagonal: "simple", ...m, cols: clampInt(m.cols, 4, 80), rows: clampInt(m.rows, 4, 80) }],
+            maps: [...s.maps, { id, showGrid: true, fogEnabled: false, revealed: [], unit: "m", cellDist: 1.5, diagonal: "simple", ...m, cols: clampSize(m.cols), rows: clampSize(m.rows) }],
+            activeMapId: id,
+          }));
+          return id;
+        },
+
+        createMap: (o) => {
+          const id = uid();
+          const cols = clampSize(o.cols), rows = clampSize(o.rows);
+          const g = generateMap(o.kind, cols, rows, o.seed ?? Math.floor(Math.random() * 1e6));
+          set((s) => ({
+            maps: [...s.maps, {
+              id, name: o.name.trim().slice(0, 80) || "Mapa nuevo", imageKey: null, cols, rows, showGrid: true, fogEnabled: false, revealed: [],
+              unit: "m", cellDist: 1.5, diagonal: "simple", terrain: g.terrain, features: g.features, ...(o.building ? { building: o.building } : {}),
+            }],
+            activeMapId: id,
+          }));
+          return id;
+        },
+
+        setTerrain: (mapId, terrain) =>
+          set((s) => ({ maps: s.maps.map((m) => (m.id === mapId && m.terrain && terrain.mat.length === m.cols * m.rows && terrain.h.length === m.cols * m.rows ? { ...m, terrain } : m)) })),
+
+        addFloor: (mapId, dir) => {
+          const src = get().maps.find((m) => m.id === mapId);
+          if (!src) return null;
+          const bid = src.building?.id ?? `b-${uid()}`;
+          const same = get().maps.filter((m) => m.building?.id === bid);
+          const levels = same.map((m) => m.building!.level);
+          const level = src.building ? (dir === 1 ? Math.max(...levels) + 1 : Math.min(...levels) - 1) : dir;
+          if (level > 20 || level < -5) return null;
+          const id = uid();
+          const label = level === 0 ? "Planta baja" : level > 0 ? `Planta ${level}` : `Sótano ${-level}`;
+          set((s) => ({
+            maps: [
+              ...s.maps.map((m) => (m.id === mapId && !m.building ? { ...m, building: { id: bid, level: 0 } } : m)),
+              { id, name: `${src.name.replace(/ · .*$/, "")} · ${label}`, imageKey: null, cols: src.cols, rows: src.rows, showGrid: true, fogEnabled: false, revealed: [],
+                unit: src.unit, cellDist: src.cellDist, diagonal: src.diagonal, terrain: { mat: new Array(src.cols * src.rows).fill(0), h: new Array(src.cols * src.rows).fill(0) }, features: [], building: { id: bid, level } },
+            ],
             activeMapId: id,
           }));
           return id;
@@ -237,12 +300,13 @@ export const useBattle = create<BattleStore>()(
           set((s) => ({
             maps: s.maps.map((m) => {
               if (m.id !== id) return m;
-              const cols = clampInt(patch.cols ?? m.cols, 4, 80);
-              const rows = clampInt(patch.rows ?? m.rows, 4, 80);
+              const cols = clampSize(patch.cols ?? m.cols);
+              const rows = clampSize(patch.rows ?? m.rows);
               const next = { ...m, ...patch, cols, rows };
               if (patch.cellDist !== undefined) next.cellDist = Math.max(0.1, Number(patch.cellDist) || m.cellDist);
               // Si cambia la cuadrícula, los objetos propios se ajustan al tablero nuevo.
               if ((cols !== m.cols || rows !== m.rows) && m.features?.length) next.features = m.features.map((f) => ({ ...f, ...fitRect(f.kind, f.x, f.y, f.w, f.h, cols, rows) }));
+              if ((cols !== m.cols || rows !== m.rows) && m.terrain) next.terrain = resizeTerrain(m.terrain, m.cols, m.rows, cols, rows);
               // Si cambia la cuadrícula, descarta las casillas reveladas que quedan fuera.
               if (cols !== m.cols || rows !== m.rows) {
                 next.revealed = m.revealed.filter((k) => {
@@ -311,6 +375,7 @@ export const useBattle = create<BattleStore>()(
           if (!m || (m.features?.length ?? 0) >= MAX_FEATURES || !FEATURE_KINDS.includes(f.kind)) return null;
           const id = `c-${uid()}`;
           const feature: Feature = { id, kind: f.kind, name: f.name.trim().slice(0, 40) || FEATURE_LABEL[f.kind], ...fitRect(f.kind, f.x, f.y, f.w, f.h, m.cols, m.rows) };
+          const ex = featureExtras(f.kind, f, get().maps, m); Object.assign(feature, ex);
           set((s) => ({ maps: s.maps.map((x) => (x.id === mapId ? { ...x, features: [...(x.features ?? []), feature] } : x)) }));
           return id;
         },
@@ -324,7 +389,10 @@ export const useBattle = create<BattleStore>()(
                 features: m.features.map((f) => {
                   if (f.id !== id) return f;
                   const name = patch.name === undefined ? f.name : patch.name.trim().slice(0, 40) || f.name;
-                  return { ...f, name, ...fitRect(f.kind, patch.x ?? f.x, patch.y ?? f.y, patch.w ?? f.w, patch.h ?? f.h, m.cols, m.rows) };
+                  const rect = fitRect(f.kind, patch.x ?? f.x, patch.y ?? f.y, patch.w ?? f.w, patch.h ?? f.h, m.cols, m.rows);
+                  const next: Feature = { ...f, name, ...rect };
+                  for (const k of ["hidden", "double", "rot", "link"] as const) if (k in patch) delete next[k];
+                  return { ...next, ...featureExtras(f.kind, { hidden: f.hidden, double: f.double, rot: f.rot, link: f.link, ...patch }, s.maps, m, Math.max(rect.w, rect.h)) };
                 }),
               };
             }),
@@ -430,10 +498,25 @@ export const useBattle = create<BattleStore>()(
         importData: (data, mode) =>
           set((s) => {
             const idMap = new Map<string, string>();
-            const incoming = (data.maps ?? []).map((m) => {
+            const named = (data.maps ?? []).map((m) => {
               const id = uid();
               idMap.set(m.id, id);
               return { ...m, id };
+            });
+            // Las plantas de un edificio y los enlaces de las escaleras se rehacen con los ids nuevos (nunca se mezclan con los de otro archivo).
+            const bMap = new Map<string, string>();
+            const oldBuilding = new Map<string, string | undefined>((data.maps ?? []).map((m) => [m.id, m.building?.id]));
+            const incoming = named.map((m) => {
+              const out = { ...m } as typeof m;
+              if (m.building) { if (!bMap.has(m.building.id)) bMap.set(m.building.id, `b-${uid()}`); out.building = { ...m.building, id: bMap.get(m.building.id)! }; }
+              if (m.features) out.features = m.features.map((f) => {
+                if (!f.link) return f;
+                const target = f.link, mapped = idMap.get(target);
+                const ownOld = [...idMap.entries()].find(([, v]) => v === m.id)?.[0];
+                if (!mapped || !ownOld || oldBuilding.get(target) === undefined || oldBuilding.get(target) !== oldBuilding.get(ownOld)) { const { link: _l, ...rest } = f; void _l; return rest; }
+                return { ...f, link: mapped };
+              });
+              return out;
             });
             const patch: Partial<Battle> = {};
 
@@ -471,7 +554,7 @@ export const useBattle = create<BattleStore>()(
             if (inst.map) {
               const mapId = uid();
               const m = inst.map;
-              patch.maps = [...s.maps, { ...m, id: mapId, cols: clampInt(m.cols, 4, 80), rows: clampInt(m.rows, 4, 80) }];
+              patch.maps = [...s.maps, { ...stripFloors(m), id: mapId, cols: clampSize(m.cols), rows: clampSize(m.rows) }];
               patch.activeMapId = mapId;
               patch.tokens = [...s.tokens, ...inst.tokens.map((t) => ({ id: uid(), mapId, combatantId: added[t.c].id, x: clamp01(t.x), y: clamp01(t.y) }))];
               patch.templates = [...s.templates, ...inst.templates.map((t) => ({ ...t, id: uid(), mapId, x: clamp01(t.x), y: clamp01(t.y) }))];

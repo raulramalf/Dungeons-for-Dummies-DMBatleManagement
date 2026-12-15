@@ -1,6 +1,8 @@
+import { MAX_FEATURES } from "./features";
 import { describe, expect, it } from "vitest";
 import { buildExport, ImportError, parseImport, remapImageKeys, type ExportSource } from "./transfer";
-import type { Encounter, Scene } from "./types";
+import { useBattle } from "./store";
+import type { Encounter, MapDef, Scene } from "./types";
 
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -72,7 +74,7 @@ describe("exportar / importar", () => {
     raw.maps[0].open = ["c-aaa111", "../../etc", "no-existe", 5, null];
     const m = parseImport(JSON.stringify(raw)).data.maps![0];
     const fs = m.features!;
-    expect(fs.length).toBe(96); // se leen como mucho 100 entradas por mapa: 4 de ellas eran basura y se descartan
+    expect(fs.length).toBe(MAX_FEATURES - 4); // se leen como mucho MAX_FEATURES entradas por mapa: 4 de ellas eran basura y se descartan
     expect(new Set(fs.map((f) => f.id)).size).toBe(fs.length);
     expect(fs.every((f) => /^c-[a-z0-9]{3,12}$/.test(f.id))).toBe(true);
     expect(fs[0].name.length).toBeLessThanOrEqual(40);
@@ -122,7 +124,7 @@ describe("exportar / importar", () => {
     expect(Object.keys(images)).toEqual(["c"]);                    // sin SVG ni javascript:
     const m = data.maps![0];
     expect(data.maps).toHaveLength(1);                             // id duplicado y basura fuera
-    expect(m).toMatchObject({ cols: 80, rows: 4, unit: "m", imageKey: null });
+    expect(m).toMatchObject({ cols: 100, rows: 4, unit: "m", imageKey: null });
     expect(m.cellDist).toBeGreaterThan(0);
     expect(m.revealed).toEqual(["1,1"]);
     const c = data.battle!.combatants[0];
@@ -237,7 +239,7 @@ describe("encuentros en el archivo", () => {
     expect(Number.isNaN(Date.parse(e.savedAt))).toBe(false);
     expect(e.combatants[0]).toMatchObject({ kind: "enemy", initiative: 99, maxHp: 1, ac: 99, imageKey: null, revealed: true });
     expect(e.combatants[1].imageKey).toBe("portrait-a");
-    expect(e.map).toMatchObject({ cols: 80, rows: 4, imageKey: null, revealed: ["0,0"], unit: "m" });
+    expect(e.map).toMatchObject({ cols: 100, rows: 4, imageKey: null, revealed: ["0,0"], unit: "m" });
     expect(e.map!.cellDist).toBeGreaterThan(0);
     // Solo sobrevive la primera ficha del combatiente 0, con la posición acotada; las de índices raros se descartan.
     expect(e.map!.tokens).toEqual([{ c: 0, x: 1, y: 0 }]);
@@ -295,5 +297,54 @@ describe("escenas en el archivo", () => {
     expect(sc[1].name.length).toBe(80);
     expect(sc[1].text).toBe("");                                // un texto que no es string se ignora
     expect(new Set(sc.map((x) => x.id)).size).toBe(sc.length);
+  });
+});
+
+describe("editor de mapas: exportar / importar", () => {
+  const mk = () => {
+    useBattle.setState({ ...useBattle.getInitialState(), maps: [], tokens: [], templates: [], activeMapId: null });
+    const a = useBattle.getState().createMap({ name: "Torre", cols: 20, rows: 12, kind: "room", seed: 1 });
+    const b = useBattle.getState().addFloor(a, 1)!;
+    useBattle.getState().addFeature(a, { kind: "stairs", name: "Escalera", x: 3, y: 3, w: 1, h: 2, link: b, rot: 90, hidden: true });
+    useBattle.getState().addFeature(a, { kind: "door", name: "Doble", x: 5, y: 5, w: 3, h: 1, double: true });
+    return { a, b };
+  };
+  it("el terreno, las plantas, los objetos ocultos, giros, puertas dobles y escaleras sobreviven al viaje", () => {
+    mk();
+    const st = useBattle.getState();
+    const back = parseImport(JSON.stringify(buildExport(st, "all", {}))).data;
+    const [ma, mb] = back.maps! as MapDef[];
+    expect(ma.terrain!.mat).toEqual(st.maps[0].terrain!.mat);
+    expect(ma.building!.level).toBe(0); expect(mb.building!.level).toBe(1);
+    expect(ma.building!.id).toBe(mb.building!.id);
+    const stairs = ma.features!.find((f) => f.kind === "stairs")!;
+    expect(stairs).toMatchObject({ hidden: true, rot: 90 });
+    expect(ma.features!.find((f) => f.double)).toBeTruthy();
+  });
+  it("al importar, las plantas y los enlaces de las escaleras usan ids nuevos y no se mezclan con las del archivo anterior", () => {
+    mk();
+    const data = parseImport(JSON.stringify(buildExport(useBattle.getState(), "all", {}))).data;
+    useBattle.getState().importData(data, "add-maps");
+    const maps = useBattle.getState().maps;
+    expect(maps).toHaveLength(4);
+    const ids = new Set(maps.map((m) => m.building?.id));
+    expect(ids.size).toBe(2);                                                   // dos edificios distintos
+    const imported = maps.slice(2);
+    expect(imported[0].building!.id).toBe(imported[1].building!.id);
+    const link = imported[0].features!.find((f) => f.kind === "stairs")!.link!;
+    expect(link).toBe(imported[1].id);                                          // enlaza con su propia planta, no con la del original
+  });
+  it("archivo hostil: terreno del tamaño equivocado, materiales raros, edificio inválido, giro raro y enlace fuera del edificio", () => {
+    mk();
+    const raw = JSON.parse(JSON.stringify(buildExport(useBattle.getState(), "all", {})));
+    raw.maps[0].terrain = { mat: [1, 2, "x", 999, -5], h: [1e9, "a"] };
+    raw.maps[1].building = { id: "../../x", level: 9999 };
+    const rawStairs = raw.maps[0].features.find((f: { kind: string }) => f.kind === "stairs"); rawStairs.rot = 7; rawStairs.link = "../../etc";
+    const out = parseImport(JSON.stringify(raw)).data.maps!;
+    expect(out[0].terrain!.mat).toHaveLength(out[0].cols * out[0].rows);
+    expect(out[0].terrain!.mat.every((m) => m >= 0 && m < 14)).toBe(true);
+    expect(out[1].building).toBeUndefined();
+    const stairs = out[0].features!.find((f) => f.kind === "stairs")!;
+    expect(stairs.rot).toBeUndefined(); expect(stairs.link).toBeUndefined();
   });
 });

@@ -53,6 +53,15 @@ npm run build      # typecheck + build de producción
   fija: salen siempre iguales) y se añaden como un mapa normal (niebla, fichas, medir, exportar…).
 - **Sin muros.** En 3D solo hay objetos con volumen: pilares de la mazmorra, barra, chimenea, mesas y barriles de la taberna y
   árboles del bosque (la cueva no tiene relieve). El selector **Relieve** (Alto / Bajo / Oculto) evita que tapen las fichas.
+- **Editor de mapas** («＋ Nuevo mapa» y herramienta «✏ Editar mapa»): crea un mapa del tamaño que quieras (4 a 100 casillas por lado) a partir de
+  «En blanco», Sala, **Mazmorra** (pequeña, mediana, grande o enorme de hasta 96×72, con salas, pasillos, puertas dobles, columnas, cofres,
+  tarimas y salas hundidas), Cueva, Bosque o Taberna, con vista previa y «🎲 Otro distinto». Cada casilla tiene **material** (piedra, losas,
+  madera, hierba, tierra, arena, agua, lava, nieve, alfombra, mármol, adoquín, muro) y **altura** (−4 a +12 niveles; cada nivel es medio paso
+  de casilla): tarimas, escalones, fosos y muros reales en 3D. Herramientas: Suelo, Altura, Muro, Borrar; formas: pincel, rectángulo, marco y bote;
+  deshacer y rehacer por trazo. **Plantas**: «＋ Planta arriba» y «＋ Sótano» crean mapas enlazados del mismo edificio; una **escalera** puede
+  llevar a otra planta (un toque con «Mover» y los jugadores la siguen). **Objetos**: puertas (también **dobles**), trampillas, cofres, rejas y
+  mobiliario (columna, mesa, silla, barril, caja, árbol, arbusto, roca, cama, estantería, estatua, altar, brasero, pozo, alfombra, escalera) con tamaño y giro;
+  cualquiera se puede marcar **oculto a los jugadores** (el DM lo ve en fantasma). Todo va en la exportación (con ids nuevos al importar).
 - **Pantalla de jugadores en otra ventana** («📺 Jugadores»): abre `?view=players` en una ventana aparte, que arrastras a la tele o al
   proyector. Es solo lectura y sigue **en vivo** a la consola del DM (mapa, fichas, niebla, puertas, orden de iniciativa, cámara 3D) por
   `BroadcastChannel`: sin servidor ni red, pero **misma ventana de navegador/perfil y mismo dispositivo**. El DM elige qué ven:

@@ -1,14 +1,32 @@
 import { DEFAULT_MAPS } from "./defaultMaps";
-import type { Feature, FeatureKind, MapDef } from "./types";
+import type { DecorKind, Feature, FeatureKind, MapDef, OpenKind } from "./types";
 
-export const MAX_FEATURES = 100;
+export const MAX_FEATURES = 300;
 export const MAX_FEATURE_LEN = 8;
 
-export const FEATURE_KINDS: FeatureKind[] = ["door", "trapdoor", "chest", "gate"];
-export const FEATURE_LABEL: Record<FeatureKind, string> = { door: "Puerta", trapdoor: "Trampilla", chest: "Cofre", gate: "Reja" };
-export const FEATURE_ICON: Record<FeatureKind, string> = { door: "🚪", trapdoor: "🕳", chest: "🧰", gate: "⛓" };
-/** Puertas y rejas tienen largo; trampillas y cofres son de una casilla. */
+export const OPEN_KINDS: OpenKind[] = ["door", "trapdoor", "chest", "gate"];
+export const DECOR_KINDS: DecorKind[] = ["pillar", "table", "chair", "barrel", "crate", "tree", "bush", "rock", "bed", "bookshelf", "statue", "altar", "brazier", "well", "rug", "stairs"];
+export const FEATURE_KINDS: FeatureKind[] = [...OPEN_KINDS, ...DECOR_KINDS];
+export const FEATURE_LABEL: Record<FeatureKind, string> = {
+  door: "Puerta", trapdoor: "Trampilla", chest: "Cofre", gate: "Reja",
+  pillar: "Columna", table: "Mesa", chair: "Silla", barrel: "Barril", crate: "Caja", tree: "Árbol", bush: "Arbusto", rock: "Roca", bed: "Cama",
+  bookshelf: "Estantería", statue: "Estatua", altar: "Altar", brazier: "Brasero", well: "Pozo", rug: "Alfombra", stairs: "Escalera",
+};
+export const FEATURE_ICON: Record<FeatureKind, string> = {
+  door: "🚪", trapdoor: "🕳", chest: "🧰", gate: "⛓",
+  pillar: "🏛", table: "🪑", chair: "💺", barrel: "🛢", crate: "📦", tree: "🌲", bush: "🌿", rock: "🪨", bed: "🛏",
+  bookshelf: "📚", statue: "🗿", altar: "⛩", brazier: "🔥", well: "⭕", rug: "🟥", stairs: "🪜",
+};
+/** Lo que se abre y se cierra. */
+export const isOpenable = (k: FeatureKind): k is OpenKind => (OPEN_KINDS as string[]).includes(k);
+/** Puertas y rejas tienen largo (una tira de 1 × largo). */
 export const hasLength = (k: FeatureKind) => k === "door" || k === "gate";
+/** El mobiliario se puede agrandar (ancho × alto en casillas); trampillas y cofres son de una casilla. */
+export const isResizable = (k: FeatureKind) => !isOpenable(k);
+/** Máximo de casillas por lado del mobiliario. */
+export const MAX_DECOR_SIDE = 6;
+/** Tamaño inicial del mobiliario (casillas). */
+export const DECOR_DEFAULT: Partial<Record<DecorKind, [number, number]>> = { table: [2, 1], bed: [1, 2], bookshelf: [2, 1], rug: [3, 2], stairs: [1, 2], altar: [1, 1], well: [2, 2], tree: [1, 1] };
 
 const clampInt = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(n) ? n : lo)));
 
@@ -18,12 +36,15 @@ export function fitRect(kind: FeatureKind, x: number, y: number, w: number, h: n
   if (hasLength(kind)) {
     const long = clampInt(Math.max(w, h), 1, Math.min(MAX_FEATURE_LEN, Math.max(cols, rows)));
     if (h > w) H = Math.min(long, rows); else W = Math.min(long, cols);
+  } else if (isResizable(kind)) {
+    W = Math.min(clampInt(w, 1, MAX_DECOR_SIDE), cols); H = Math.min(clampInt(h, 1, MAX_DECOR_SIDE), rows);
   }
   return { x: clampInt(x, 0, cols - W), y: clampInt(y, 0, rows - H), w: W, h: H };
 }
 
 /** Rectángulo que ocupa un objeto nuevo centrado (lo más posible) en el punto (cx, cy) en casillas. */
 export function placeRect(kind: FeatureKind, cx: number, cy: number, len: number, vertical: boolean, cols: number, rows: number) {
+  if (isResizable(kind)) { const [dw, dh] = DECOR_DEFAULT[kind as DecorKind] ?? [1, 1]; return fitRect(kind, Math.round(cx - dw / 2), Math.round(cy - dh / 2), dw, dh, cols, rows); }
   const L = hasLength(kind) ? clampInt(len, 1, MAX_FEATURE_LEN) : 1;
   const w = vertical ? 1 : L, h = vertical ? L : 1;
   return fitRect(kind, Math.round(cx - w / 2), Math.round(cy - h / 2), w, h, cols, rows);

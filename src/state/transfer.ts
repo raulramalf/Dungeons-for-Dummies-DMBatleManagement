@@ -2,6 +2,7 @@ import { CONDITIONS } from "./types";
 import { DEFAULT_MAPS } from "./defaultMaps";
 import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
 import type { Combatant, Encounter, Feature, EncounterCombatant, EncounterMap, Kind, LogEntry, MapDef, Narration, Scene, Shape, Template, Token } from "./types";
+import { MAX_SIZE, cleanTerrain } from "./terrain";
 
 /**
  * Formato de intercambio (un único archivo .json con las imágenes incrustadas en base64).
@@ -151,7 +152,14 @@ function cleanFeatures(raw: unknown, cols: number, rows: number): { features: Fe
     while (used.has(id)) id = `c-${fresh()}`;
     used.add(id);
     if (typeof f.id === "string" && !ids.has(f.id)) ids.set(f.id, id); // con ids repetidos, el estado «abierto» es del primero
-    features.push({ id, kind, name: str(f.name, 40).trim() || FEATURE_LABEL[kind], ...fitRect(kind, num(f.x, 0, 80, 0), num(f.y, 0, 80, 0), num(f.w, 1, 80, 1), num(f.h, 1, 80, 1), cols, rows) });
+    const rot = num(f.rot, 0, 359, 0);
+    features.push({
+      id, kind, name: str(f.name, 40).trim() || FEATURE_LABEL[kind], ...fitRect(kind, num(f.x, 0, MAX_SIZE, 0), num(f.y, 0, MAX_SIZE, 0), num(f.w, 1, MAX_SIZE, 1), num(f.h, 1, MAX_SIZE, 1), cols, rows),
+      ...(f.hidden === true ? { hidden: true } : {}),
+      ...(kind === "door" && f.double === true ? { double: true } : {}),
+      ...(rot % 15 === 0 && rot !== 0 ? { rot } : {}),
+      ...(kind === "stairs" && validId(f.link) ? { link: f.link } : {}),
+    });
   }
   return { features, ids };
 }
@@ -162,14 +170,24 @@ function cleanObjects(r: Obj, cols: number, rows: number): Pick<MapDef, "sample"
   const { features, ids } = cleanFeatures(r.features, cols, rows);
   const known = new Set([...(def?.features().map((f) => f.id) ?? []), ...features.map((f) => f.id)]);
   const open = [...new Set(arr(r.open, 200).flatMap((x) => (typeof x === "string" ? [ids.get(x) ?? x] : [])).filter((x) => known.has(x)))];
+  // «double» solo vale en puertas de 2 o más casillas.
+  for (const f of features) if (f.double && Math.max(f.w, f.h) < 2) delete f.double;
   return { ...(def ? { sample: def.id } : {}), ...(features.length ? { features } : {}), ...(open.length ? { open } : {}) };
 }
 
+/** Terreno editable (materiales y alturas) y planta del edificio. */
+function cleanTerrainAndBuilding(r: Obj, cols: number, rows: number): Pick<MapDef, "terrain" | "building"> {
+  const terrain = cleanTerrain(r.terrain, cols, rows);
+  const b = isObj(r.building) ? r.building : null;
+  const building = b && typeof b.id === "string" && /^b-[a-z0-9]{3,20}$/.test(b.id) ? { id: b.id, level: int(b.level, -5, 20, 0) } : undefined;
+  return { ...(terrain ? { terrain } : {}), ...(building && terrain ? { building } : {}) };
+}
+
 function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
-  const cols = int(r.cols, 4, 80, 24), rows = int(r.rows, 4, 80, 16);
+  const cols = int(r.cols, 4, MAX_SIZE, 24), rows = int(r.rows, 4, MAX_SIZE, 16);
   const revealed = new Set<string>();
   for (const k of arr(r.revealed, cols * rows)) {
-    const m = typeof k === "string" ? /^(\d{1,2}),(\d{1,2})$/.exec(k) : null;
+    const m = typeof k === "string" ? /^(\d{1,3}),(\d{1,3})$/.exec(k) : null;
     if (m && Number(m[1]) < cols && Number(m[2]) < rows) revealed.add(k as string);
   }
   return {
@@ -181,6 +199,7 @@ function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
     cellDist: num(r.cellDist, 0.1, 1000, 1.5),
     diagonal: oneOf(r.diagonal, ["simple", "alterna"] as const, "simple"),
     ...cleanObjects(r, cols, rows),
+    ...cleanTerrainAndBuilding(r, cols, rows),
   };
 }
 

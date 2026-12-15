@@ -3,16 +3,17 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadImage } from "../state/images";
 import { DEFAULT_MAPS, roomCellSet, seenThroughFog, type Feature, type WallPiece } from "../state/defaultMaps";
-import { mapFeatures } from "../state/features";
+import { isOpenable, mapFeatures } from "../state/features";
+import { groundY, matOf, maxTop, topY, type Material } from "../state/terrain";
 import { areaInCells, cellAt, distanceCells, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
-import type { Combatant, MapDef, Template, Token } from "../state/types";
+import type { Combatant, MapDef, Template, Terrain, Token } from "../state/types";
 import { areaYaw, snapToCell, toFraction } from "./coords";
 import { getPortrait } from "./portraits";
 import { camBus } from "../sync";
 import { isPlayerView } from "../view";
 import { KIND_COLOR, SPRITE_H, SPRITE_W, drawTokenArt, tokenSignature, type TokenArt } from "./tokenArt";
 
-export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature";
+export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" | "terrain";
 /** Muros de los mapas de ejemplo: altos (con volumen), bajos (no tapan las fichas) u ocultos. */
 export type WallMode = "high" | "low" | "off";
 
@@ -25,6 +26,8 @@ export interface Map3DProps {
   onUpdateTemplate: (id: string, patch: Partial<Omit<Template, "id" | "mapId">>) => void;
   onMove: (id: string, x: number, y: number) => void;
   onPaint: (cx: number, cy: number, reveal: boolean) => void;
+  /** Editor de terreno: pulsar, arrastrar y soltar sobre casillas. */
+  onTerrain: (phase: "down" | "move" | "up", cx: number, cy: number) => void;
   /** Abre o cierra una puerta, trampilla, cofre o reja. */
   onToggleFeature: (id: string) => void;
   /** Herramienta «Objetos»: objeto propio seleccionado, y colocar / mover uno (el punto va en casillas, con decimales). */
@@ -48,6 +51,8 @@ type Engine = {
 };
 
 const FOG_PX = 12;
+/** Con terreno editable, la mesa queda por debajo del fondo de las casillas (que llegan hasta CELL_BOTTOM). */
+const TABLE_Y = -2.65, CELL_BOTTOM = -2.45;
 
 function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // lanza si no hay WebGL
@@ -67,6 +72,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
 
   const world = new THREE.Group(); scene.add(world);        // suelo, rejilla, niebla
   const tokenLayer = new THREE.Group(); scene.add(tokenLayer);
+  const terrainLayer = new THREE.Group(); scene.add(terrainLayer);
   const wallLayer = new THREE.Group(); scene.add(wallLayer);
   const featLayer = new THREE.Group(); scene.add(featLayer);
   const areaLayer = new THREE.Group(); scene.add(areaLayer);
@@ -121,7 +127,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     const { cols, rows } = m;
     // mesa de madera
     const table = new THREE.Mesh(new THREE.BoxGeometry(cols + 6, 0.4, rows + 6), new THREE.MeshBasicMaterial({ color: 0x241309 }));
-    table.position.set(cols / 2, -0.21, rows / 2); world.add(table);
+    table.position.set(cols / 2, m.terrain ? TABLE_Y : -0.21, rows / 2); world.add(table);
     const plane = new THREE.PlaneGeometry(cols, rows); plane.rotateX(-Math.PI / 2); plane.translate(cols / 2, 0, rows / 2);
     ground = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ color: 0x2a2230 }));
     world.add(ground);
@@ -168,6 +174,58 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     fogTex.needsUpdate = true; mark();
   };
 
+  // ---------------------------------------------------------------- terreno editable (materiales y alturas por casilla)
+  const terrTex = new Map<string, THREE.CanvasTexture>();
+  let terrKey = "";
+  let terrainRef: unknown = null, terrainGrid = true, terrainHits: { mesh: THREE.InstancedMesh; cells: number[] }[] = [];
+  const noiseRng = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const shade = (hex: string, k: number) => { const n = parseInt(hex.slice(1), 16); const c = (v: number) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`; };
+  const matTexture = (mt: Material, grid: boolean): THREE.CanvasTexture => {
+    const key = `${mt.id}|${grid}`; const hit = terrTex.get(key); if (hit) return hit;
+    const S = 64, cv = document.createElement("canvas"); cv.width = cv.height = S; const g = cv.getContext("2d")!; const r = noiseRng(mt.id * 977 + 13);
+    g.fillStyle = mt.color; g.fillRect(0, 0, S, S);
+    const speck = (n: number, k0: number, k1: number, sz = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = shade(mt.color, k0 + r() * (k1 - k0)); g.fillRect(r() * S, r() * S, 1 + r() * sz, 1 + r() * sz); } };
+    switch (mt.pattern) {
+      case "noise": speck(160, 0.8, 1.15); break;
+      case "flags": speck(60, 0.9, 1.08); g.strokeStyle = shade(mt.color, 0.62); g.lineWidth = 2; g.strokeRect(1, 1, S - 2, S - 2); g.beginPath(); g.moveTo(S / 2, 1); g.lineTo(S / 2, S / 2); g.moveTo(1, S / 2); g.lineTo(S - 1, S / 2); g.moveTo(S / 4, S / 2); g.lineTo(S / 4, S - 1); g.moveTo(S * 0.75, S / 2); g.lineTo(S * 0.75, S - 1); g.stroke(); break;
+      case "planks": for (let y = 0; y < S; y += 16) { g.fillStyle = shade(mt.color, 0.88 + r() * 0.22); g.fillRect(0, y, S, 15); g.fillStyle = shade(mt.color, 0.55); g.fillRect(0, y + 15, S, 1); } speck(40, 0.8, 1.1, 3); break;
+      case "grass": speck(220, 0.75, 1.3, 2); break;
+      case "water": g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1.5; for (let y = 10; y < S; y += 18) { g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(S / 4, y - 4, S / 2, y); g.quadraticCurveTo((S * 3) / 4, y + 4, S, y); g.stroke(); } break;
+      case "lava": speck(60, 0.9, 1.1); g.strokeStyle = "#ffd060"; g.lineWidth = 2; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(r() * S, r() * S); g.lineTo(r() * S, r() * S); g.stroke(); } break;
+      case "carpet": g.strokeStyle = "#d9b13b"; g.lineWidth = 3; g.strokeRect(5, 5, S - 10, S - 10); g.fillStyle = shade(mt.color, 0.8); g.fillRect(S / 2 - 6, S / 2 - 6, 12, 12); break;
+      case "cobble": for (let i = 0; i < 14; i++) { g.fillStyle = shade(mt.color, 0.8 + r() * 0.4); g.beginPath(); g.ellipse(r() * S, r() * S, 8 + r() * 6, 6 + r() * 5, 0, 0, 7); g.fill(); g.strokeStyle = shade(mt.color, 0.55); g.lineWidth = 1; g.stroke(); } break;
+      case "bricks": for (let y = 0; y < S; y += 16) { const off = (y / 16) % 2 ? 16 : 0; for (let x = -off; x < S; x += 32) { g.fillStyle = shade(mt.color, 0.85 + r() * 0.3); g.fillRect(x + 1, y + 1, 30, 14); } } break;
+      default: break;
+    }
+    if (grid) { g.strokeStyle = mt.id === 0 ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.2)"; g.lineWidth = 2; g.strokeRect(0, 0, S, S); }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.anisotropy = 4;
+    terrTex.set(key, tex); return tex;
+  };
+  const clearTerrain = () => { for (const c of [...terrainLayer.children]) { terrainLayer.remove(c); const im = c as THREE.InstancedMesh; (im.material as THREE.Material).dispose(); im.dispose(); } terrainHits = []; };
+  const buildTerrain = (m: MapDef) => {
+    clearTerrain();
+    if (!m.terrain) { mark(); return; }
+    const { cols, terrain: t } = m;
+    const byMat = new Map<number, number[]>();
+    for (let i = 0; i < t.mat.length; i++) { const a = byMat.get(t.mat[i]) ?? []; a.push(i); byMat.set(t.mat[i], a); }
+    const geo = new THREE.BoxGeometry(1, 1, 1); const dummy = new THREE.Object3D();
+    for (const [id, cells] of byMat) {
+      const mt = matOf(id);
+      const mat = new THREE.MeshLambertMaterial({ map: matTexture(mt, m.showGrid), emissive: mt.glow ? new THREE.Color(0xff5a1a) : new THREE.Color(0x000000), emissiveMap: mt.glow ? matTexture(mt, m.showGrid) : null, emissiveIntensity: mt.glow ? 0.9 : 1 });
+      const im = new THREE.InstancedMesh(geo, mat, cells.length);
+      cells.forEach((ci, k) => {
+        const x = ci % cols, y = (ci - x) / cols;
+        const top = id === 0 ? -0.02 : topY(id, t.h[ci]);
+        const hgt = top - CELL_BOTTOM;
+        dummy.position.set(x + 0.5, CELL_BOTTOM + hgt / 2, y + 0.5); dummy.scale.set(1, hgt, 1); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix);
+      });
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = false;
+      terrainLayer.add(im); terrainHits.push({ mesh: im, cells });
+    }
+    if (fogMesh) fogMesh.position.y = maxTop(t) + 0.04;
+    mark();
+  };
+
   // ---------------------------------------------------------------- muros con volumen (mapas de ejemplo)
   interface WallObj { obj: THREE.Object3D; x0: number; y0: number; x1: number; y1: number } // x0..y1: casillas que lo «ven»
   let wallObjs: WallObj[] = [];
@@ -211,73 +269,127 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   let featHits: THREE.Object3D[] = [];
   let featKey = "";
   const fmats = new Map<string, THREE.Material>();
-  const fl = (color: string) => { let m = fmats.get(color); if (!m) { m = new THREE.MeshLambertMaterial({ color }); fmats.set(color, m); } return m; };
+  /** Los objetos ocultos a los jugadores se ven «en fantasma» para el DM. */
+  let ghost = false;
+  const fl = (color: string) => { const key = color + (ghost ? "|g" : ""); let m = fmats.get(key); if (!m) { m = new THREE.MeshLambertMaterial({ color, transparent: ghost, opacity: ghost ? 0.42 : 1, depthWrite: !ghost }); fmats.set(key, m); } return m; };
   const box = (w: number, h: number, d: number, color: string) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fl(color));
+  const cyl = (rt: number, rb: number, h: number, color: string, seg = 16) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), fl(color));
+  const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number) => { o.position.set(x, y, z); return o; };
 
-  const makeFeature = (f: Feature): FeatObj => {
+  /** Mobiliario y decorado, centrado en (0,0) y de pie sobre y=0; w × h son las casillas que ocupa. */
+  const makeDecor = (f: Feature): THREE.Group => {
+    const g = new THREE.Group(); const w = f.w, d = f.h; const r = Math.min(w, d);
+    switch (f.kind) {
+      case "pillar": { const k = 0.34 * Math.min(1.4, r); g.add(at(cyl(k * 1.35, k * 1.45, 0.16, "#8d8a92", 20), 0, 0.08, 0), at(cyl(k, k, 1.7, "#b9b6bd", 20), 0, 1.0, 0), at(cyl(k * 1.3, k * 1.3, 0.16, "#8d8a92", 20), 0, 1.92, 0)); break; }
+      case "table": { g.add(at(box(w - 0.1, 0.09, d - 0.1, "#8a5a2c"), 0, 0.76, 0)); for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(at(box(0.1, 0.72, 0.1, "#5c3a1c"), sx * (w / 2 - 0.16), 0.36, sz * (d / 2 - 0.16))); break; }
+      case "chair": { g.add(at(box(0.5, 0.07, 0.5, "#8a5a2c"), 0, 0.42, 0), at(box(0.5, 0.55, 0.07, "#6a4220"), 0, 0.72, -0.22)); for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(at(box(0.07, 0.4, 0.07, "#5c3a1c"), sx * 0.2, 0.2, sz * 0.2)); break; }
+      case "barrel": { g.add(at(cyl(0.3, 0.3, 0.78, "#7a4a22"), 0, 0.39, 0)); for (const y of [0.18, 0.6]) g.add(at(cyl(0.315, 0.315, 0.06, "#2f2f35"), 0, y, 0)); break; }
+      case "crate": { const k = 0.78 * Math.min(1.5, r); g.add(at(box(k, k, k, "#9a6a35"), 0, k / 2, 0), at(box(k + 0.02, 0.06, k + 0.02, "#6a4220"), 0, k * 0.5, 0)); break; }
+      case "tree": { const k = Math.min(1.8, 0.8 + r * 0.25); g.add(at(cyl(0.1 * k, 0.16 * k, 1.0 * k, "#5a3d24", 8), 0, 0.5 * k, 0), at(new THREE.Mesh(new THREE.ConeGeometry(0.85 * k, 1.7 * k, 12), fl("#2f7a3a")), 0, 1.6 * k, 0), at(new THREE.Mesh(new THREE.ConeGeometry(0.6 * k, 1.4 * k, 12), fl("#3f9a48")), 0, 2.5 * k, 0)); break; }
+      case "bush": { const m = new THREE.Mesh(new THREE.SphereGeometry(0.42 * Math.min(1.6, r), 14, 10), fl("#3a8a40")); m.scale.y = 0.75; g.add(at(m, 0, 0.3, 0)); break; }
+      case "rock": { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4 * Math.min(1.6, r), 0), fl("#7d7b80")); m.scale.set(1.1, 0.8, 0.95); g.add(at(m, 0, 0.28, 0)); break; }
+      case "bed": { g.add(at(box(w - 0.1, 0.3, d - 0.1, "#6a4220"), 0, 0.2, 0), at(box(w - 0.22, 0.14, d - 0.5, "#c9c2b0"), 0, 0.4, 0.14), at(box(w - 0.3, 0.1, 0.34, "#e8e4d8"), 0, 0.46, -(d / 2 - 0.3)), at(box(w - 0.1, 0.55, 0.08, "#4e3118"), 0, 0.45, -(d / 2 - 0.04))); break; }
+      case "bookshelf": { g.add(at(box(w - 0.08, 1.7, 0.42, "#5c3a1c"), 0, 0.85, 0)); const cols = ["#8b2f2f", "#2f5a8b", "#3a7a3a", "#a98a2a"]; for (let i = 0; i < 4; i++) g.add(at(box(w - 0.3, 0.16, 0.3, cols[i]), 0, 0.3 + i * 0.4, 0.06)); break; }
+      case "statue": { g.add(at(box(0.7, 0.3, 0.7, "#7d7b80"), 0, 0.15, 0), at(cyl(0.2, 0.28, 1.1, "#b5b2ba"), 0, 0.85, 0), at(new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), fl("#b5b2ba")), 0, 1.58, 0)); break; }
+      case "altar": { g.add(at(box(w * 0.85, 0.8, d * 0.6, "#9d9aa2"), 0, 0.4, 0), at(box(w * 0.95, 0.1, d * 0.7, "#8d8a92"), 0, 0.85, 0), at(box(w * 0.6, 0.02, d * 0.5, "#8f1d2a"), 0, 0.91, 0)); break; }
+      case "brazier": { g.add(at(cyl(0.3, 0.12, 0.45, "#3b3b42"), 0, 0.5, 0), at(cyl(0.05, 0.05, 0.3, "#3b3b42"), 0, 0.15, 0), at(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 10), new THREE.MeshBasicMaterial({ color: ghost ? 0x88553a : 0xff8a2a })), 0, 0.95, 0)); break; }
+      case "well": { g.add(at(cyl(0.8 * Math.min(1, r / 2) + 0.1, 0.8 * Math.min(1, r / 2) + 0.1, 0.6, "#8d8a92", 22), 0, 0.3, 0), at(cyl(0.6 * Math.min(1, r / 2) + 0.05, 0.6 * Math.min(1, r / 2) + 0.05, 0.02, "#1f4f8a", 22), 0, 0.62, 0)); break; }
+      case "rug": { g.add(at(box(w - 0.1, 0.03, d - 0.1, "#8f1d2a"), 0, 0.02, 0), at(box(w - 0.4, 0.035, d - 0.4, "#c0a14a"), 0, 0.025, 0)); break; }
+      case "stairs": { // sube hacia el «norte» (y menor); con el giro, hacia donde quieras
+        const n = Math.max(4, Math.round(d * 2)); for (let i = 0; i < n; i++) { const hh = ((i + 1) / n) * 1.0, dz = d / n; g.add(at(box(w - 0.08, hh, dz, i % 2 ? "#8d8a92" : "#9d9aa2"), 0, hh / 2, d / 2 - dz * (i + 0.5))); }
+        break;
+      }
+      default: break;
+    }
+    return g;
+  };
+
+  const makeFeature = (f: Feature, yOff: number): FeatObj => {
     const g = new THREE.Group();
     const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+    const inner = new THREE.Group(); inner.position.set(-cx, 0, -cy); g.add(inner);
+    g.position.set(cx, yOff, cy); g.rotation.y = -((f.rot ?? 0) * Math.PI) / 180;
     let set: (p: number) => void = () => {};
     if (f.kind === "door") {
       const vertical = f.h > f.w, L = Math.max(f.w, f.h);
       const base = new THREE.Group(); base.position.set(vertical ? f.x + 0.5 : f.x, 0, vertical ? f.y : f.y + 0.5); base.rotation.y = vertical ? -Math.PI / 2 : 0;
       for (const x of [0, L]) { const post = box(0.16, 1.45, 0.24, "#3a2412"); post.position.set(x, 0.72, 0); base.add(post); }
       const lintel = box(L + 0.16, 0.14, 0.24, "#3a2412"); lintel.position.set(L / 2, 1.45, 0); base.add(lintel);
-      const swing = new THREE.Group(); base.add(swing);
-      const panel = box(L - 0.12, 1.3, 0.12, "#7b5030"); panel.position.set(L / 2, 0.66, 0); swing.add(panel);
-      for (let i = 1; i < 4; i++) { const plank = box(0.02, 1.3, 0.14, "#4a2d18"); plank.position.set((L * i) / 4, 0.66, 0); swing.add(plank); }
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), fl("#e0b84a")); knob.position.set(L - 0.3, 0.7, 0.1); swing.add(knob);
-      g.add(base);
-      set = (p) => { swing.rotation.y = -Math.PI * 0.46 * p; };
+      const leaf = (len: number, fromRight: boolean) => {
+        const swing = new THREE.Group(); swing.position.x = fromRight ? L : 0; base.add(swing);
+        const dir = fromRight ? -1 : 1;
+        const panel = box(len - 0.1, 1.3, 0.12, "#7b5030"); panel.position.set(dir * len / 2, 0.66, 0); swing.add(panel);
+        for (let i = 1; i < 4; i++) { const plank = box(0.02, 1.3, 0.14, "#4a2d18"); plank.position.set((dir * len * i) / 4, 0.66, 0); swing.add(plank); }
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), fl("#e0b84a")); knob.position.set(dir * (len - 0.3), 0.7, 0.1); swing.add(knob);
+        return swing;
+      };
+      if (f.double && L >= 2) { const a = leaf(L / 2, false), b = leaf(L / 2, true); set = (p) => { a.rotation.y = -Math.PI * 0.46 * p; b.rotation.y = Math.PI * 0.46 * p; }; }
+      else { const a = leaf(L, false); set = (p) => { a.rotation.y = -Math.PI * 0.46 * p; }; }
+      inner.add(base);
     } else if (f.kind === "trapdoor") {
-      const hole = new THREE.Mesh(new THREE.BoxGeometry(f.w - 0.08, 0.02, f.h - 0.08), new THREE.MeshBasicMaterial({ color: 0x050204 })); hole.position.set(cx, 0.012, cy); g.add(hole);
-      const frame = box(f.w, 0.03, f.h, "#3a2412"); frame.position.set(cx, 0.015, cy); g.add(frame); hole.position.y = 0.032;
-      const pivot = new THREE.Group(); pivot.position.set(f.x + 0.02, 0.06, cy); g.add(pivot);
+      const hole = new THREE.Mesh(new THREE.BoxGeometry(f.w - 0.08, 0.02, f.h - 0.08), new THREE.MeshBasicMaterial({ color: 0x050204 })); hole.position.set(cx, 0.012, cy); inner.add(hole);
+      const frame = box(f.w, 0.03, f.h, "#3a2412"); frame.position.set(cx, 0.015, cy); inner.add(frame); hole.position.y = 0.032;
+      const pivot = new THREE.Group(); pivot.position.set(f.x + 0.02, 0.06, cy); inner.add(pivot);
       const panel = box(f.w - 0.1, 0.08, f.h - 0.1, "#7b5030"); panel.position.set((f.w - 0.1) / 2 + 0.02, 0, 0); pivot.add(panel);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 8, 16), fl("#d9b13b")); ring.rotation.x = Math.PI / 2; ring.position.set(f.w * 0.72, 0.06, 0); pivot.add(ring);
       set = (p) => { pivot.rotation.z = Math.PI * 0.56 * p; };
     } else if (f.kind === "chest") {
       const w = 0.82 * f.w, d = 0.56 * f.h;
-      const body = box(w, 0.36, d, "#7a4a22"); body.position.set(cx, 0.18, cy); g.add(body);
-      const band = box(w + 0.02, 0.37, 0.08, "#d9b13b"); band.position.set(cx, 0.18, cy); g.add(band);
-      const gold = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.02, d - 0.12), new THREE.MeshBasicMaterial({ color: 0xffd45a })); gold.position.set(cx, 0.37, cy); g.add(gold);
-      const pivot = new THREE.Group(); pivot.position.set(cx, 0.36, cy - d / 2); g.add(pivot);
+      const body = box(w, 0.36, d, "#7a4a22"); body.position.set(cx, 0.18, cy); inner.add(body);
+      const band = box(w + 0.02, 0.37, 0.08, "#d9b13b"); band.position.set(cx, 0.18, cy); inner.add(band);
+      const gold = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.02, d - 0.12), new THREE.MeshBasicMaterial({ color: 0xffd45a })); gold.position.set(cx, 0.37, cy); inner.add(gold);
+      const pivot = new THREE.Group(); pivot.position.set(cx, 0.36, cy - d / 2); inner.add(pivot);
       const lid = box(w + 0.02, 0.18, d + 0.02, "#8a5a2c"); lid.position.set(0, 0.09, d / 2); pivot.add(lid);
       const lock = box(0.1, 0.12, 0.04, "#e0b84a"); lock.position.set(0, 0.05, d + 0.02); pivot.add(lock);
       set = (p) => { pivot.rotation.x = -Math.PI * 0.62 * p; };
-    } else { // gate: reja que sube
+    } else if (f.kind === "gate") { // reja que sube
       const vertical = f.h > f.w, L = Math.max(f.w, f.h);
       const grid = new THREE.Group(); grid.position.set(cx, 0, cy); grid.rotation.y = vertical ? -Math.PI / 2 : 0;
       const n = Math.max(3, Math.round(L / 0.22));
       for (let i = 0; i <= n; i++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 8), fl("#4d4d55")); bar.position.set(-L / 2 + (L * i) / n, 0.65, 0); grid.add(bar); }
       for (const y of [0.3, 1.0]) { const cross = box(L, 0.05, 0.06, "#3b3b42"); cross.position.set(0, y, 0); grid.add(cross); }
-      g.add(grid);
+      inner.add(grid);
       set = (p) => { grid.position.y = 1.25 * p; };
+    } else { // mobiliario y decorado
+      const d = makeDecor(f); d.position.set(cx, 0, cy); inner.add(d);
     }
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(f.w, 1.3, f.h), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-    hit.position.set(cx, 0.65, cy); hit.userData.featureId = f.id; g.add(hit); featHits.push(hit);
-    return { f, group: g, p: 0, target: 0, set, b: { x0: f.x - 1, y0: f.y - 1, x1: f.x + f.w + 1, y1: f.y + f.h + 1 } };
+    const clickable = isOpenable(f.kind) || (f.kind === "stairs" && !!f.link);
+    const tall = f.kind === "tree" ? 2.6 : f.kind === "pillar" || f.kind === "statue" || f.kind === "bookshelf" ? 1.8 : 1.3;
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(f.w, tall, f.h), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    hit.position.set(cx, tall / 2, cy); hit.userData.featureId = f.id; hit.userData.clickable = clickable; inner.add(hit); featHits.push(hit);
+    const turn = Math.abs(Math.sin(((f.rot ?? 0) * Math.PI) / 180)) > 0.2 ? Math.max(f.w, f.h) : 0;
+    return { f, group: g, p: 0, target: 0, set, b: { x0: f.x - 1 - turn / 2, y0: f.y - 1 - turn / 2, x1: f.x + f.w + 1 + turn / 2, y1: f.y + f.h + 1 + turn / 2 } };
   };
 
   let fdrag: { id: string; dx: number; dy: number; x: number; y: number } | null = null;
-  const buildFeatures = (m: MapDef, selectedId: string | null) => {
+  const buildFeatures = (m: MapDef, selectedId: string | null, hideHidden: boolean) => {
     clearGroup(featLayer); featObjs = []; featHits = []; fmats.forEach((x) => x.dispose()); fmats.clear(); featSeen = null;
     const open = new Set(m.open ?? []);
     for (const f0 of mapFeatures(m)) {
+      if (f0.hidden && hideHidden) continue;
       const f = fdrag && fdrag.id === f0.id ? { ...f0, x: fdrag.x, y: fdrag.y } : f0; // mientras se arrastra, sigue al puntero
-      const o = makeFeature(f); o.target = o.p = open.has(f.id) ? 1 : 0; o.set(o.p);
+      ghost = !!f.hidden;
+      const o = makeFeature(f, groundY(m.terrain, m.cols, m.rows, f.x + f.w / 2, f.y + f.h / 2)); o.target = o.p = open.has(f.id) ? 1 : 0; o.set(o.p);
+      ghost = false;
       if (f.id === selectedId) { // marco dorado alrededor del objeto seleccionado
-        const pts = [[f.x - 0.06, f.y - 0.06], [f.x + f.w + 0.06, f.y - 0.06], [f.x + f.w + 0.06, f.y + f.h + 0.06], [f.x - 0.06, f.y + f.h + 0.06], [f.x - 0.06, f.y - 0.06]].map(([x, y]) => new THREE.Vector3(x, 0.05, y));
-        o.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffe27a })));
+        const y0 = groundY(m.terrain, m.cols, m.rows, f.x + f.w / 2, f.y + f.h / 2) + 0.05;
+        const pts = [[f.x - 0.06, f.y - 0.06], [f.x + f.w + 0.06, f.y - 0.06], [f.x + f.w + 0.06, f.y + f.h + 0.06], [f.x - 0.06, f.y + f.h + 0.06], [f.x - 0.06, f.y - 0.06]].map(([x, y]) => new THREE.Vector3(x, y0, y));
+        const frame = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffe27a }));
+        featLayer.add(frame);
       }
       featLayer.add(o.group); featObjs.push(o);
     }
     mark();
   };
+  /** Firma barata del terreno: la altura de las casillas bajo los objetos importa, así que cambiarla los recoloca. */
+  let tSigRef: unknown = null, tSigVal = "";
+  const featTerrainSig = (t: Terrain) => { if (tSigRef !== t) { tSigRef = t; tSigVal = String(++tSigCount); } return tSigVal; };
+  let tSigCount = 0;
   const refreshFeatures = (p: Map3DProps) => {
-    const fk = JSON.stringify([p.map.id, p.map.sample ?? "", p.map.features ?? [], fdrag, p.selectedFeatureId, p.map.cols, p.map.rows]);
+    const hideHidden = p.presenting || p.playerView;
+    const fk = JSON.stringify([p.map.id, p.map.sample ?? "", p.map.features ?? [], fdrag, p.selectedFeatureId, p.map.cols, p.map.rows, hideHidden]) + (p.map.terrain ? featTerrainSig(p.map.terrain) : "");
     if (fk === featKey) return;
-    featKey = fk; buildFeatures(p.map, p.selectedFeatureId); wallFog = null;
+    featKey = fk; buildFeatures(p.map, p.selectedFeatureId, hideHidden); wallFog = null;
   };
   const updateFeatureTargets = (m: MapDef) => { const open = new Set(m.open ?? []); for (const o of featObjs) o.target = open.has(o.f.id) ? 1 : 0; };
   let featSeen: { revealed: unknown; opaque: boolean; fog: boolean } | null = null;
@@ -341,7 +453,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       const fogOpaque = (p.presenting || p.playerView) && m.fogEnabled;
       o.group.visible = !(fogOpaque && hiddenByFog && c.kind === "enemy");
       const pos = drag?.id === t.id ? drag : t;
-      o.group.position.set(pos.x * m.cols, 0, pos.y * m.rows);
+      o.group.position.set(pos.x * m.cols, groundY(m.terrain, m.cols, m.rows, pos.x * m.cols, pos.y * m.rows), pos.y * m.rows);
       const art: TokenArt = { name: c.name, kind: c.kind, hp: c.hp, maxHp: c.maxHp, tempHp: c.tempHp, revealed: c.revealed, showHp: !(p.hideEnemyHp && c.kind === "enemy"), imageKey: c.imageKey ?? null };
       const wantKey = c.revealed ? (c.imageKey ?? null) : null;
       if (o.portraitKey !== wantKey) {
@@ -437,7 +549,15 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
   };
-  const groundPoint = (e: { clientX: number; clientY: number }) => { setRay(e); return ray.ray.intersectPlane(plane, tmp) ? tmp.clone() : null; };
+  const groundPoint = (e: { clientX: number; clientY: number }) => {
+    setRay(e);
+    if (terrainHits.length) { // con relieve, el suelo es lo que se ve: se apunta a la casilla tocada (también en la pared lateral de una tarima)
+      const hits = ray.intersectObjects(terrainHits.map((h) => h.mesh), false).filter((h) => h.object.visible);
+      const h0 = hits[0];
+      if (h0 && h0.face) { const p = h0.point.clone(); p.addScaledVector(h0.face.normal, -0.02); p.y = 0; return p; }
+    }
+    return ray.ray.intersectPlane(plane, tmp) ? tmp.clone() : null;
+  };
   const pickToken = (e: { clientX: number; clientY: number }): string | null => {
     setRay(e);
     const hit = ray.intersectObjects(hitTargets, false).find((h) => h.object.visible && h.object.parent?.visible);
@@ -448,7 +568,8 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     return p.snap ? snapToCell(f.x, f.y, p.map) : f;
   };
 
-  type Gesture = { kind: "token" | "measure" | "paint" | "area" | "feature" | "fdrag" };
+  type Gesture = { kind: "token" | "measure" | "paint" | "area" | "feature" | "fdrag" | "terrain" };
+  let lastTerr = { cx: 0, cy: 0 };
   let featPress: { id: string; x: number; y: number; moved: boolean } | null = null;
   let gesture: Gesture | null = null;
   let lastPaint = "";
@@ -461,6 +582,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     if (gesture.kind === "token" && drag) { const f = snapFrac(g.x, g.z, p); drag.x = f.x; drag.y = f.y; updateTokens(p); }
     else if (gesture.kind === "measure" && ruler) { const f = toFraction(g.x, g.z, p.map); ruler = { a: ruler.a, b: cellAt(p.map, f.x, f.y) }; drawRuler(p); }
     else if (gesture.kind === "paint") paintAt(g, p);
+    else if (gesture.kind === "terrain") { const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); if (c.cx !== lastTerr.cx || c.cy !== lastTerr.cy) { lastTerr = c; p.onTerrain("move", c.cx, c.cy); } }
     else if (gesture.kind === "area" && tdrag) {
       const f = snapFrac(g.x + tdrag.dx, g.z + tdrag.dy, p); tdrag = { ...tdrag, x: f.x, y: f.y }; updateTemplates(p);
     }
@@ -475,6 +597,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     if (gesture?.kind === "token" && drag) { p.onMove(drag.id, drag.x, drag.y); drag = null; updateTokens(p); }
     if (gesture?.kind === "fdrag" && fdrag) { const d = fdrag; fdrag = null; p.onUpdateFeature(d.id, { x: d.x, y: d.y }); featKey = ""; refreshFeatures({ ...p, map: { ...p.map, features: p.map.features?.map((f) => (f.id === d.id ? { ...f, x: d.x, y: d.y } : f)) } }); }
     if (gesture?.kind === "area" && tdrag) { p.onUpdateTemplate(tdrag.id, { x: tdrag.x, y: tdrag.y }); tdrag = null; areaKey = ""; updateTemplates(p); }
+    if (gesture?.kind === "terrain") p.onTerrain("up", lastTerr.cx, lastTerr.cy);
     gesture = null; lastPaint = "";
   };
   const onUpWin = (e: PointerEvent) => {
@@ -490,7 +613,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     if (p.tool === "move") {
       const id = pickToken(e);
       if (!id) { // sin ficha: ¿un objeto que se abre? Si no, gira la cámara
-        setRay(e); const hit = ray.intersectObjects(featHits, false).find((h) => h.object.parent?.visible);
+        setRay(e); const hit = ray.intersectObjects(featHits, false).find((h) => h.object.userData.clickable && h.object.parent?.visible && h.object.parent.parent?.visible);
         if (hit) { featPress = { id: hit.object.userData.featureId as string, x: e.clientX, y: e.clientY, moved: false }; begin({ kind: "feature" }); }
         return;
       }
@@ -502,6 +625,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); ruler = { a: c, b: c }; drawRuler(p); begin({ kind: "measure" }); return;
     }
     if (p.tool === "reveal" || p.tool === "hide") { begin({ kind: "paint" }); paintAt(g, p); return; }
+    if (p.tool === "terrain") { const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); lastTerr = c; begin({ kind: "terrain" }); p.onTerrain("down", c.cx, c.cy); return; }
     if (p.tool === "feature") {
       setRay(e); const customIds = new Set((p.map.features ?? []).map((f) => f.id));
       const hit = ray.intersectObjects(featHits, false).map((h) => h.object.userData.featureId as string).find((id) => customIds.has(id));
@@ -571,8 +695,11 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       const p = getProps(); const m = p.map;
       const key = `${m.id}|${m.imageKey ?? ""}|${m.cols}|${m.rows}|${m.showGrid}`;
       if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; wallKey = ""; featKey = ""; fdrag = null; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
-      if (gridLines) gridLines.visible = m.showGrid;
-      renderer.domElement.style.cursor = p.tool === "move" ? "grab" : p.tool === "measure" ? "copy" : p.tool === "area" || p.tool === "feature" ? "cell" : "crosshair";
+      if (m.terrain !== terrainRef || m.showGrid !== terrainGrid || mapKey !== terrKey) { terrainRef = m.terrain; terrainGrid = m.showGrid; terrKey = mapKey; buildTerrain(m); }
+      if (ground) ground.visible = !m.terrain;
+      if (gridLines) gridLines.visible = m.showGrid && !m.terrain;
+      if (fogMesh && !m.terrain) fogMesh.position.y = 0;
+      renderer.domElement.style.cursor = p.tool === "move" ? "grab" : p.tool === "measure" ? "copy" : p.tool === "area" || p.tool === "feature" || p.tool === "terrain" ? "cell" : "crosshair";
       const wk = `${m.id}|${m.sample ?? ""}|${p.walls}|${m.cols}|${m.rows}`;
       if (wk !== wallKey) { wallKey = wk; buildWalls(m, p.walls); }
       refreshFeatures(p);
