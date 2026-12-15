@@ -1,20 +1,37 @@
 import { useEffect, useRef, useState } from "react";
 import { useBattle } from "../state/store";
+import { tokenize } from "../state/dice";
+import { useRolls } from "../state/rolls";
 import { MAX_SECTIONS, MAX_TEXT, MAX_TITLE, cleanSheet, type Section } from "../state/sheet";
 import { Icon } from "./Icon";
 
 /** Ataques, rasgos, reacciones… de un combatiente, como secciones plegables. Es texto plano, nunca HTML. */
-export function SheetView({ sheet, open = false }: { sheet?: Section[]; open?: boolean }) {
+export function SheetView({ sheet, open = false, who = "" }: { sheet?: Section[]; open?: boolean; who?: string }) {
   if (!sheet?.length) return null;
   return (
     <div className="sheet">
       {sheet.map((s, i) => (
         <details key={i} open={open || (/acciones|ataques/i.test(s.t) && i < 2)}>
           <summary>{s.t}</summary>
-          <p>{s.x}</p>
+          <DiceText text={s.x} who={who} />
         </details>
       ))}
     </div>
+  );
+}
+
+/** Texto con las tiradas («+5», «2d8+4») convertidas en botones que tiran el dado. */
+export function DiceText({ text, who }: { text: string; who: string }) {
+  const roll = useRolls((s) => s.roll);
+  return (
+    <p>
+      {tokenize(text).map((seg, i) => seg.roll ? (
+        <button key={i} className={`dice-btn ${seg.roll.kind}`} onClick={() => roll(who, seg.roll!)}
+          title={seg.roll.kind === "attack" ? "Tirar el ataque (d20)" : "Tirar el daño"}>
+          <Icon n="d20" size={13} /> {seg.text.trim()}
+        </button>
+      ) : <span key={i}>{seg.text}</span>)}
+    </p>
   );
 }
 
@@ -77,7 +94,7 @@ export function SheetDialog({ id, onClose, edit = false }: { id: string; onClose
           </>
         ) : (
           <>
-            <SheetView sheet={c.sheet} open />
+            <SheetView sheet={c.sheet} open who={c.name} />
             <div className="dialog-actions"><button className="btn" onClick={() => { setDraft((c.sheet ?? []).map((s) => ({ ...s }))); setEditing(true); }}><Icon n="edit" size={16} /> Editar ficha</button></div>
           </>
         )}

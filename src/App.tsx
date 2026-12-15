@@ -16,6 +16,7 @@ import { WebDialog } from "./components/WebDialog";
 import { EncounterDialog } from "./components/EncounterDialog";
 import { PlayersControl } from "./components/PlayersControl";
 import { Icon } from "./components/Icon";
+import { RollTray } from "./components/RollTray";
 import { MenuBar } from "./components/MenuBar";
 import { SettingsDialog } from "./components/SettingsDialog";
 
@@ -108,6 +109,7 @@ export function App() {
       {presentingNow && <div className="present-nav"><SceneNav compact /></div>}
       {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}><Icon n="close" /> Salir de la presentación</button>}
       {mapOnlyNow && <button className="btn map-only-exit" onClick={() => setMapOnly(false)}><Icon n="close" /> Salir de «Solo mapa»</button>}
+      {!presentingNow && <RollTray />}
       <PwaToasts />
     </div>
   );

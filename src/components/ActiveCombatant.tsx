@@ -33,7 +33,7 @@ export function ActiveCombatant() {
         <span>Iniciativa <strong className="num">{c.initiative}</strong></span>
       </div>
       <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
-      <SheetView sheet={c.sheet} />
+      <SheetView sheet={c.sheet} who={c.name} />
       <button className="btn-link" onClick={() => setSheetOpen(true)}><Icon n="edit" size={14} /> {c.sheet?.length ? "Editar ataques y rasgos" : "Añadir ataques y rasgos"}</button>
       {sheetOpen && <SheetDialog id={c.id} edit onClose={() => setSheetOpen(false)} />}
 

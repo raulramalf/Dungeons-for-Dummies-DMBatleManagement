@@ -650,3 +650,20 @@ body { font-size: .9375rem; letter-spacing: 0; }
 .sheet-sec { display: grid; gap: .3rem; padding: .5rem; border: 1px solid var(--c-superficie-3); border-radius: 8px; }
 .sheet-sec-head { display: flex; gap: .3rem; align-items: center; }
 .sheet-sec textarea { resize: vertical; font: inherit; }
+
+/* Dados */
+.dice-btn { display: inline-flex; align-items: center; gap: .25rem; margin: 0 .1rem; padding: .05rem .45rem; min-height: 1.7rem; border: 1px solid var(--c-superficie-3); border-radius: 999px; background: var(--c-superficie-3); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.dice-btn.attack { border-color: var(--c-oro); }
+.dice-btn.damage { border-color: #c0392b; }
+.dice-btn:hover { background: var(--c-oro); color: #fff; }
+.roll-tray { position: fixed; z-index: 55; left: max(.8rem, env(safe-area-inset-left)); bottom: max(.8rem, env(safe-area-inset-bottom)); width: min(20rem, 92vw); display: grid; gap: .5rem; padding: .6rem .8rem; background: var(--c-superficie, #1c1c20); border: 1px solid var(--c-oro); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.5); }
+.roll-tray.min { width: auto; }
+.roll-tray header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.roll-mini { font-size: 1.2rem; font-weight: 700; }
+.roll-big { display: grid; gap: .1rem; text-align: center; }
+.roll-big > span.num { font-size: 3rem; font-weight: 800; line-height: 1; }
+.roll-big.nat20 > span.num { color: #4cd07d; }
+.roll-big.nat1 > span.num { color: #e0524a; }
+.roll-big small { opacity: .75; }
+.roll-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; max-height: 9rem; overflow: auto; }
+.roll-hist li { display: flex; gap: .5rem; align-items: baseline; opacity: .8; }
