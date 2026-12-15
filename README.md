@@ -287,3 +287,7 @@ Al pulsar el icono de un combatiente (su avatar en la lista de iniciativa, o su 
 - **Iluminación:** luz de hemisferio (cielo cálido, suelo frío) más una luz ambiente corta, para que las caras verticales se lean más oscuras que las de arriba.
 - **Calidad:** el relieve y las sombras de contacto están en Alta y Media y se apagan en Baja.
 
+## Pulido visual
+
+`src/styles/polish.css` es una capa que va después de `app.css` y solo refina: barra superior fija y translúcida, tarjetas separadas por tono y sombra en vez de bordes, tres jerarquías de botón, pestañas con subrayado animado, turno activo con brillo suave, diálogos y menús con entrada animada, y una guía de tres pasos en la pantalla de bienvenida. Respeta `prefers-reduced-motion`.
+

@@ -270,6 +270,11 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               <button className="empty-card" onClick={() => setSamples(true)}><span aria-hidden><Icon n="map" size={30} /></span><strong>Mapa de ejemplo</strong><small>Cuatro mapas listos para jugar en un toque</small></button>
               <button className="empty-card" onClick={() => fileRef.current?.click()}><span aria-hidden><Icon n="image" size={30} /></span><strong>Subir una imagen</strong><small>Tu propio mapa ya dibujado (PNG, JPG…)</small></button>
             </div>
+            <ol className="first-steps" aria-label="Primeros pasos">
+              <li><strong>Crea o elige un mapa</strong><span>Con tamaño libre, suelos, muros y objetos.</span></li>
+              <li><strong>Añade combatientes</strong><span>En «Iniciativa»: a mano o importados de la web.</span></li>
+              <li><strong>Empieza el combate</strong><span>Pulsa una ficha para daño, curación y condiciones.</span></li>
+            </ol>
           </div>
         )
       ) : (
