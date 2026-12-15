@@ -19,6 +19,8 @@ import { Icon } from "./components/Icon";
 import { RollTray } from "./components/RollTray";
 import { MenuBar } from "./components/MenuBar";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { QuickBar } from "./components/QuickBar";
+import { ShortcutsDialog, useShortcuts } from "./components/Shortcuts";
 
 export function App() {
   const { round, started, modules, maps, activeMapId, past, nextTurn, prevTurn, undo } = useBattle();
@@ -60,6 +62,8 @@ export function App() {
   const [showWeb, setShowWeb] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showEnc, setShowEnc] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  useShortcuts({ enabled: !presentingNow, help: () => setShowHelp(true), palette: () => {} });
   // Altura real de la barra superior (con el menú puede ocupar 2-3 filas): el panel lateral la descuenta para no desbordar.
   useEffect(() => {
     const bar = document.querySelector<HTMLElement>(".topbar");
@@ -95,7 +99,7 @@ export function App() {
       </header>}
 
       <main className={`workspace${showSide && mapVisible ? "" : " single"}${cinematic ? " cine" : ""}`}>
-        {mapVisible && <section className="card col-map"><MapPanel presenting={presentingNow} /></section>}
+        {mapVisible && <section className="card col-map"><MapPanel presenting={presentingNow} />{!presentingNow && <QuickBar />}</section>}
         {showSide && (
           <aside className="side">
             {modules.active && <section className="card"><ActiveCombatant /></section>}
@@ -116,6 +120,7 @@ export function App() {
       {showWeb && <WebDialog onClose={() => setShowWeb(false)} />}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       {showEnc && <EncounterDialog onClose={() => setShowEnc(false)} />}
+      {showHelp && <ShortcutsDialog onClose={() => setShowHelp(false)} />}
       {presentingNow && <div className="present-nav"><SceneNav compact /></div>}
       {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}><Icon n="close" /> Salir de la presentación</button>}
       {mapOnlyNow && <button className="btn map-only-exit" onClick={() => setMapOnly(false)}><Icon n="close" /> Salir de «Solo mapa»</button>}

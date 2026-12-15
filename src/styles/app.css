@@ -695,3 +695,34 @@ body { font-size: .9375rem; letter-spacing: 0; }
 .init-row.picked { box-shadow: inset 0 0 0 2px var(--c-acento, var(--c-oro)); }
 .token.picked { box-shadow: 0 0 0 3px #fff, 0 0 12px 3px rgba(255,255,255,.45); z-index: 4; }
 .back-turn { display: inline-flex; align-items: center; gap: .3rem; margin: .1rem 0 .4rem; }
+
+/* ---- Barra de acciones rápidas sobre el mapa ---- */
+.col-map { position: relative; }
+.quickbar {
+  position: absolute; left: 50%; bottom: .9rem; transform: translateX(-50%); z-index: 20;
+  display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 1.2rem);
+  padding: .45rem .6rem; border-radius: 14px; background: rgba(20,21,27,.94); backdrop-filter: blur(6px);
+  border: 1px solid var(--c-superficie-3); box-shadow: 0 10px 30px rgba(0,0,0,.5);
+  animation: qb-in .16s ease-out;
+}
+@keyframes qb-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+.qb-avatar { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: .75rem; font-weight: 700; background: var(--c-superficie-2); flex: none; border: 2px solid var(--c-superficie-3); }
+.qb-avatar.kind-enemy { border-color: var(--c-rojo-claro); } .qb-avatar.kind-player { border-color: var(--c-verde-claro); } .qb-avatar.kind-ally { border-color: var(--c-arcano-claro); }
+.qb-avatar .portrait-img, .qb-avatar .portrait-text { width: 100%; height: 100%; object-fit: cover; display: grid; place-items: center; }
+.qb-id { display: grid; gap: .2rem; min-width: 7rem; max-width: 12rem; }
+.qb-id strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qb-amount { display: flex; align-items: center; gap: .25rem; }
+.qb-amount .num { width: 3.2rem; height: 2.1rem; text-align: center; }
+.qb-conds { position: relative; }
+.qb-pop { position: absolute; bottom: calc(100% + .5rem); right: 0; width: 17rem; display: flex; flex-wrap: wrap; gap: .3rem; padding: .5rem; border-radius: 12px; background: #16171d; border: 1px solid var(--c-superficie-3); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.chip.on { background: var(--c-oro); color: #fff; border-color: transparent; }
+.qb-pop .chip { padding: .2rem .5rem; font-size: .8rem; min-height: 0; }
+.quickbar { row-gap: .35rem; }
+
+/* ---- Atajos de teclado ---- */
+.shortcuts-dialog { width: min(34rem, 94vw); }
+.shortcut-list { display: grid; gap: .1rem; margin: 0; }
+.shortcut-list > div { display: grid; grid-template-columns: 9rem 1fr; gap: .8rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid var(--c-superficie-3); }
+.shortcut-list dt { display: flex; gap: .25rem; align-items: center; flex-wrap: wrap; } .shortcut-list dd { margin: 0; color: var(--t-secundario); }
+kbd { font: inherit; font-size: .8rem; padding: .1rem .45rem; border-radius: 6px; border: 1px solid var(--c-superficie-3); border-bottom-width: 2px; background: var(--c-superficie-2); }
+
