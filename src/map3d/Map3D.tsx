@@ -90,7 +90,8 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const wallLayer = new THREE.Group(); scene.add(wallLayer);
   const featLayer = new THREE.Group(); scene.add(featLayer);
   const areaLayer = new THREE.Group(); scene.add(areaLayer);
-  scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+  // Hemisferio (cielo cálido, suelo frío) + una luz ambiente corta: las caras verticales quedan algo más oscuras que las de arriba y se lee el volumen.
+  scene.add(new THREE.HemisphereLight(0xfff4e2, 0x7a86a8, 0.95), new THREE.AmbientLight(0xffffff, 0.55));
   const sun = new THREE.DirectionalLight(0xfff1d6, 1.9); sun.position.set(-0.6, 1.2, 0.9); scene.add(sun, sun.target);
   sun.castShadow = true; sun.shadow.mapSize.set(P.shadowSize, P.shadowSize); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
   /** Encaja la cámara de sombras en el mapa: así la resolución no se desperdicia fuera del tablero. */
@@ -107,6 +108,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     renderer.shadowMap.enabled = P.shadows; renderer.shadowMap.type = P.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     if (prev.shadowSize !== P.shadowSize) { sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.mapSize.set(P.shadowSize, P.shadowSize); }
     scene.traverse((o) => { const mt = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; (Array.isArray(mt) ? mt : mt ? [mt] : []).forEach((x) => { x.needsUpdate = true; }); });
+    if (prev.relief !== P.relief) { terrKey = ""; scheduleUpdate(); }
     if (prev.lights !== P.lights) { featKey = ""; scheduleUpdate(); } // las luces puntuales se crean al construir los objetos
     mark();
   };
@@ -219,6 +221,28 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   let terrainRef: unknown = null, terrainGrid = true, terrainHits: { mesh: THREE.InstancedMesh; cells: number[] }[] = [];
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const toTexture = (cv: HTMLCanvasElement): THREE.CanvasTexture => { const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso; return tex; };
+  /** Mapa de relieve sacado de la propia textura: lo claro sube, lo oscuro (juntas, grietas) baja. */
+  const bumpOf = (cv: HTMLCanvasElement, strength: number): THREE.CanvasTexture => {
+    const S = cv.width, out = document.createElement("canvas"); out.width = out.height = S;
+    const g = out.getContext("2d")!, src = cv.getContext("2d")!.getImageData(0, 0, S, S), d = src.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255, v = Math.max(0, Math.min(255, Math.round(128 + (l - 0.5) * 255 * strength)));
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+    g.putImageData(src, 0, 0);
+    const tex = new THREE.CanvasTexture(out); tex.anisotropy = maxAniso; return tex;
+  };
+  const bumpTex = new Map<string, THREE.CanvasTexture>();
+  /** Fuerza del relieve por material: la roca y el adoquín marcan mucho, el agua y el vacío nada. */
+  const bumpStrength = (mt: Material): number => mt.id === 0 || mt.glow || mt.pattern === "water" || mt.pattern === "lava" || mt.pattern === "none" ? 0 : mt.pattern === "rock" || mt.pattern === "cobble" || mt.pattern === "flags" ? 1.5 : mt.pattern === "grass" ? 0.7 : 1;
+  const sideBump = (mt: Material, tex: THREE.CanvasTexture): THREE.CanvasTexture | null => {
+    const k = bumpStrength(mt); if (!P.relief || !k) return null;
+    const key = `${mt.id}|side`; let b = bumpTex.get(key); if (!b) { b = bumpOf(tex.image as HTMLCanvasElement, k); b.wrapS = THREE.RepeatWrapping; bumpTex.set(key, b); } return b;
+  };
+  const topBump = (mt: Material, tex: THREE.CanvasTexture, key0: string): THREE.CanvasTexture | null => {
+    const k = bumpStrength(mt); if (!P.relief || !k) return null;
+    let b = bumpTex.get(key0); if (!b) { b = bumpOf(tex.image as HTMLCanvasElement, k); bumpTex.set(key0, b); } return b;
+  };
   /** Cara superior: una de las variantes del dibujo del material. Los muros llevan una cornisa de losas. */
   const matTexture = (mt: Material, grid: boolean, variant = 0): THREE.CanvasTexture => {
     const key = `${mt.id}|${grid}|${variant}`; const hit = terrTex.get(key); if (hit) return hit;
@@ -234,7 +258,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     paintSide(cv.getContext("2d")!, mt, S);
     const tex = toTexture(cv); tex.wrapS = THREE.RepeatWrapping; terrTex.set(key, tex); return tex;
   };
-  const clearTerrain = () => { for (const c of [...terrainLayer.children]) { terrainLayer.remove(c); const im = c as THREE.InstancedMesh; (Array.isArray(im.material) ? im.material : [im.material]).forEach((x) => x.dispose()); im.dispose(); } terrainHits = []; };
+  const clearTerrain = () => { for (const c of [...terrainLayer.children]) { terrainLayer.remove(c); const im = c as THREE.InstancedMesh; (Array.isArray(im.material) ? im.material : [im.material]).forEach((x) => x.dispose()); im.geometry.dispose(); im.dispose?.(); } terrainHits = []; };
   const buildTerrain = (m: MapDef) => {
     clearTerrain();
     if (!m.terrain) { mark(); return; }
@@ -249,8 +273,9 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     for (const { id, v, cells } of buckets.values()) {
       const mt = matOf(id);
       const top = matTexture(mt, m.showGrid, v);
-      const opts = (map: THREE.Texture) => new THREE.MeshLambertMaterial({ map, emissive: mt.glow ? new THREE.Color(0xff5a1a) : new THREE.Color(0x000000), emissiveMap: mt.glow ? map : null, emissiveIntensity: mt.glow ? 0.9 : 1 });
-      const sideMat = id === 0 ? opts(top) : opts(sideTexture(mt)), topMat = opts(top);
+      const opts = (map: THREE.Texture, bump: THREE.Texture | null) => new THREE.MeshLambertMaterial({ map, bumpMap: bump, bumpScale: bump ? 1.6 : 0, emissive: mt.glow ? new THREE.Color(0xff5a1a) : new THREE.Color(0x000000), emissiveMap: mt.glow ? map : null, emissiveIntensity: mt.glow ? 0.9 : 1 });
+      const sideT = id === 0 ? top : sideTexture(mt);
+      const sideMat = opts(sideT, id === 0 ? null : sideBump(mt, sideT)), topMat = opts(top, topBump(mt, top, `${mt.id}|${m.showGrid}|${v}`));
       const im = new THREE.InstancedMesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat], cells.length);
       cells.forEach((ci, k) => {
         const x = ci % cols, y = (ci - x) / cols;
@@ -263,8 +288,40 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       im.castShadow = id !== 0; im.receiveShadow = true;
       terrainLayer.add(im); terrainHits.push({ mesh: im, cells });
     }
+    if (P.relief) addContactShadows(m);
     if (fogMesh) fogMesh.position.y = maxTop(t) + 0.04;
     mark();
+  };
+  /** Sombras de contacto: una franja oscura en el suelo al pie de cada muro, escalón o borde más alto que la casilla. */
+  const addContactShadows = (m: MapDef) => {
+    const t = m.terrain; if (!t) return;
+    const { cols, rows } = m, pos: number[] = [], col: number[] = [], index: number[] = [];
+    const top = (i: number) => (t.mat[i] === 0 ? -1 : topY(t.mat[i], t.h[i]));
+    const W = 0.34, A = 0.55;
+    const quad = (ax: number, az: number, bx: number, bz: number, nx: number, nz: number, y: number, a: number) => {
+      const v = pos.length / 3;
+      pos.push(ax, y, az, bx, y, bz, bx + nx * W, y, bz + nz * W, ax + nx * W, y, az + nz * W);
+      col.push(0.02, 0.02, 0.03, a, 0.02, 0.02, 0.03, a, 0.02, 0.02, 0.03, 0, 0.02, 0.02, 0.03, 0);
+      index.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    };
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const i = y * cols + x, ty = top(i); if (ty < 0) continue;
+      const lift = ty + 0.004;
+      // vecino más alto que esta casilla: el pie de esa pared proyecta sombra hacia dentro
+      const nb = (nx: number, ny: number) => (nx < 0 || ny < 0 || nx >= cols || ny >= rows ? -1 : top(ny * cols + nx));
+      const dh = (n: number) => (n > ty + 0.2 ? Math.min(1, (n - ty) / 1.2) : 0);
+      let k;
+      if ((k = dh(nb(x - 1, y)))) quad(x, y, x, y + 1, 1, 0, lift, A * k);
+      if ((k = dh(nb(x + 1, y)))) quad(x + 1, y, x + 1, y + 1, -1, 0, lift, A * k);
+      if ((k = dh(nb(x, y - 1)))) quad(x, y, x + 1, y, 0, 1, lift, A * k);
+      if ((k = dh(nb(x, y + 1)))) quad(x, y + 1, x + 1, y + 1, 0, -1, lift, A * k);
+    }
+    if (!index.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 4)); geo.setIndex(index);
+    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 2; mesh.userData.noShadow = true; mesh.raycast = () => {}; mesh.frustumCulled = false;
+    terrainLayer.add(mesh);
   };
 
   // ---------------------------------------------------------------- muros con volumen (mapas de ejemplo)

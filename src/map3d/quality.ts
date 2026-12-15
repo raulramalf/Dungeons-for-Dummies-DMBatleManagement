@@ -16,6 +16,8 @@ export interface Profile {
   /** Parpadeo de las llamas (obliga a redibujar varias veces por segundo). */
   flicker: boolean;
   anisotropy: number;
+  /** Relieve (bump) en suelos y muros y sombras de contacto en la base de los muros. */
+  relief: boolean;
 }
 
 export const LEVELS: QualityLevel[] = ["high", "medium", "low"];
@@ -29,9 +31,9 @@ export const LEVEL_HINT: Record<QualityPref, string> = {
 
 const dpr = () => (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
 export const PROFILES: Record<QualityLevel, () => Profile> = {
-  high: () => ({ dpr: Math.min(2, dpr()), shadows: true, shadowSize: 2048, softShadows: true, msaa: true, lights: 8, flicker: true, anisotropy: 8 }),
-  medium: () => ({ dpr: Math.min(1.5, dpr()), shadows: true, shadowSize: 1024, softShadows: false, msaa: dpr() <= 1.5, lights: 3, flicker: true, anisotropy: 4 }),
-  low: () => ({ dpr: 1, shadows: false, shadowSize: 512, softShadows: false, msaa: false, lights: 0, flicker: false, anisotropy: 1 }),
+  high: () => ({ dpr: Math.min(2, dpr()), shadows: true, shadowSize: 2048, softShadows: true, msaa: true, lights: 8, flicker: true, anisotropy: 8, relief: true }),
+  medium: () => ({ dpr: Math.min(1.5, dpr()), shadows: true, shadowSize: 1024, softShadows: false, msaa: dpr() <= 1.5, lights: 3, flicker: true, anisotropy: 4, relief: true }),
+  low: () => ({ dpr: 1, shadows: false, shadowSize: 512, softShadows: false, msaa: false, lights: 0, flicker: false, anisotropy: 1, relief: false }),
 };
 
 const PREF_KEY = "dfd-quality", AUTO_KEY = "dfd-quality-auto", SHADOW_KEY = "dfd-shadows";

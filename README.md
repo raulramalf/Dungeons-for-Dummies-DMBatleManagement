@@ -280,3 +280,10 @@ Al pulsar el icono de un combatiente (su avatar en la lista de iniciativa, o su 
 - **?** muestra los atajos: N/P turno, Ctrl+Z deshacer, V 2D/3D, + − 0 zoom, 1–7 herramientas, Esc deseleccionar.
 - Al pulsar una ficha aparece una barra de acciones rápidas junto al mapa (daño, curación, condiciones, quitar).
 
+## Detalle del 3D
+
+- **Relieve:** suelos y muros llevan un mapa de relieve generado de su propia textura (juntas, grietas y piedras se hunden o sobresalen según la luz). La roca y el adoquín marcan más; el agua, la lava y el vacío, nada.
+- **Sombras de contacto:** una franja oscura al pie de cada muro, escalón o borde más alto que la casilla.
+- **Iluminación:** luz de hemisferio (cielo cálido, suelo frío) más una luz ambiente corta, para que las caras verticales se lean más oscuras que las de arriba.
+- **Calidad:** el relieve y las sombras de contacto están en Alta y Media y se apagan en Baja.
+

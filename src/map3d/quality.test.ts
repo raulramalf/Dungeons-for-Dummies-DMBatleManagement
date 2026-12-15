@@ -14,6 +14,7 @@ describe("calidad del 3D", () => {
     const [h, m, l] = LEVELS.map((k) => PROFILES[k]());
     expect(h.lights).toBeGreaterThan(m.lights); expect(m.lights).toBeGreaterThan(l.lights);
     expect(h.shadowSize).toBeGreaterThan(m.shadowSize); expect(h.dpr).toBeGreaterThanOrEqual(m.dpr); expect(m.dpr).toBeGreaterThanOrEqual(l.dpr);
+    expect(h.relief && m.relief && !l.relief).toBe(true);
     expect(l.shadows).toBe(false); expect(l.flicker).toBe(false); expect(l.lights).toBe(0);
   });
   it("fijar un nivel a mano lo respeta y Auto no baja", () => {
