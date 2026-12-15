@@ -274,3 +274,9 @@ En **Archivo → Conectar con la web → Importar** hay tres orígenes: **Enemig
 
 Al pulsar el icono de un combatiente (su avatar en la lista de iniciativa, o su ficha en el mapa, en 2D o en 3D), el panel de la derecha enseña **su** ficha —estadísticas, ataques, PV y condiciones— con el rótulo «Ficha de». «Volver al turno de …» (o pulsar de nuevo al elegido) vuelve a quien tiene el turno. Los botones de daño y curación del panel actúan sobre quien se está viendo. El cambio de imagen sigue en el botón de ajustes de cada fila y en el avatar grande del panel.
 
+## Paleta de comandos y atajos
+
+- **Ctrl+K** abre un buscador con todas las acciones del menú, las fichas de los combatientes y los mapas. Se filtra al escribir, se mueve con ↑ ↓ y se ejecuta con Enter.
+- **?** muestra los atajos: N/P turno, Ctrl+Z deshacer, V 2D/3D, + − 0 zoom, 1–7 herramientas, Esc deseleccionar.
+- Al pulsar una ficha aparece una barra de acciones rápidas junto al mapa (daño, curación, condiciones, quitar).
+

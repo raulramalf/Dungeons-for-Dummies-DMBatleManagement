@@ -17,10 +17,11 @@ import { EncounterDialog } from "./components/EncounterDialog";
 import { PlayersControl } from "./components/PlayersControl";
 import { Icon } from "./components/Icon";
 import { RollTray } from "./components/RollTray";
-import { MenuBar } from "./components/MenuBar";
+import { MenuBar, type MenuActions } from "./components/MenuBar";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { QuickBar } from "./components/QuickBar";
 import { ShortcutsDialog, useShortcuts } from "./components/Shortcuts";
+import { CommandPalette } from "./components/CommandPalette";
 
 export function App() {
   const { round, started, modules, maps, activeMapId, past, nextTurn, prevTurn, undo } = useBattle();
@@ -63,7 +64,8 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showEnc, setShowEnc] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  useShortcuts({ enabled: !presentingNow, help: () => setShowHelp(true), palette: () => {} });
+  const [showPalette, setShowPalette] = useState(false);
+  useShortcuts({ enabled: !presentingNow, help: () => setShowHelp(true), palette: () => setShowPalette((v) => !v) });
   // Altura real de la barra superior (con el menú puede ocupar 2-3 filas): el panel lateral la descuenta para no desbordar.
   useEffect(() => {
     const bar = document.querySelector<HTMLElement>(".topbar");
@@ -82,6 +84,8 @@ export function App() {
   const mapVisible = (modules.map || mapOnlyNow) && !(presentingNow && !hasMap);
   const showSide = !mapOnlyNow && (modules.active || tabs.length > 0);
 
+  const menuActions: MenuActions = { presentable: cinematic, hasMap, present: () => setPresenting(true), mapOnly: () => setMapOnly(true), settings: () => setShowSettings(true), encounters: () => setShowEnc(true), web: () => setShowWeb(true), data: () => setShowData(true), fullscreen: fs };
+
   return (
     <div className={`app${presentingNow ? " presenting" : ""}${mapOnlyNow ? " map-only" : ""}`}>
       {!mapOnlyNow && <header className="topbar">
@@ -93,9 +97,11 @@ export function App() {
           <button className="btn" onClick={undo} disabled={past.length === 0} title="Deshacer el último cambio del combate" aria-label="Deshacer"><Icon n="undo" /></button>
         </div>
         <div className="topbar-actions">
+          <button className="btn find-btn" onClick={() => setShowPalette(true)} title="Buscar cualquier acción (Ctrl+K)"><Icon n="target" size={16} /> Buscar <kbd>Ctrl K</kbd></button>
+          <button className="btn-icon" onClick={() => setShowHelp(true)} title="Atajos de teclado (?)" aria-label="Atajos de teclado">?</button>
           <PlayersControl />
         </div>
-        <MenuBar a={{ presentable: cinematic, hasMap, present: () => setPresenting(true), mapOnly: () => setMapOnly(true), settings: () => setShowSettings(true), encounters: () => setShowEnc(true), web: () => setShowWeb(true), data: () => setShowData(true), fullscreen: fs }} />
+        <MenuBar a={menuActions} />
       </header>}
 
       <main className={`workspace${showSide && mapVisible ? "" : " single"}${cinematic ? " cine" : ""}`}>
@@ -121,6 +127,7 @@ export function App() {
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       {showEnc && <EncounterDialog onClose={() => setShowEnc(false)} />}
       {showHelp && <ShortcutsDialog onClose={() => setShowHelp(false)} />}
+      {showPalette && <CommandPalette a={menuActions} help={() => setShowHelp(true)} onClose={() => setShowPalette(false)} />}
       {presentingNow && <div className="present-nav"><SceneNav compact /></div>}
       {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}><Icon n="close" /> Salir de la presentación</button>}
       {mapOnlyNow && <button className="btn map-only-exit" onClick={() => setMapOnly(false)}><Icon n="close" /> Salir de «Solo mapa»</button>}

@@ -27,9 +27,11 @@ export interface MenuActions {
  * (Archivo, Mapa, Herramientas, Vista, Combate). Es una puerta a lo que ya existe: el mapa
  * se controla a través del estado compartido `useUi`, así que menú y mapa no se desincronizan.
  */
-export function MenuBar({ a }: { a: MenuActions }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const bar = useRef<HTMLElement>(null);
+export type Menu = { id: string; label: string; icon: string; items: Item[]; extra?: ReactNode };
+export type { Item as MenuItem };
+
+/** Todos los menús de la app como datos: los usan la barra de menús y la paleta de comandos (Ctrl+K). */
+export function useMenus(a: MenuActions): Menu[] {
   const b = useBattle();
   const ui = useUi();
   const pref = useSyncExternalStore(onQuality, getPref, getPref);
@@ -38,20 +40,10 @@ export function MenuBar({ a }: { a: MenuActions }) {
   const preset = activePreset(b.modules);
   const hasMap = !!map;
 
-  // Cerrar al tocar fuera o con Esc.
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: PointerEvent) => { if (!bar.current?.contains(e.target as Node)) setOpen(null); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
-    window.addEventListener("pointerdown", down);
-    window.addEventListener("keydown", key);
-    return () => { window.removeEventListener("pointerdown", down); window.removeEventListener("keydown", key); };
-  }, [open]);
-
   const tool = (id: Tool, label: string, icon: string, off?: boolean): Item => ({ label, icon, checked: ui.tool === id, disabled: !hasMap || off, run: () => ui.set({ tool: id }) });
   const confirmReset = () => { if (confirm("¿Vaciar la batalla actual?")) b.resetBattle(); };
 
-  const menus: { id: string; label: string; icon: string; items: Item[]; extra?: ReactNode }[] = [
+  const menus: Menu[] = [
     { id: "file", label: "Archivo", icon: "save", items: [
       { label: "Exportar / importar…", icon: "save", run: a.data, hint: "Batalla, mapas, escenas y encuentros en un archivo" },
       { label: "Encuentros guardados…", icon: "book", run: a.encounters },
@@ -130,6 +122,23 @@ export function MenuBar({ a }: { a: MenuActions }) {
       { label: "Tirar iniciativa de los enemigos", icon: "skull", disabled: !b.combatants.some((c) => c.kind === "enemy"), run: () => b.rollInitiative("enemies") },
     ] },
   ];
+  return menus;
+}
+
+export function MenuBar({ a }: { a: MenuActions }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const bar = useRef<HTMLElement>(null);
+  const menus = useMenus(a);
+
+  // Cerrar al tocar fuera o con Esc.
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => { if (!bar.current?.contains(e.target as Node)) setOpen(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
+    window.addEventListener("pointerdown", down);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("pointerdown", down); window.removeEventListener("keydown", key); };
+  }, [open]);
 
   return (
     <nav className="menubar" ref={bar} aria-label="Menú principal">
