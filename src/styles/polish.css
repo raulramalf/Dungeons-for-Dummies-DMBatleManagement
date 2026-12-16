@@ -245,3 +245,6 @@ dialog .dialog-head { margin-bottom: .25rem; }
 .rtc-details { font-size: .8rem; }
 .rtc-details summary { cursor: pointer; opacity: .8; min-height: 32px; display: flex; align-items: center; }
 .rtc-details pre { margin: .4rem 0; padding: .55rem .7rem; max-height: 11rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 8px; background: rgba(255,255,255,.05); font: .74rem/1.4 ui-monospace, monospace; }
+
+.dev-nopc { flex: 1 1 100%; margin: .4rem 0 0; line-height: 1.6; }
+.dev-nopc .btn { margin: .15rem 0; }

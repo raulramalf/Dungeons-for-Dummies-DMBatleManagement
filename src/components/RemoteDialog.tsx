@@ -15,6 +15,14 @@ type Pending = { id: number; offer: string; finish(answer: string): Promise<void
 const errText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : "Ocurrió un error inesperado.");
 
 /** Conectar otro dispositivo (la tele, un portátil) a esta consola: con un código corto o copiando códigos a mano. */
+/** Crea un personaje de jugador con el nombre del dispositivo y se lo asigna (atajo para cuando aún no hay ninguno). */
+function createPcFor(deviceId: number, name: string) {
+  const st = useBattle.getState();
+  st.addCombatant({ name, kind: "pc", initiative: 0, hp: 10, maxHp: 10, ac: 10 });
+  const made = useBattle.getState().combatants.filter((c) => c.kind === "pc" && c.name === name).at(-1);
+  if (made) assignDevice(deviceId, made.id);
+}
+
 export function RemoteDialog({ onClose }: { onClose: () => void }) {
   const dlg = useRef<HTMLDialogElement>(null);
   const web = useWeb();
@@ -97,6 +105,13 @@ export function RemoteDialog({ onClose }: { onClose: () => void }) {
           <ul className="devices" aria-label="Dispositivos">
             {devices.map((d) => (
               <li key={d.id}><span className={`dot ${d.state === "connected" ? "on" : ""}`} aria-hidden /> <strong>{d.label}</strong> <small>{d.state === "connected" ? "conectado" : "esperando…"}</small>
+                {d.state === "connected" && pcs.length === 0 && (
+                  <p className="hint dev-nopc" role="status">
+                    No hay personajes de tipo «Jugador» en la batalla, así que {d.label} no puede elegir a nadie.{" "}
+                    <button type="button" className="btn primary" onClick={() => createPcFor(d.id, d.label)}>Crear «{d.label}» y asignárselo</button>
+                    {" "}O añade personajes desde la pestaña «Añadir» (tipo Jugador) o impórtalos de la web.
+                  </p>
+                )}
                 {d.state === "connected" && (
                   <label className="field inline">Lleva a
                     <select value={d.player ?? ""} onChange={(e) => assignDevice(d.id, e.target.value || null)} aria-label={`Personaje de ${d.label}`}>

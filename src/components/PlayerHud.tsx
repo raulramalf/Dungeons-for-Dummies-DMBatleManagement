@@ -28,7 +28,7 @@ export function PlayerHud() {
         <div className="pick">
           <h2 id="pick-title">¿A quién llevas?</h2>
           {pcs.length === 0
-            ? <p className="hint" role="status">El DM aún no ha añadido personajes. Espera un momento…</p>
+            ? <p className="hint" role="status">Conectado con el DM. Todavía no hay personajes de jugador en la batalla: el DM tiene que añadirlos o asignarte uno. Esta pantalla se actualiza sola.</p>
             : <ul>
                 {pcs.map((c) => {
                   const used = taken.includes(c.id) && c.id !== me;
