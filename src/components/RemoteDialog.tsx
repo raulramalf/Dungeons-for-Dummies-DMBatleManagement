@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { ApiError } from "../api/client";
 import { createPairing, isConnected, pairingAnswer, useWeb } from "../api/connection";
-import { dropDevice, startPairing, useDevices } from "../remote/host";
+import { assignDevice, dropDevice, startPairing, useDevices } from "../remote/host";
+import { useBattle } from "../state/store";
+import { MOVE_LABEL, MOVE_MODES, usePlay } from "../state/play";
 import { joinLink } from "../remote/protocol";
 import { rtcSupported } from "../remote/rtc";
 import { Icon } from "./Icon";
@@ -16,6 +18,8 @@ export function RemoteDialog({ onClose }: { onClose: () => void }) {
   const web = useWeb();
   const online = isConnected(web);
   const devices = useDevices((s) => s.devices);
+  const pcs = useBattle((s) => s.combatants).filter((c) => c.kind === "pc");
+  const { mode: moveMode, setMode: setMoveMode } = usePlay();
   const [stun, setStun] = useState(() => localStorage.getItem("dfd-stun") === "1");
   const [mode, setMode] = useState<"code" | "manual">(online ? "code" : "manual");
   const [pending, setPending] = useState<Pending | null>(null);
@@ -90,9 +94,23 @@ export function RemoteDialog({ onClose }: { onClose: () => void }) {
           <ul className="devices" aria-label="Dispositivos">
             {devices.map((d) => (
               <li key={d.id}><span className={`dot ${d.state === "connected" ? "on" : ""}`} aria-hidden /> <strong>{d.label}</strong> <small>{d.state === "connected" ? "conectado" : "esperando…"}</small>
+                {d.state === "connected" && (
+                  <label className="field inline">Lleva a
+                    <select value={d.player ?? ""} onChange={(e) => assignDevice(d.id, e.target.value || null)} aria-label={`Personaje de ${d.label}`}>
+                      <option value="">— nadie (solo mira) —</option>
+                      {pcs.map((c) => <option key={c.id} value={c.id} disabled={devices.some((o) => o.id !== d.id && o.player === c.id)}>{c.name}</option>)}
+                    </select>
+                  </label>
+                )}
                 <button type="button" className="btn" onClick={() => { if (pending?.id === d.id) reset(); else dropDevice(d.id); }}>Quitar</button></li>
             ))}
           </ul>
+        )}
+
+        {devices.length > 0 && (
+          <div className="seg" role="group" aria-label="Movimiento de los jugadores" title="Quién puede mover su ficha en el mapa">
+            {MOVE_MODES.map((m) => <button key={m} type="button" className="chip" aria-pressed={moveMode === m} onClick={() => setMoveMode(m)}>{MOVE_LABEL[m]}</button>)}
+          </div>
         )}
 
         <div className="seg" role="group" aria-label="Cómo conectar">

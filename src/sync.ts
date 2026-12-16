@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useBattle } from "./state/store";
+import { startVision, useBattle } from "./state/store";
 import { isPlayerView } from "./view";
 import { broadcast, hasRemote, hostHooks } from "./remote/host";
 
@@ -60,9 +60,10 @@ export function applyRemote(m: Record<string, unknown>) {
   else if (m.t === "cam" && m.cam && typeof m.cam === "object") { lastCam = m.cam as Cam; camListeners.forEach((l) => l(m.cam as Cam)); }
 }
 
-let started = false;
+let started = false, visionOn = false;
 export function startSync() {
   hostHooks.mode = () => useScreen.getState().mode; hostHooks.cam = () => lastCam;
+  if (!isPlayerView && !visionOn) { visionOn = true; startVision(); }   // la niebla se desvela en la consola del DM
   if (started || !ch) return;
   started = true;
   if (isPlayerView) {

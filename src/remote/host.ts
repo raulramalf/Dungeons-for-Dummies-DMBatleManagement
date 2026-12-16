@@ -3,28 +3,73 @@ import { get } from "idb-keyval";
 import { useBattle } from "../state/store";
 import { IMAGE_MIMES, blobToBase64, decodeSignal, diffState, encodeSignal, imageChunks, newLast, rawSnapshot, type Last } from "./protocol";
 import { Channel, iceDone, newPeer, rtcSupported } from "./rtc";
+import { checkClaim, checkMove } from "./control";
+import { usePlay } from "../state/play";
 
 /** Lado del DM: ofrece la batalla a otros dispositivos y les manda, filtrado, lo que cambia. */
-export interface Device { id: number; label: string; state: "waiting" | "connected" }
+export interface Device { id: number; label: string; state: "waiting" | "connected"; /** Personaje que lleva este dispositivo (id del combatiente). */ player: string | null }
 export const useDevices = create<{ devices: Device[] }>(() => ({ devices: [] }));
 
 /** Lo que el DM está enseñando ahora (lo rellena `sync.ts`), para dárselo al dispositivo que se conecta. */
 export const hostHooks: { mode: () => string; cam: () => unknown } = { mode: () => "live", cam: () => null };
 
-interface Peer { id: number; pc: RTCPeerConnection; ch: Channel | null; last: Last; timer: ReturnType<typeof setTimeout> | null }
+interface Peer { id: number; pc: RTCPeerConnection; ch: Channel | null; last: Last; timer: ReturnType<typeof setTimeout> | null; claim: string | null; lastMove: number }
 const peers = new Map<number, Peer>();
 let nextId = 1, counter = 0;
 
 const setDevices = () => useDevices.setState({
-  devices: [...peers.values()].map((p) => ({ id: p.id, label: labels.get(p.id) ?? "Dispositivo", state: (p.ch?.open ? "connected" : "waiting") as Device["state"] })),
+  devices: [...peers.values()].map((p) => ({ id: p.id, label: labels.get(p.id) ?? "Dispositivo", state: (p.ch?.open ? "connected" : "waiting") as Device["state"], player: p.claim })),
 });
 const labels = new Map<number, string>();
+
+/** Qué personaje lleva cada dispositivo (para que ninguno elija uno ya cogido). */
+const claims = () => new Map([...peers.values()].flatMap((p) => (p.claim ? [[p.id, p.claim] as [number, string]] : [])));
+const sendTaken = () => broadcast({ t: "taken", ids: [...claims().values()] });
+
+function setClaim(p: Peer, id: string | null) {
+  p.claim = id; setDevices(); sendTaken();
+  p.ch?.send({ t: "you", id, mode: usePlay.getState().mode });
+}
+
+/** Lo que pide un jugador: quedarse con un personaje, soltarlo o mover su ficha. El DM lo comprueba todo aquí. */
+function handleControl(p: Peer, m: Record<string, unknown>) {
+  const st = useBattle.getState();
+  if (m.t === "claim") {
+    const why = checkClaim(st, claims(), p.id, m.id);
+    if (why) { p.ch?.send({ t: "deny", why }); return; }
+    setClaim(p, m.id as string);
+  } else if (m.t === "release") {
+    setClaim(p, null);
+  } else if (m.t === "move") {
+    const now = Date.now();
+    if (now - p.lastMove < 25) return;                       // frena a quien manda demasiadas peticiones
+    p.lastMove = now;
+    const r = checkMove(st, p.claim, usePlay.getState().mode, m.x, m.y);
+    if (!r.ok) { p.ch?.send({ t: "deny", why: r.why }); return; }
+    st.moveToken(r.tokenId, r.x, r.y);
+  }
+}
+
+/** El DM asigna (o quita) un personaje a un dispositivo. */
+export function assignDevice(deviceId: number, combatantId: string | null) {
+  const p = peers.get(deviceId); if (!p) return;
+  if (combatantId === null) { setClaim(p, null); return; }
+  const why = checkClaim(useBattle.getState(), claims(), deviceId, combatantId);
+  if (!why) setClaim(p, combatantId);
+}
+
+/** Si un personaje desaparece de la batalla, su dispositivo se queda sin él. */
+function checkClaims() {
+  const have = new Set(useBattle.getState().combatants.map((c) => c.id));
+  for (const p of peers.values()) if (p.claim && !have.has(p.claim)) setClaim(p, null);
+}
+usePlay.subscribe((s, prev) => { if (s.mode !== prev.mode) { broadcast({ t: "rules", mode: s.mode }); } });
 
 export function dropDevice(id: number) {
   const p = peers.get(id); if (!p) return;
   if (p.timer) clearTimeout(p.timer);
   p.ch?.close(); try { p.pc.close(); } catch { /* ya cerrada */ }
-  peers.delete(id); labels.delete(id); setDevices();
+  const had = p.claim; peers.delete(id); labels.delete(id); setDevices(); if (had) sendTaken();
 }
 export const dropAll = () => { for (const id of [...peers.keys()]) dropDevice(id); };
 
@@ -41,7 +86,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let subscribed = false;
 function schedule() {
   if (timer) return;
-  timer = setTimeout(() => { timer = null; for (const p of peers.values()) push(p); }, 100);
+  timer = setTimeout(() => { timer = null; for (const p of peers.values()) push(p); checkClaims(); }, 100);
 }
 
 async function serveImage(p: Peer, key: unknown) {
@@ -56,15 +101,16 @@ async function serveImage(p: Peer, key: unknown) {
 export async function startPairing(stun: boolean): Promise<{ id: number; offer: string; finish(answer: string): Promise<void>; cancel(): void }> {
   if (!rtcSupported) throw new Error("Este navegador no admite conexiones entre dispositivos.");
   const pc = newPeer(stun), id = nextId++;
-  const peer: Peer = { id, pc, ch: null, last: newLast(), timer: null };
+  const peer: Peer = { id, pc, ch: null, last: newLast(), timer: null, claim: null, lastMove: 0 };
   labels.set(id, `Dispositivo ${++counter}`);
   peers.set(id, peer);
   const dc = pc.createDataChannel("dfd");
-  peer.ch = new Channel(dc, (m) => { if (m.t === "img?") void serveImage(peer, m.key); });
+  peer.ch = new Channel(dc, (m) => { if (m.t === "img?") void serveImage(peer, m.key); else handleControl(peer, m); });
   dc.onopen = () => {
     if (peer.timer) { clearTimeout(peer.timer); peer.timer = null; }
     peer.last = newLast(); push(peer);
     peer.ch?.send({ t: "mode", mode: hostHooks.mode() });
+    peer.ch?.send({ t: "rules", mode: usePlay.getState().mode }); sendTaken();
     const cam = hostHooks.cam(); if (cam) peer.ch?.send({ t: "cam", cam });
     setDevices();
   };

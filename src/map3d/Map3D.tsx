@@ -37,6 +37,10 @@ export interface Map3DProps {
   onAddTemplate: (x: number, y: number) => string | null;
   onUpdateTemplate: (id: string, patch: Partial<Omit<Template, "id" | "mapId">>) => void;
   onMove: (id: string, x: number, y: number) => void;
+  /** Mientras se arrastra una ficha (la pantalla de un jugador pide el movimiento al DM en directo). */
+  onDrag?: (id: string, x: number, y: number) => void;
+  /** Qué fichas se pueden arrastrar (sin esto, todas). */
+  canMove?: (id: string) => boolean;
   onPaint: (cx: number, cy: number, reveal: boolean) => void;
   /** Editor de terreno: pulsar, arrastrar y soltar sobre casillas. */
   onTerrain: (phase: "down" | "move" | "up", cx: number, cy: number) => void;
@@ -837,7 +841,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     const p = getProps(); const g = groundPoint(e);
     if (!gesture || !g) return;
     if (gesture.kind === "fdrag" && fdrag) { fdrag = { ...fdrag, x: Math.round(g.x + fdrag.dx), y: Math.round(g.z + fdrag.dy) }; refreshFeatures(p); return; }
-    if (gesture.kind === "token" && drag) { const f = snapFrac(g.x, g.z, p, drag.size); drag.x = f.x; drag.y = f.y; updateTokens(p); }
+    if (gesture.kind === "token" && drag) { const f = snapFrac(g.x, g.z, p, drag.size); drag.x = f.x; drag.y = f.y; updateTokens(p); p.onDrag?.(drag.id, f.x, f.y); }
     else if (gesture.kind === "measure" && ruler) { if (measureDown && Math.hypot(e.clientX - measureDown.x, e.clientY - measureDown.y) > 6) measureDown.moved = true; const f = toFraction(g.x, g.z, p.map); ruler = { a: ruler.a, b: cellAt(p.map, f.x, f.y) }; drawRuler(p); }
     else if (gesture.kind === "paint") paintAt(g, p);
     else if (gesture.kind === "terrain") { const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); if (c.cx !== lastTerr.cx || c.cy !== lastTerr.cy) { lastTerr = c; p.onTerrain("move", c.cx, c.cy); } }
@@ -886,6 +890,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
         return;
       }
       const t = p.tokens.find((x) => x.id === id); if (!t) return;
+      if (p.canMove && !p.canMove(id)) return;                  // la ficha de otro: no se arrastra (la cámara sigue girando)
       useUi.getState().set({ selectedId: t.combatantId });
       drag = { id, x: t.x, y: t.y, size: sizeOf(p.combatants.find((x) => x.id === t.combatantId)) }; begin({ kind: "token" }); return;
     }

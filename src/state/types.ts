@@ -82,6 +82,8 @@ export interface MapDef {
   rooms?: Room[];
   /** Con salas: solo ellas deciden qué se ve bajo la niebla (si no, cuenta cualquier casilla). */
   roomsOnly?: boolean;
+  /** Visión de los jugadores: con ella, la niebla se desvela sola alrededor de sus fichas (radio en casillas). */
+  vision?: { radius: number };
 }
 
 /** Una sala del mapa: un conjunto de casillas que el DM puede ocultar o revelar de una vez. */

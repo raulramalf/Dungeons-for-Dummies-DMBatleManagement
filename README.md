@@ -314,3 +314,22 @@ la bloquea, **a través de tu web** (`GET /api/v1/imagen?url=`, con tu sesión).
 y GIF de hasta 5 MB y rechaza direcciones internas o privadas. Esa ruta existe en la web desde la solicitud de
 fusión que la añade: sin ella, el mensaje de importación dirá que la imagen quedó bloqueada.
 
+## Modo jugador: cada uno mueve su ficha
+
+La app tiene dos modos. La **consola del DM** (tablet o portátil) lo controla todo. Cada **jugador** abre la misma app en su
+móvil o tablet como pantalla de jugador y se conecta al DM (Menú → Jugadores → Mostrar en otro dispositivo; un código por
+dispositivo, corto si el DM está conectado a la web).
+
+1. El jugador elige su personaje en «¿A quién llevas?» (solo salen los personajes de jugador, y uno por dispositivo).
+   El DM también puede asignarlo o quitarlo desde la lista de dispositivos.
+2. Arrastra **solo su ficha**, en 2D o en 3D. El móvil no decide nada: pide el movimiento y el DM lo comprueba.
+3. La ficha avanza casilla a casilla por la recta y **se detiene ante un muro** (nunca lo atraviesa), a lo sumo 30 casillas por petición.
+4. El DM elige la regla: **Libre**, **Solo en su turno** (en combate; fuera de él es libre) o **Bloqueado**.
+5. Con **Visión de los jugadores** (Ajustes del mapa, junto a la niebla) la niebla se desvela sola alrededor de cada
+   personaje (alcance en casillas, sin atravesar muros). Lo desvelado queda desvelado; el DM lo vuelve a tapar con el pincel.
+   Dan visión los personajes en pie, no los enemigos ni los aliados.
+
+Limitaciones: no se controla la velocidad por turno (solo el tope por petición), las puertas cerradas no tapan la vista ni
+frenan el paso, y el dispositivo del jugador recibe el estado completo de la batalla (la niebla es visual, no una barrera
+contra quien abra las herramientas del navegador).
+

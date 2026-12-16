@@ -8,6 +8,7 @@ import { generateMap, type GenKind } from "./mapGen";
 import { cellCenter, cellOf, landingCell, nearestFreeCell, tokensOn } from "./floors";
 import { mapFeatures } from "./features";
 import { brushCells, cellKey } from "./geometry";
+import { clampVision, withVision } from "./vision";
 import type { Instance } from "./encounters";
 import type { ImportData } from "./transfer";
 import { convertedPatch, type Editable } from "./sampleToEditable";
@@ -59,6 +60,8 @@ interface Actions {
   /** Pinta con el pincel (cuadrado de `size` casillas centrado en cx,cy): revela u oculta. */
   paintFog(mapId: string, cx: number, cy: number, size: number, reveal: boolean): void;
   setFogAll(mapId: string, reveal: boolean): void;
+  /** Visión de los jugadores en este mapa: con un radio (casillas) la niebla se desvela sola alrededor de sus fichas; null la quita. */
+  setVision(mapId: string, radius: number | null): void;
   /** Revela u oculta un conjunto de casillas («x,y») como una unidad (una sala). Al ocultar con la niebla apagada, la enciende con todo lo demás revelado. */
   setRoomVisible(mapId: string, cells: string[], visible: boolean): void;
   /** Abre o cierra una puerta, trampilla, cofre o reja del mapa de ejemplo. */
@@ -429,6 +432,16 @@ export const useBattle = create<BattleStore>()(
             }),
           })),
 
+        setVision: (mapId, radius) =>
+          set((s) => ({
+            maps: s.maps.map((m) => {
+              if (m.id !== mapId) return m;
+              if (radius === null) { const { vision: _v, ...rest } = m; void _v; return rest; }
+              // Con visión hace falta niebla: se activa y se empieza desvelando lo que ven los jugadores.
+              return withVision({ ...m, fogEnabled: true, vision: { radius: clampVision(radius) } }, s.tokens, s.combatants);
+            }),
+          })),
+
         setFogAll: (mapId, reveal) =>
           set((s) => ({
             maps: s.maps.map((m) => {
@@ -681,3 +694,21 @@ export const useBattle = create<BattleStore>()(
     },
   ),
 );
+
+/**
+ * Mantiene la niebla desvelada alrededor de las fichas de los jugadores: cada vez que se mueve una ficha, cambia un mapa
+ * o entra un personaje, se desvela lo que ven. Solo en la consola del DM (los demás dispositivos reciben el resultado).
+ */
+export function startVision(): () => void {
+  const apply = () => {
+    const s = useBattle.getState();
+    let changed = false;
+    const maps = s.maps.map((m) => { const n = withVision(m, s.tokens, s.combatants); if (n !== m) changed = true; return n; });
+    if (changed) useBattle.setState({ maps });
+  };
+  apply();                                                  // al abrir la app: lo que ya ven los jugadores
+  return useBattle.subscribe((s, prev) => {
+    if (s.tokens !== prev.tokens || s.maps !== prev.maps || s.combatants !== prev.combatants) apply();
+  });
+}
+

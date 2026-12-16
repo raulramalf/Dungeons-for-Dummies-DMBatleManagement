@@ -4,10 +4,18 @@ import { setRemoteImageSource } from "../state/images";
 import { applyRemote } from "../sync";
 import { ImageAssembler, decodeSignal, encodeSignal, patchToState, rawSnapshot } from "./protocol";
 import { Channel, iceDone, newPeer, rtcSupported } from "./rtc";
+import type { MoveMode } from "../state/play";
+import { MOVE_MODES } from "../state/play";
 
 /** Lado del otro dispositivo (la tele, un portátil): se une a la consola del DM y solo mira. */
 export type ViewerStatus = "idle" | "connecting" | "connected" | "lost";
-export const useViewer = create<{ status: ViewerStatus; error: string | null }>(() => ({ status: "idle", error: null }));
+export interface ViewerState {
+  status: ViewerStatus; error: string | null;
+  /** Personaje que lleva este dispositivo, los que ya llevan otros, la regla de movimiento del DM y el último aviso del DM. */
+  me: string | null; taken: string[]; rule: MoveMode; notice: string | null;
+}
+const fresh = (): Omit<ViewerState, "status" | "error"> => ({ me: null, taken: [], rule: "free", notice: null });
+export const useViewer = create<ViewerState>(() => ({ status: "idle", error: null, ...fresh() }));
 
 let cur: { pc: RTCPeerConnection; ch: Channel | null } | null = null;
 const waiting = new Map<string, { resolve: (b: Blob | undefined) => void; timer: ReturnType<typeof setTimeout> }>();
@@ -33,6 +41,13 @@ function fetchImage(key: string): Promise<Blob | undefined> {
   return p;
 }
 
+const isMode = (v: unknown): v is MoveMode => typeof v === "string" && (MOVE_MODES as readonly string[]).includes(v);
+
+/** Pide al DM quedarse con un personaje, soltarlo o mover su ficha (el DM lo comprueba y decide). */
+export const claimCharacter = (id: string) => { cur?.ch?.send({ t: "claim", id }); };
+export const releaseCharacter = () => { cur?.ch?.send({ t: "release" }); };
+export const requestMove = (x: number, y: number) => { cur?.ch?.send({ t: "move", x, y }); };
+
 function onMessage(m: Record<string, unknown>) {
   switch (m.t) {
     case "patch": {
@@ -44,6 +59,10 @@ function onMessage(m: Record<string, unknown>) {
     }
     case "img": { const r = assembler.add(m); if (r) settle(r.key, r.blob); break; }
     case "noimg": if (typeof m.key === "string") settle(m.key, undefined); break;
+    case "you": useViewer.setState({ me: typeof m.id === "string" ? m.id : null, notice: null, ...(isMode(m.mode) ? { rule: m.mode } : {}) }); break;
+    case "taken": if (Array.isArray(m.ids)) useViewer.setState({ taken: m.ids.filter((x): x is string => typeof x === "string").slice(0, 100) }); break;
+    case "rules": if (isMode(m.mode)) useViewer.setState({ rule: m.mode }); break;
+    case "deny": if (typeof m.why === "string") useViewer.setState({ notice: m.why.slice(0, 160) }); break;
     default: applyRemote(m);
   }
 }
@@ -55,7 +74,7 @@ export function leave() {
   setRemoteImageSource(null);
   for (const k of [...waiting.keys()]) settle(k, undefined);
   cache.clear();
-  useViewer.setState({ status: "idle", error: null });
+  useViewer.setState({ status: "idle", error: null, ...fresh() });
 }
 
 /** Se une a la oferta del DM; devuelve el código de respuesta que hay que darle (o dejar en la web). */

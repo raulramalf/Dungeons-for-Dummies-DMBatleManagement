@@ -24,6 +24,9 @@ import { NewMapDialog } from "./NewMapDialog";
 import type { WallMode } from "../state/ui";
 import type { Combatant, ImageAdjust, Feature, FeatureKind, MapDef, Shape, Template, Terrain, Token } from "../state/types";
 import { NumInput } from "./NumInput";
+import { DEFAULT_VISION } from "../state/vision";
+import { isPlayerView } from "../view";
+import { requestMove, useViewer } from "../remote/viewer";
 import { adjKey, drawAdjusted } from "../state/imageAdjust";
 import { ConvertPanel, ImageAdjustPanel, MapNameField } from "./ImageAdjustPanel";
 
@@ -85,9 +88,16 @@ function useTerrainImage(map: MapDef | null): string | null {
  */
 export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const { maps, activeMapId, tokens, combatants, turnIndex,
-    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setRoomVisible, toggleFeature, travelStairs, moveTokenToFloor, addFeature, updateFeature, removeFeature, clearFeatures,
+    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setVision, setRoomVisible, toggleFeature, travelStairs, moveTokenToFloor, addFeature, updateFeature, removeFeature, clearFeatures,
     addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle();
   const map = maps.find((m) => m.id === activeMapId) ?? null;
+  // Pantalla de un jugador: solo mueve su ficha, y lo hace pidiéndoselo al DM (que comprueba y decide).
+  const me = useViewer((s) => s.me), lastAsk = useRef(0);
+  const playerCtl = isPlayerView ? {
+    canMove: (tid: string) => !!me && tokens.some((t) => t.id === tid && t.combatantId === me),
+    onMove: (_id: string, x: number, y: number) => requestMove(x, y),
+    onDrag: (_id: string, x: number, y: number) => { const n = Date.now(); if (n - lastAsk.current > 60) { lastAsk.current = n; requestMove(x, y); } },
+  } : null;
   const bgImage = useMapImage(map?.imageKey ?? null, map?.cols, map?.rows, map?.imgAdj);
   const terrainImage = useTerrainImage(map);
   const imageUrl = map?.terrain ? terrainImage : bgImage;
@@ -257,6 +267,16 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               <input type="checkbox" checked={fogOn} onChange={(e) => updateMap(map.id, { fogEnabled: e.target.checked })} />
               Niebla de guerra
             </label>
+            <label className="toggle" title="La niebla se desvela sola alrededor de las fichas de los jugadores, sin atravesar muros">
+              <input type="checkbox" checked={!!map.vision} onChange={(e) => setVision(map.id, e.target.checked ? DEFAULT_VISION : null)} />
+              Visión de los jugadores
+            </label>
+            {map.vision && (
+              <label className="field">Alcance (casillas)
+                <NumInput int min={1} max={30} value={map.vision.radius} onValue={(n) => setVision(map.id, n)} aria-label="Alcance de la visión en casillas" />
+                <small>{Math.round(map.vision.radius * map.cellDist * 10) / 10} {map.unit}</small>
+              </label>
+            )}
             {fogOn && (
               <>
                 <button className="btn" onClick={() => setFogAll(map.id, true)}>Revelar todo</button>
@@ -362,7 +382,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                 tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
                 templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
                 onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
-                onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
+                onMove={playerCtl?.onMove ?? moveToken} onDrag={playerCtl?.onDrag} canMove={playerCtl?.canMove} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
                 onToggleFeature={onToggleObj} onTerrain={onTerrain} onUnavailable={() => setGl(false)}
                 selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
                 onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)}
@@ -374,7 +394,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
             onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
             onUpdateTemplate={updateTemplate}
-            onMove={moveToken} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
+            onMove={playerCtl?.onMove ?? moveToken} onDrag={playerCtl?.onDrag} canMove={playerCtl?.canMove} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
             onToggleFeature={onToggleObj} onTerrain={onTerrain} hideHidden={presenting || (playerView && fogOn)}
             selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
             onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)} zoomable={!presenting}
@@ -610,6 +630,8 @@ interface BoardProps {
   onAddTemplate: (x: number, y: number) => string | null;
   onUpdateTemplate: (id: string, patch: Partial<Omit<Template, "id" | "mapId">>) => void;
   onMove: (id: string, x: number, y: number) => void;
+  onDrag?: (id: string, x: number, y: number) => void;
+  canMove?: (id: string) => boolean;
   onPaint: (cx: number, cy: number, reveal: boolean) => void;
   onToggleFeature: (id: string) => void;
   selectedFeatureId: string | null;
@@ -625,7 +647,7 @@ interface BoardProps {
 
 function MapBoard({
   map, imageUrl, underUrl, snap, tool, playerView, measureMode, hideEnemyHp, tokens, combatants, activeId,
-  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onPaint, onToggleFeature, selectedFeatureId, onSelectFeature, onAddFeature, onUpdateFeature, onTerrain, hideHidden, zoomable,
+  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onDrag, canMove, onPaint, onToggleFeature, selectedFeatureId, onSelectFeature, onAddFeature, onUpdateFeature, onTerrain, hideHidden, zoomable,
 }: BoardProps) {
   const tokScale = useSettings((s) => s.tokenScale), tokName = useSettings((s) => s.tokenName), tokHp = useSettings((s) => s.tokenHp);
   const dmFog = useSettings((s) => s.dmFog);
@@ -747,12 +769,13 @@ function MapBoard({
   // --- fichas (solo con la herramienta «mover») ---
   const tokenDown = (e: PointerEvent, id: string) => {
     if (tool !== "move" || !e.isPrimary || pinch.current) return;
+    if (canMove && !canMove(id)) return;                      // la ficha de otro jugador no se arrastra
     const cid = tokens.find((x) => x.id === id)?.combatantId;
     if (cid) useUi.getState().set({ selectedId: cid });
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setDrag({ id, ...toFraction(e, sizeOfToken(id)) });
   };
-  const tokenMove = (e: PointerEvent) => { if (drag) setDrag({ id: drag.id, ...toFraction(e, sizeOfToken(drag.id)) }); };
+  const tokenMove = (e: PointerEvent) => { if (drag) { const f = toFraction(e, sizeOfToken(drag.id)); setDrag({ id: drag.id, ...f }); onDrag?.(drag.id, f.x, f.y); } };
   const tokenUp = () => { if (drag) { onMove(drag.id, drag.x, drag.y); setDrag(null); } };
 
   // --- tablero: pintar niebla y medir ---

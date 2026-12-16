@@ -5,6 +5,7 @@ import { MapPanel } from "./MapPanel";
 import { Portrait } from "./Portrait";
 import { Icon } from "./Icon";
 import { RemoteJoin } from "./RemoteJoin";
+import { PlayerHud } from "./PlayerHud";
 import { useViewer } from "../remote/viewer";
 import { parseJoin } from "../remote/protocol";
 
@@ -23,6 +24,7 @@ export function PlayerView() {
     <div className="app players">
       {showJoin && <RemoteJoin onClose={status === "connecting" ? undefined : () => setJoining(false)} />}
       {status !== "connected" && !hasMap && !showJoin && <button type="button" className="btn remote-open" onClick={() => setJoining(true)}>Conectar con otro dispositivo</button>}
+      {status === "connected" && mode !== "blank" && <PlayerHud />}
       {mode === "blank" && <div className="players-blank" aria-label="Pantalla en pausa"><span><Icon n="d20" size={72} /></span></div>}
       {mode === "live" && (
         <>
