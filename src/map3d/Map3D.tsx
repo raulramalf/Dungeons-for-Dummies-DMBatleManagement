@@ -175,7 +175,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     fitSun(cols, rows);
     // mesa de madera
     const table = new THREE.Mesh(new THREE.BoxGeometry(cols + 6, 0.4, rows + 6), new THREE.MeshBasicMaterial({ color: 0x1b1c22 }));
-    table.position.set(cols / 2, m.terrain ? TABLE_Y : -0.21, rows / 2); world.add(table);
+    table.position.set(cols / 2, m.terrain && !m.overlay ? TABLE_Y : -0.21, rows / 2); world.add(table);
     const plane = new THREE.PlaneGeometry(cols, rows); plane.rotateX(-Math.PI / 2); plane.translate(cols / 2, 0, rows / 2);
     ground = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ color: 0x2a2230 }));
     world.add(ground);
@@ -229,6 +229,17 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   // ---------------------------------------------------------------- terreno editable (materiales y alturas por casilla)
   const terrTex = new Map<string, THREE.CanvasTexture>();
   let terrKey = "";
+  let overlayTop = 0;
+  /** Terreno que se levanta en 3D: con dibujo sobre una imagen solo los muros (lo demás se ve en la propia imagen). */
+  const wallCache = new WeakMap<object, { mat: number[]; h: number[] }>();
+  const view3d = (m: MapDef) => {
+    const t = m.terrain; if (!t || !m.overlay) return t;
+    let v = wallCache.get(t);
+    if (!v) { v = { mat: t.mat.map((id) => (isWallMat(id) ? id : 0)), h: t.h }; wallCache.set(t, v); }
+    return v;
+  };
+  /** El suelo sobre el que pisan fichas y objetos: con dibujo sobre una imagen es siempre la imagen (plana). */
+  const gt = (m: MapDef) => (m.overlay ? undefined : m.terrain);
   let terrainRef: unknown = null, terrainGrid = true, terrainHits: { mesh: THREE.InstancedMesh; cells: number[] }[] = [];
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const toTexture = (cv: HTMLCanvasElement): THREE.CanvasTexture => { const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso; return tex; };
@@ -284,7 +295,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const clearModelLayer = () => { for (const c of [...modelLayer.children]) { modelLayer.remove(c); const o = c as THREE.InstancedMesh & THREE.LineSegments; if (o.isInstancedMesh) o.dispose(); else { o.geometry?.dispose(); (o.material as THREE.Material)?.dispose(); } } };
   const buildTerrainModels = (m: MapDef) => {
     clearModelLayer();
-    const t = m.terrain; if (!t || !P.models) return;
+    const t = view3d(m); if (!t || !P.models) return;
     const { cols, rows } = m; const walls = new Map<string, { mat: THREE.Matrix4; tint: number }[]>(); const floors = new Map<string, { mat: THREE.Matrix4; tint: number }[]>();
     const put = (g: Map<string, { mat: THREE.Matrix4; tint: number }[]>, f: string, mat: THREE.Matrix4, tint: number) => { const a = g.get(f) ?? []; a.push({ mat, tint }); g.set(f, a); };
     const rnd = (x: number, y: number, k: number) => { let h = Math.imul(x * 73856093 ^ y * 19349663 ^ k * 83492791, 2654435761); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
@@ -337,11 +348,12 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const buildTerrain = (m: MapDef) => {
     clearTerrain();
     if (!m.terrain) { mark(); return; }
-    const { cols, terrain: t } = m;
+    const { cols } = m, t = view3d(m)!;
     // Una malla por material y variante de dibujo: así el suelo no repite siempre la misma baldosa.
     const buckets = new Map<string, { id: number; v: number; cells: number[] }>();
     for (let i = 0; i < t.mat.length; i++) {
       const x = i % cols, y = (i - x) / cols, id = t.mat[i], v = id === 0 ? 0 : variantOf(x, y);
+      if (m.overlay && id === 0) continue;     // sobre una imagen no hay «vacío» que tapar
       const k = `${id}|${v}`; const b = buckets.get(k) ?? { id, v, cells: [] }; b.cells.push(i); buckets.set(k, b);
     }
     const geo = new THREE.BoxGeometry(1, 1, 1); const dummy = new THREE.Object3D(); const col = new THREE.Color();
@@ -364,8 +376,10 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       im.castShadow = id !== 0; im.receiveShadow = true;
       terrainLayer.add(im); terrainHits.push({ mesh: im, cells });
     }
-    if (P.relief) addContactShadows(m);
+    if (P.relief && !m.overlay) addContactShadows(m);
+    if (m.overlay) addOverlayTint(m);
     buildTerrainModels(m);
+    overlayTop = m.overlay ? maxTop(t) : 0;
     if (fogMesh) fogMesh.position.y = maxTop(t) + 0.04;
     mark();
   };
@@ -398,6 +412,26 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 4)); geo.setIndex(index);
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 2; mesh.userData.noShadow = true; mesh.raycast = () => {}; mesh.frustumCulled = false;
+    terrainLayer.add(mesh);
+  };
+
+  /** Dibujo sobre una imagen: lo pintado que no es muro (suelo, agua, lava…) se ve como una mancha de color traslúcida sobre la imagen. */
+  const addOverlayTint = (m: MapDef) => {
+    const t = m.terrain; if (!t) return;
+    const { cols } = m, pos: number[] = [], col: number[] = [], index: number[] = [], c = new THREE.Color();
+    for (let i = 0; i < t.mat.length; i++) {
+      const id = t.mat[i]; if (id === 0 || isWallMat(id)) continue;
+      const mt = matOf(id), x = i % cols, y = (i - x) / cols, v = pos.length / 3;
+      c.set(mt.color); const a = mt.liquid ? 0.62 : 0.5;
+      pos.push(x, 0.012, y, x + 1, 0.012, y, x + 1, 0.012, y + 1, x, 0.012, y + 1);
+      for (let k = 0; k < 4; k++) col.push(c.r, c.g, c.b, a);
+      index.push(v, v + 2, v + 1, v, v + 3, v + 2);
+    }
+    if (!index.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 4)); geo.setIndex(index);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    mesh.renderOrder = 1; mesh.userData.noShadow = true; mesh.raycast = () => {}; mesh.frustumCulled = false;
     terrainLayer.add(mesh);
   };
 
@@ -612,10 +646,10 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       if (f0.hidden && hideHidden) continue;
       const f = fdrag && fdrag.id === f0.id ? { ...f0, x: fdrag.x, y: fdrag.y } : f0; // mientras se arrastra, sigue al puntero
       ghost = !!f.hidden;
-      const o = makeFeature(f, groundY(m.terrain, m.cols, m.rows, f.x + f.w / 2, f.y + f.h / 2)); o.target = o.p = open.has(f.id) ? 1 : 0; o.set(o.p);
+      const o = makeFeature(f, groundY(gt(m), m.cols, m.rows, f.x + f.w / 2, f.y + f.h / 2)); o.target = o.p = open.has(f.id) ? 1 : 0; o.set(o.p);
       ghost = false;
       if (f.id === selectedId) { // marco dorado alrededor del objeto seleccionado
-        const y0 = groundY(m.terrain, m.cols, m.rows, f.x + f.w / 2, f.y + f.h / 2) + 0.05;
+        const y0 = groundY(gt(m), m.cols, m.rows, f.x + f.w / 2, f.y + f.h / 2) + 0.05;
         const pts = [[f.x - 0.06, f.y - 0.06], [f.x + f.w + 0.06, f.y - 0.06], [f.x + f.w + 0.06, f.y + f.h + 0.06], [f.x - 0.06, f.y + f.h + 0.06], [f.x - 0.06, f.y - 0.06]].map(([x, y]) => new THREE.Vector3(x, y0, y));
         const frame = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffe27a }));
         featLayer.add(frame);
@@ -697,7 +731,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       const fogOpaque = (p.presenting || p.playerView) && m.fogEnabled;
       o.group.visible = !(fogOpaque && hiddenByFog && c.kind === "enemy");
       const pos = drag?.id === t.id ? drag : t;
-      o.group.position.set(pos.x * m.cols, groundY(m.terrain, m.cols, m.rows, pos.x * m.cols, pos.y * m.rows), pos.y * m.rows);
+      o.group.position.set(pos.x * m.cols, groundY(gt(m), m.cols, m.rows, pos.x * m.cols, pos.y * m.rows), pos.y * m.rows);
       const art: TokenArt = { name: c.name, kind: c.kind, hp: c.hp, maxHp: c.maxHp, tempHp: c.tempHp, revealed: c.revealed, showHp: st.tokenHp && !(p.hideEnemyHp && c.kind === "enemy"), imageKey: c.imageKey ?? null, shape: st.tokenShape, showName: st.tokenName, imgScale: c.imgScale, imgX: c.imgX, imgY: c.imgY };
       const wantKey = c.revealed ? (c.imageKey ?? null) : null;
       if (o.portraitKey !== wantKey) {
@@ -778,7 +812,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   let lastMode: MeasureMode = "line";
   let rulerPending = false; // regla «de dos toques»: ya hay punto A y se espera el B
   let measureDown: { x: number; y: number; moved: boolean } | null = null;
-  const cellY = (m: MapDef, c: Cell) => groundY(m.terrain, m.cols, m.rows, c.cx + 0.5, c.cy + 0.5) + 0.15;
+  const cellY = (m: MapDef, c: Cell) => groundY(gt(m), m.cols, m.rows, c.cx + 0.5, c.cy + 0.5) + 0.15;
   const drawRuler = (p: Map3DProps) => {
     clearGroup(rulerLayer); rulerLabel?.el.remove(); rulerLabel = null;
     if (ruler) {
@@ -997,9 +1031,9 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       const key = `${m.id}|${m.imageKey ?? ""}|${m.cols}|${m.rows}|${m.showGrid}|${adjKey(m.imgAdj)}`;
       if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; rulerPending = false; wallKey = ""; featKey = ""; fdrag = null; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
       if (m.terrain !== terrainRef || m.showGrid !== terrainGrid || mapKey !== terrKey) { terrainRef = m.terrain; terrainGrid = m.showGrid; terrKey = mapKey; buildTerrain(m); }
-      if (ground) ground.visible = !m.terrain;
-      if (gridLines) gridLines.visible = m.showGrid && !m.terrain;
-      if (fogMesh && !m.terrain) fogMesh.position.y = 0;
+      if (ground) ground.visible = !m.terrain || !!m.overlay;
+      if (gridLines) gridLines.visible = m.showGrid && (!m.terrain || !!m.overlay);
+      if (fogMesh && (!m.terrain || m.overlay)) fogMesh.position.y = m.overlay && overlayTop > 0 ? overlayTop + 0.04 : 0;
       renderer.domElement.style.cursor = p.tool === "move" ? "grab" : p.tool === "measure" ? "copy" : p.tool === "area" || p.tool === "feature" || p.tool === "terrain" ? "cell" : "crosshair";
       const wk = `${m.id}|${m.sample ?? ""}|${p.walls}|${m.cols}|${m.rows}`;
       if (wk !== wallKey) { wallKey = wk; buildWalls(m, p.walls); }

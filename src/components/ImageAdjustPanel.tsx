@@ -58,7 +58,7 @@ export function ImageAdjustPanel({ map }: { map: MapDef }) {
 
   return (
     <fieldset className="adj-panel">
-      <legend>{map.terrain ? "Plantilla para calcar" : "Imagen del mapa"}</legend>
+      <legend>{map.terrain && !map.overlay ? "Plantilla para calcar" : "Imagen del mapa"}</legend>
       <div className="adj-actions">
         <button className="btn" onClick={() => fileRef.current?.click()}><Icon n="image" size={16} /> Cambiar imagen</button>
         <button className="btn-icon" onClick={() => rotate(-1)} aria-label="Girar a la izquierda" title="Girar a la izquierda"><Icon n="rotl" /></button>
@@ -66,7 +66,7 @@ export function ImageAdjustPanel({ map }: { map: MapDef }) {
         <button className="btn" onClick={reset} disabled={isDefaultAdj(draft) && isDefaultAdj(map.imgAdj)}>Restablecer</button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={replace} />
       </div>
-      {map.terrain && (
+      {map.terrain && !map.overlay && (
         <label className="adj-row">
           <span>Visibilidad de la plantilla</span>
           <input type="range" min={0} max={1} step={0.05} value={map.underlay ?? 0.5} aria-label="Visibilidad de la plantilla"
@@ -78,7 +78,9 @@ export function ImageAdjustPanel({ map }: { map: MapDef }) {
       {slider("Mover arriba y abajo", "dy", -Math.ceil(map.rows / 2), Math.ceil(map.rows / 2), 0.05, (n) => `${n.toFixed(2)} casillas`)}
       {slider("Tamaño", "zoom", 0.5, 2, 0.01, (n) => `${Math.round(n * 100)} %`)}
       {slider("Brillo", "bright", 0.4, 1.6, 0.05, (n) => `${Math.round(n * 100)} %`)}
-      <p className="hint">{map.terrain
+      <p className="hint">{map.overlay
+        ? "La imagen se ve entera y lo que dibujes con «Editar mapa» (muros, agua…) queda encima. Ajusta la imagen hasta que las casillas coincidan con tu dibujo."
+        : map.terrain
         ? "La imagen se ve semitransparente bajo el editor, solo para ti. Pinta suelos y muros encima y ajusta la plantilla hasta que encajen."
         : "Ajusta la imagen bajo la cuadrícula hasta que las casillas del dibujo coincidan con la rejilla. Las columnas y filas (más abajo) fijan cuántas casillas tiene el mapa."}</p>
       {error && <p role="alert" className="error">{error}</p>}
@@ -92,6 +94,7 @@ export function ImageAdjustPanel({ map }: { map: MapDef }) {
  */
 export function ConvertPanel({ map }: { map: MapDef }) {
   const traceImageMap = useBattle((s) => s.traceImageMap);
+  const drawOnImage = useBattle((s) => s.drawOnImage);
   const untraceMap = useBattle((s) => s.untraceMap);
   const [asking, setAsking] = useState(false);
   useEffect(() => setAsking(false), [map.id, map.terrain]);
@@ -99,7 +102,13 @@ export function ConvertPanel({ map }: { map: MapDef }) {
   if (!map.terrain) {
     return (
       <div className="adj-convert">
-        <button className="btn btn-primary" onClick={() => traceImageMap(map.id)}>
+        {map.imageKey && (<>
+          <button className="btn btn-primary" onClick={() => drawOnImage(map.id)}>
+            <Icon n="pencil" size={16} /> Dibujar sobre la imagen
+          </button>
+          <p className="hint">La imagen se queda tal cual y pintas encima muros, agua o terreno difícil. Los muros dibujados frenan las fichas de los jugadores y tapan su vista.</p>
+        </>)}
+        <button className={map.imageKey ? "btn" : "btn btn-primary"} onClick={() => traceImageMap(map.id)}>
           <Icon n="wand" size={16} /> Convertir en mapa editable
         </button>
         <p className="hint">{map.imageKey ? "Crea un suelo editable y deja tu imagen como plantilla para calcar encima. Se conservan las fichas, la niebla y los objetos; puedes volver a la imagen cuando quieras." : "Crea un suelo editable del mismo tamaño para pintar suelos, muros y alturas."}</p>
@@ -110,11 +119,11 @@ export function ConvertPanel({ map }: { map: MapDef }) {
   return (
     <div className="adj-convert">
       {!asking
-        ? <button className="btn" onClick={() => setAsking(true)}>Volver a la imagen</button>
+        ? <button className="btn" onClick={() => setAsking(true)}>{map.overlay ? "Quitar el dibujo" : "Volver a la imagen"}</button>
         : (
           <div className="adj-ask" role="alert">
-            <span>Se perderá lo pintado (suelos, muros y alturas). ¿Volver a la imagen?</span>
-            <button className="btn btn-danger" onClick={() => untraceMap(map.id)}>Sí, volver</button>
+            <span>{map.overlay ? "Se borrará todo lo dibujado sobre la imagen. ¿Quitarlo?" : "Se perderá lo pintado (suelos, muros y alturas). ¿Volver a la imagen?"}</span>
+            <button className="btn btn-danger" onClick={() => untraceMap(map.id)}>{map.overlay ? "Sí, quitar" : "Sí, volver"}</button>
             <button className="btn" onClick={() => setAsking(false)}>No</button>
           </div>
         )}

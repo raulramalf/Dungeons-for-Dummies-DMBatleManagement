@@ -3,7 +3,7 @@ import { cleanLook, type Look } from "./look";
 import { cleanSheet, type Section } from "./sheet";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { isPlayerView } from "../view";
-import { clampSize, emptyTerrain, resizeTerrain } from "./terrain";
+import { VOID, clampSize, emptyTerrain, resizeTerrain } from "./terrain";
 import { generateMap, type GenKind } from "./mapGen";
 import { cellCenter, cellOf, landingCell, nearestFreeCell, tokensOn } from "./floors";
 import { mapFeatures } from "./features";
@@ -78,6 +78,8 @@ interface Actions {
   addEditableSample(name: string, cols: number, rows: number, ed: Editable): string;
   /** Convierte un mapa de imagen en uno editable: suelo de losas y la imagen como plantilla para calcar. */
   traceImageMap(mapId: string): void;
+  /** Activa el dibujo sobre la imagen de un mapa de imagen: la imagen se queda entera y encima se pintan muros, agua, etc. */
+  drawOnImage(mapId: string): void;
   /** Vuelve a la imagen original de un mapa convertido (se pierde lo pintado). Solo si conserva su imagen. */
   untraceMap(mapId: string): void;
   /** Hace editable un mapa de ejemplo que ya está en la batalla (conserva fichas, niebla y puertas abiertas). */
@@ -318,10 +320,14 @@ export const useBattle = create<BattleStore>()(
           maps: s.maps.map((m) => (m.id !== mapId || m.terrain || m.sample ? m : { ...m, terrain: emptyTerrain(m.cols, m.rows, 2, 0), ...(m.imageKey ? { underlay: 0.5 } : {}) })),
         })),
 
+        drawOnImage: (mapId) => set((s) => ({
+          maps: s.maps.map((m) => (m.id !== mapId || m.terrain || m.sample || !m.imageKey ? m : { ...m, terrain: emptyTerrain(m.cols, m.rows, VOID, 0), overlay: true })),
+        })),
+
         untraceMap: (mapId) => set((s) => ({
           maps: s.maps.map((m) => {
             if (m.id !== mapId || !m.terrain || !m.imageKey || m.building || m.sample) return m;
-            const { terrain: _t, underlay: _u, ...rest } = m; void _t; void _u;
+            const { terrain: _t, underlay: _u, overlay: _o, ...rest } = m; void _t; void _u; void _o;
             return rest;
           }),
         })),
@@ -379,7 +385,7 @@ export const useBattle = create<BattleStore>()(
 
         addFloor: (mapId, dir) => {
           const src = get().maps.find((m) => m.id === mapId);
-          if (!src) return null;
+          if (!src || src.overlay) return null;
           const bid = src.building?.id ?? `b-${uid()}`;
           const same = get().maps.filter((m) => m.building?.id === bid);
           const levels = same.map((m) => m.building!.level);

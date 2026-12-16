@@ -334,6 +334,16 @@ frenan el paso, y el dispositivo del jugador recibe el estado completo de la bat
 contra quien abra las herramientas del navegador).
 
 
+### Dibujar sobre la imagen
+
+Un mapa que subes como imagen se puede **dibujar encima** sin convertirlo: **Mapa → Dibujar sobre la imagen** (o el botón del mismo nombre en «Ajustes del mapa → Imagen del mapa»).
+
+- La imagen se ve **entera**; con la herramienta **Editar mapa** pintas encima muros, suelos, agua, lava, etc. Lo que no dibujas es la propia imagen.
+- **Los muros dibujados cuentan:** frenan las fichas de los jugadores, tapan su vista (con «Visión de los jugadores») y las fichas nuevas no caen encima.
+- **En 3D** la imagen es el suelo, los muros se levantan sobre ella y el resto de lo pintado se ve como una mancha de color traslúcida. Las alturas y los modelos de suelo no se usan en este modo.
+- **Borrar** devuelve una casilla a ser solo la imagen. **Quitar el dibujo** (en «Ajustes del mapa») lo borra todo y deja la imagen como estaba.
+- Viaja en la exportación. No hay plantas ni sótanos en estos mapas; para eso, usa **Convertir en mapa editable** (calcar sobre la imagen).
+
 ### Enlace de invitación (un solo enlace para todos)
 
 En **Jugadores → Mostrar en otro dispositivo → Enlace para todos** (hace falta estar conectado a la web) el DM crea **un enlace y un QR** válidos 4 horas. Cada jugador lo abre, escribe su nombre y pide entrar; el DM lo ve en la lista y pulsa **Admitir** (o activa «Admitir automáticamente»). La conexión directa se monta sola, sin copiar códigos, y el dispositivo aparece con el nombre del jugador.

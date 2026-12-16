@@ -33,7 +33,7 @@ export function TerrainBar({ map }: { map: MapDef }) {
   return (
     <div className="area-bar terrain-bar">
       <div className="chips" role="group" aria-label="Herramienta de terreno">
-        {TOOLS.map((t) => <button key={t.id} className="chip" aria-pressed={ed.tool === t.id} title={t.hint} onClick={() => ed.set({ tool: t.id })}><Icon n={t.icon} size={16} /> {t.label}</button>)}
+        {TOOLS.map((t) => <button key={t.id} className="chip" aria-pressed={ed.tool === t.id} title={map.overlay && t.id === "erase" ? "Quita lo dibujado: la casilla vuelve a ser solo la imagen." : t.hint} onClick={() => ed.set({ tool: t.id })}><Icon n={t.icon} size={16} /> {t.label}</button>)}
         <span className="sep" aria-hidden />
         {SHAPES.map((s) => <button key={s.id} className="chip" aria-pressed={ed.shape === s.id} title={s.hint} onClick={() => ed.set({ shape: s.id })}>{s.label}</button>)}
         {ed.shape === "brush" && (

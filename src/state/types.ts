@@ -78,6 +78,8 @@ export interface MapDef {
   imgAdj?: ImageAdjust;
   /** Mapa de imagen convertido en editable: opacidad (0–1) con que la imagen se ve bajo el editor para calcar encima. 0 = oculta. */
   underlay?: number;
+  /** Mapa de imagen con dibujo encima: la imagen se ve entera y el terreno solo pinta lo que el DM dibuja (muros, agua…). Lo «vacío» es suelo libre, no un hueco. */
+  overlay?: boolean;
   /** Salas propias del mapa (las de un mapa de ejemplo convertido en editable). */
   rooms?: Room[];
   /** Con salas: solo ellas deciden qué se ve bajo la niebla (si no, cuenta cualquier casilla). */

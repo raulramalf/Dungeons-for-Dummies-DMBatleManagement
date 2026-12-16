@@ -73,10 +73,10 @@ function useTerrainImage(map: MapDef | null): string | null {
     const id = window.setTimeout(() => {
       // Más píxeles por casilla que antes: así el zoom no pixela. El lienzo no pasa de ~3000 px de lado.
       const px = Math.max(10, Math.min(64, Math.floor(3000 / Math.max(map.cols, map.rows))));
-      drawTerrain(t, map.cols, map.rows, px, { numbers }).toBlob((b) => { if (!b || !alive) return; made = URL.createObjectURL(b); setUrl(made); });
+      drawTerrain(t, map.cols, map.rows, px, { numbers, overlay: map.overlay }).toBlob((b) => { if (!b || !alive) return; made = URL.createObjectURL(b); setUrl(made); });
     }, 40);
     return () => { alive = false; window.clearTimeout(id); if (made) URL.revokeObjectURL(made); };
-  }, [t, map?.cols, map?.rows, numbers]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t, map?.cols, map?.rows, numbers, map?.overlay]); // eslint-disable-line react-hooks/exhaustive-deps
   return url;
 }
 
@@ -100,8 +100,9 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   } : null;
   const bgImage = useMapImage(map?.imageKey ?? null, map?.cols, map?.rows, map?.imgAdj);
   const terrainImage = useTerrainImage(map);
-  const imageUrl = map?.terrain ? terrainImage : bgImage;
-  const underUrl = map?.terrain && map.imageKey && !presenting ? bgImage : null; // plantilla para calcar (solo el DM, solo en el editor)
+  const imageUrl = map?.terrain && !map.overlay ? terrainImage : bgImage;
+  const overUrl = map?.overlay ? terrainImage : null;     // dibujo sobre la imagen: va encima de ella
+  const underUrl = map?.terrain && !map.overlay && map.imageKey && !presenting ? bgImage : null; // plantilla para calcar (solo el DM, solo en el editor)
   const { tool, brush, playerView, snap, view, walls, samples, newMap, measureMode } = useUi();
   const ui = useUi.getState;
   const setSnap = (v: boolean) => ui().set({ snap: v });
@@ -230,7 +231,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             {maps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         )}
-        {map?.terrain && <FloorsBar map={map} />}
+        {map?.terrain && !map.overlay && <FloorsBar map={map} />}
         <details className="addmenu">
           <summary className="btn" title="Crear o añadir un mapa"><Icon n="plus" /> Mapa</summary>
           <div className="addmenu-pop" onClick={(e) => { if ((e.target as HTMLElement).closest("button")) (e.currentTarget.parentElement as HTMLDetailsElement).open = false; }}>
@@ -389,7 +390,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               />
             </Suspense>
           ) : <MapBoard
-            map={map} imageUrl={imageUrl} underUrl={underUrl} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
+            map={map} imageUrl={imageUrl} underUrl={underUrl} overUrl={overUrl} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
             tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
             templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
             onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
@@ -621,7 +622,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
 }
 
 interface BoardProps {
-  map: MapDef; imageUrl: string | null; underUrl: string | null; snap: boolean; tool: Tool; brush: number; playerView: boolean; measureMode: MeasureMode;
+  map: MapDef; imageUrl: string | null; underUrl: string | null; overUrl: string | null; snap: boolean; tool: Tool; brush: number; playerView: boolean; measureMode: MeasureMode;
   /** Oculta la barra y los números de PV de los enemigos (presentación a los jugadores). */
   hideEnemyHp: boolean;
   tokens: Token[]; combatants: Combatant[]; activeId?: string;
@@ -646,7 +647,7 @@ interface BoardProps {
 }
 
 function MapBoard({
-  map, imageUrl, underUrl, snap, tool, playerView, measureMode, hideEnemyHp, tokens, combatants, activeId,
+  map, imageUrl, underUrl, overUrl, snap, tool, playerView, measureMode, hideEnemyHp, tokens, combatants, activeId,
   templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onDrag, canMove, onPaint, onToggleFeature, selectedFeatureId, onSelectFeature, onAddFeature, onUpdateFeature, onTerrain, hideHidden, zoomable,
 }: BoardProps) {
   const tokScale = useSettings((s) => s.tokenScale), tokName = useSettings((s) => s.tokenName), tokHp = useSettings((s) => s.tokenHp);
@@ -934,6 +935,7 @@ function MapBoard({
         style={style}
         onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerCancel={boardUp}
       >
+        {overUrl && <div className="board-over" aria-hidden style={{ backgroundImage: `url(${overUrl})` }} />}
         {underUrl && (map.underlay ?? 0.5) > 0 && <div className="board-under" aria-hidden style={{ backgroundImage: `url(${underUrl})`, opacity: map.underlay ?? 0.5 }} />}
         <canvas ref={fogRef} className="fog" aria-hidden />
         {templates.length > 0 && (

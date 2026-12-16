@@ -11,13 +11,18 @@ function tileOf(id: number, v: number): HTMLCanvasElement {
   return cv;
 }
 
-export function drawTerrain(t: Terrain, cols: number, rows: number, px: number, opts: { numbers?: boolean; shading?: boolean } = {}): HTMLCanvasElement {
+/**
+ * Dibuja el terreno en un lienzo. Con `overlay` (dibujo sobre una imagen) el fondo queda transparente y solo se pintan las casillas dibujadas:
+ * los muros casi opacos y el resto algo traslúcido, para que se siga viendo la imagen de debajo.
+ */
+export function drawTerrain(t: Terrain, cols: number, rows: number, px: number, opts: { numbers?: boolean; shading?: boolean; overlay?: boolean } = {}): HTMLCanvasElement {
   const cv = document.createElement("canvas"); cv.width = cols * px; cv.height = rows * px;
   const g = cv.getContext("2d")!;
-  g.fillStyle = MATERIALS[0].color; g.fillRect(0, 0, cv.width, cv.height);
+  if (!opts.overlay) { g.fillStyle = MATERIALS[0].color; g.fillRect(0, 0, cv.width, cv.height); }
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const i = y * cols + x, mt = matOf(t.mat[i]), h = t.h[i];
     if (mt.id === 0) continue;
+    g.globalAlpha = opts.overlay ? (mt.wall ? 0.92 : mt.liquid ? 0.62 : 0.55) : 1;
     const k = Math.max(0.55, Math.min(1.5, 1 + h * 0.07));
     if (px >= 14) {
       g.drawImage(tileOf(mt.id, variantOf(x, y)), x * px, y * px, px, px);
@@ -34,6 +39,7 @@ export function drawTerrain(t: Terrain, cols: number, rows: number, px: number, 
       else if (mt.pattern === "planks") { g.beginPath(); g.moveTo(x * px, y * px + px / 2); g.lineTo(x * px + px, y * px + px / 2); g.stroke(); }
       else if (mt.pattern === "flags" || mt.pattern === "cobble") g.strokeRect(x * px + 0.5, y * px + 0.5, px - 1, px - 1);
     }
+    g.globalAlpha = 1;
     if (opts.numbers && px >= 18 && h !== 0 && !mt.wall) { g.fillStyle = "rgba(0,0,0,.65)"; g.font = `bold ${Math.floor(px * 0.42)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(h > 0 ? `+${h}` : String(h), x * px + px / 2, y * px + px / 2); }
   }
   if (opts.shading !== false && px >= 14) shadePass(g, t, cols, rows, px);

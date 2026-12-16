@@ -25,6 +25,7 @@ const walkable = (m: MapDef, cx: number, cy: number) => {
   if (cx < 0 || cy < 0 || cx >= m.cols || cy >= m.rows) return false;
   if (!m.terrain) return true;
   const mat = m.terrain.mat[idx(m.cols, cx, cy)];
+  if (m.overlay) return !isWallMat(mat);
   return mat !== VOID && !isWallMat(mat);
 };
 

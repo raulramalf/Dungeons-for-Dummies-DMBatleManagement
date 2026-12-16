@@ -12,10 +12,11 @@ export const MAX_VISION = 30;
 export const clampVision = (n: number) => Math.min(MAX_VISION, Math.max(MIN_VISION, Math.round(Number.isFinite(n) ? n : DEFAULT_VISION)));
 
 /** ¿Tapa la vista esta casilla? Solo los muros y el vacío de un mapa de terreno; los demás mapas no tienen paredes. */
-export function blocksSight(m: Pick<MapDef, "cols" | "rows" | "terrain">, x: number, y: number): boolean {
+export function blocksSight(m: Pick<MapDef, "cols" | "rows" | "terrain" | "overlay">, x: number, y: number): boolean {
   if (!m.terrain) return false;
   if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) return true;
   const mat = m.terrain.mat[idx(m.cols, x, y)] ?? VOID;
+  if (m.overlay) return isWallMat(mat);       // sobre una imagen, lo sin dibujar es suelo libre
   return mat === VOID || isWallMat(mat);
 }
 
@@ -39,7 +40,7 @@ function between(x0: number, y0: number, x1: number, y1: number): [number, numbe
  * Casillas que ve una ficha en (cx, cy) con un radio dado (en casillas): las del círculo a las que llega la vista sin
  * que un muro se interponga. La propia casilla del muro que se ve de frente también cuenta.
  */
-export function visibleCells(m: Pick<MapDef, "cols" | "rows" | "terrain">, cx: number, cy: number, radius: number): [number, number][] {
+export function visibleCells(m: Pick<MapDef, "cols" | "rows" | "terrain" | "overlay">, cx: number, cy: number, radius: number): [number, number][] {
   const r = clampVision(radius), out: [number, number][] = [];
   for (let y = Math.max(0, cy - r); y <= Math.min(m.rows - 1, cy + r); y++) {
     for (let x = Math.max(0, cx - r); x <= Math.min(m.cols - 1, cx + r); x++) {

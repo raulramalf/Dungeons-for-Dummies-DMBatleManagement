@@ -181,11 +181,12 @@ function cleanObjects(r: Obj, cols: number, rows: number): Pick<MapDef, "sample"
 }
 
 /** Terreno editable (materiales y alturas) y planta del edificio. */
-function cleanTerrainAndBuilding(r: Obj, cols: number, rows: number): Pick<MapDef, "terrain" | "building"> {
+function cleanTerrainAndBuilding(r: Obj, cols: number, rows: number): Pick<MapDef, "terrain" | "building" | "overlay"> {
   const terrain = cleanTerrain(r.terrain, cols, rows);
   const b = isObj(r.building) ? r.building : null;
   const building = b && typeof b.id === "string" && /^b-[a-z0-9]{3,20}$/.test(b.id) ? { id: b.id, level: int(b.level, -5, 20, 0) } : undefined;
-  return { ...(terrain ? { terrain } : {}), ...(building && terrain ? { building } : {}) };
+  const overlay = r.overlay === true && !!terrain && !building && typeof r.imageKey === "string" && r.imageKey.length > 0;
+  return { ...(terrain ? { terrain } : {}), ...(building && terrain ? { building } : {}), ...(overlay ? { overlay: true } : {}) };
 }
 
 function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
