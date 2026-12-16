@@ -73,6 +73,8 @@ export const releaseCharacter = () => { cur?.ch?.send({ t: "release" }); };
 export const sendStroke = (mapId: string, pts: number[], color: string, w: number) => { cur?.ch?.send({ t: "draw", stroke: { mapId, pts, color, w } }); };
 export const undoStroke = () => { cur?.ch?.send({ t: "undraw" }); };
 export const clearMyStrokes = () => { cur?.ch?.send({ t: "clearmine" }); };
+/** Áreas de conjuro: el DM las valida, las pone en el mapa y las reparte; el jugador solo puede tocar las suyas. */
+export const sendArea = (op: "add" | "upd" | "del" | "clear", body: Record<string, unknown> = {}) => { cur?.ch?.send({ t: "tpl", op, ...body }); };
 export const requestMove = (x: number, y: number, live = false) => { cur?.ch?.send({ t: "move", x, y, ...(live ? { live: true } : {}) }); };
 
 function onMessage(m: Record<string, unknown>) {

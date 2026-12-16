@@ -7,6 +7,7 @@ import { Channel, candidateSummary, iceDone, newPeer, rtcLog, rtcSupported } fro
 import { checkClaim, checkMove } from "./control";
 import { usePlay } from "../state/play";
 import { cleanStroke, useSketch } from "../state/sketch";
+import { MAX_AREAS_PER_PLAYER, cleanAreaPatch, cleanAreaRequest, ownedAreas } from "../state/areas";
 
 /** Lado del DM: ofrece la batalla a otros dispositivos y les manda, filtrado, lo que cambia. */
 export interface Device { id: number; label: string; state: "waiting" | "connected"; /** Personaje que lleva este dispositivo (id del combatiente). */ player: string | null }
@@ -15,7 +16,7 @@ export const useDevices = create<{ devices: Device[] }>(() => ({ devices: [] }))
 /** Lo que el DM está enseñando ahora (lo rellena `sync.ts`), para dárselo al dispositivo que se conecta. */
 export const hostHooks: { mode: () => string; cam: () => unknown } = { mode: () => "live", cam: () => null };
 
-interface Peer { id: number; pc: RTCPeerConnection; ch: Channel | null; last: Last; timer: ReturnType<typeof setTimeout> | null; claim: string | null; lastMove: number; lastDraw?: number }
+interface Peer { id: number; pc: RTCPeerConnection; ch: Channel | null; last: Last; timer: ReturnType<typeof setTimeout> | null; claim: string | null; lastMove: number; lastDraw?: number; lastArea?: number }
 const peers = new Map<number, Peer>();
 let nextId = 1, counter = 0;
 
@@ -63,6 +64,29 @@ function handleControl(p: Peer, m: Record<string, unknown>) {
     const s = cleanStroke(m.stroke, `dev${p.id}`, `s${now.toString(36)}${p.id}${Math.floor(Math.random() * 1e4).toString(36)}`);
     if (!s || s.mapId !== st.activeMapId) return;            // solo en el mapa que se está viendo
     sk.add(s);
+  } else if (m.t === "tpl") {
+    // Áreas de conjuro de los jugadores: solo en el mapa que se ve, hasta 3 por jugador, y solo toca las suyas.
+    if (!useSketch.getState().enabled) { p.ch?.send({ t: "deny", why: "El DM ha desactivado el pincel y las áreas." }); return; }
+    const owner = `dev${p.id}`, now = Date.now();
+    const b = useBattle.getState();
+    if (m.op === "add") {
+      if (now - (p.lastArea ?? 0) < 150) return;
+      p.lastArea = now;
+      const t = cleanAreaRequest(m.tpl, owner);
+      const mapId = b.activeMapId;
+      if (!t || !mapId) return;
+      const mine = ownedAreas(b.templates, owner, mapId);
+      if (mine.length >= MAX_AREAS_PER_PLAYER) b.removeTemplate(mine[0].id);   // la más antigua deja sitio a la nueva
+      b.addTemplate(t, mapId);
+    } else if (m.op === "upd" && typeof m.id === "string") {
+      const mine = b.templates.find((x) => x.id === m.id && x.owner === owner);
+      const patch = cleanAreaPatch(m.patch);
+      if (mine && patch) b.updateTemplate(mine.id, patch);
+    } else if (m.op === "del" && typeof m.id === "string") {
+      if (b.templates.some((x) => x.id === m.id && x.owner === owner)) b.removeTemplate(m.id);
+    } else if (m.op === "clear") {
+      for (const t of b.templates.filter((x) => x.owner === owner)) b.removeTemplate(t.id);
+    }
   } else if (m.t === "undraw") {
     useSketch.getState().undo(`dev${p.id}`);
   } else if (m.t === "clearmine") {

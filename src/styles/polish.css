@@ -324,3 +324,9 @@ dialog .dialog-head { margin-bottom: .25rem; }
 .token.ghost { opacity: .55; outline: 2px dashed rgba(132, 214, 220, .8); outline-offset: 2px; }
 .init-row.is-hidden { opacity: .7; background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(132, 214, 220, .06) 8px 16px); }
 .init-row.is-hidden .btn-icon.on { color: #84d6dc; }
+
+/* Herramientas del jugador: mover, medir, áreas y pincel */
+.player-tools { display: flex; flex-wrap: wrap; gap: .3rem; }
+.player-tools .pt-btn[aria-pressed="true"] { background: var(--c-rojo, #b8232a); color: #fff; }
+.app.players .map-side.player-side { display: contents; }
+.app.players .measure-bar, .app.players .area-bar { position: fixed; left: .6rem; bottom: 9.4rem; z-index: 39; max-width: min(34rem, calc(100vw - 1.2rem)); max-height: 40dvh; overflow: auto; }

@@ -31,7 +31,7 @@ export function PlayerView() {
   const tool = useUi((s) => s.tool);
   const canSketch = useSketch((s) => s.enabled);
   // Si el DM quita el pincel mientras se usa, se vuelve a «mover».
-  useEffect(() => { if (!canSketch && useUi.getState().tool === "sketch") useUi.getState().set({ tool: "move" }); }, [canSketch]);
+  useEffect(() => { const t = useUi.getState().tool; if (!canSketch && (t === "sketch" || t === "area")) useUi.getState().set({ tool: "move" }); }, [canSketch]);
 
   return (
     <div className="app players">
@@ -67,12 +67,15 @@ export function PlayerView() {
               <button type="button" className={`btn${view === "3d" ? " on" : ""}`} aria-pressed={view === "3d"} onClick={() => useUi.getState().set({ view: "3d", tool: "move" })}><Icon n="cube" size={16} /> 3D</button>
             </div>
           )}
-          {status === "connected" && hasMap && canSketch && (
+          {status === "connected" && hasMap && (
             <div className="player-sketch">
-              <button type="button" className="btn ps-toggle" aria-pressed={tool === "sketch"} onClick={() => useUi.getState().set(tool === "sketch" ? { tool: "move" } : { tool: "sketch", view: "2d" })}>
-                <Icon n="brush" size={16} /> Pincel
-              </button>
-              {tool === "sketch" && <SketchBar />}
+              <div className="player-tools seg" role="group" aria-label="Herramientas">
+                <button type="button" className="btn pt-btn" aria-pressed={tool === "move"} onClick={() => useUi.getState().set({ tool: "move" })}><Icon n="hand" size={16} /> Mover</button>
+                <button type="button" className="btn pt-btn" aria-pressed={tool === "measure"} onClick={() => useUi.getState().set({ tool: tool === "measure" ? "move" : "measure" })}><Icon n="ruler" size={16} /> Medir</button>
+                {canSketch && <button type="button" className="btn pt-btn" aria-pressed={tool === "area"} onClick={() => useUi.getState().set({ tool: tool === "area" ? "move" : "area" })}><Icon n="blast" size={16} /> Áreas</button>}
+                {canSketch && <button type="button" className="btn ps-toggle pt-btn" aria-pressed={tool === "sketch"} onClick={() => useUi.getState().set(tool === "sketch" ? { tool: "move" } : { tool: "sketch", view: "2d" })}><Icon n="brush" size={16} /> Pincel</button>}
+              </div>
+              {tool === "sketch" && canSketch && <SketchBar />}
             </div>
           )}
           {hasMap ? <section className="players-map"><MapPanel presenting /></section> : <div className="players-blank"><span><Icon n="d20" size={72} /></span></div>}

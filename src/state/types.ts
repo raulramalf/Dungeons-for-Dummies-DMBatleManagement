@@ -146,6 +146,8 @@ export interface Template {
   y: number;
   angle: number;
   color: string;
+  /** Dispositivo de jugador que la ha puesto (si no lo puso el DM). */
+  owner?: string;
 }
 
 /**

@@ -401,3 +401,11 @@ Para que los jugadores no sepan dónde están los enemigos ni quiénes son hasta
 - **Importar y exportar:** el estado de oculto viaja en las exportaciones y en los encuentros guardados.
 - **Niebla:** un enemigo ya descubierto sigue tapado a los jugadores si su casilla está bajo la niebla.
 
+## Medir y áreas de conjuro para los jugadores
+
+En su pantalla, el jugador tiene la barra **Mover · Medir · Áreas · Pincel**.
+
+- **Medir:** línea o radio de zona, con los metros y las casillas, igual que el DM. Es solo para quien mide: no se envía a nadie.
+- **Áreas:** bola de fuego, cono de frío, relámpago, etc., o una forma libre con tamaño y color. El jugador las pide, el DM las valida y todos las ven. Cada jugador puede tener **3** a la vez (la más antigua deja sitio a la nueva), y solo mueve, gira o quita **las suyas**. El DM puede quitarlas todas.
+- **Control del DM:** las áreas y el pincel comparten interruptor: **«Los jugadores pueden dibujar y marcar áreas»**, en la barra del pincel del DM. Medir siempre está disponible.
+

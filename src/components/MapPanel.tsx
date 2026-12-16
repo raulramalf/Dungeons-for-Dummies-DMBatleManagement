@@ -29,7 +29,7 @@ import type { Combatant, ImageAdjust, Feature, FeatureKind, MapDef, Shape, Templ
 import { NumInput } from "./NumInput";
 import { DEFAULT_VISION } from "../state/vision";
 import { isPlayerView } from "../view";
-import { requestMove, sendStroke, useViewer } from "../remote/viewer";
+import { requestMove, sendArea, sendStroke, useViewer } from "../remote/viewer";
 import { adjKey, drawAdjusted } from "../state/imageAdjust";
 import { ConvertPanel, ImageAdjustPanel, MapNameField } from "./ImageAdjustPanel";
 import { GridCalibPanel } from "./GridCalibPanel";
@@ -103,6 +103,20 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
     onMove: (_id: string, x: number, y: number) => requestMove(x, y),
     onDrag: (_id: string, x: number, y: number) => { const n = Date.now(); if (n - lastAsk.current > 60) { lastAsk.current = n; requestMove(x, y, true); } },
   } : null;
+  // Áreas del jugador: se las pide al DM (que las valida y las reparte) y solo toca las suyas.
+  const myArea = useSketch((s) => s.me);
+  const areaCtl = isPlayerView ? {
+    mine: (id: string) => !!myArea && templates.some((t) => t.id === id && t.owner === myArea),
+    add: (x: number, y: number) => { sendArea("add", { tpl: { shape: draft.shape, name: draft.name, size: draft.size, width: draft.width, color: draft.color, x, y, angle: 0 } }); return null; },
+    update: (id: string, patch: Partial<Template>) => {
+      if (!(myArea && templates.some((t) => t.id === id && t.owner === myArea))) return;
+      sendArea("upd", { id, patch: { x: patch.x, y: patch.y, angle: patch.angle, size: patch.size, width: patch.width } });
+    },
+    remove: (id: string) => sendArea("del", { id }),
+    clear: () => sendArea("clear"),
+  } : null;
+  const addArea = (x: number, y: number) => (areaCtl ? areaCtl.add(x, y) : addTemplate({ ...draft, x, y, angle: 0 }));
+  const updateArea = areaCtl ? areaCtl.update : updateTemplate;
   const bgImage = useMapImage(map?.imageKey ?? null, map?.cols, map?.rows, map?.imgAdj);
   const terrainImage = useTerrainImage(map, presenting);
   const imageUrl = map?.terrain && !map.overlay ? terrainImage : bgImage;
@@ -176,7 +190,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   // Con la niebla desactivada no tiene sentido pintar: vuelve a «mover».
   const fogOn = !!map?.fogEnabled;
   useEffect(() => { setSelFeature(null); }, [map?.id, tool]);
-  const effectiveTool: Tool = (presenting && !(tool === "sketch" && isPlayerView)) || (!fogOn && (tool === "reveal" || tool === "hide")) || (tool === "terrain" && !map?.terrain) ? "move" : tool;
+  const playerTools = isPlayerView && (tool === "sketch" || tool === "measure" || tool === "area");
+  const effectiveTool: Tool = (presenting && !playerTools) || (!fogOn && (tool === "reveal" || tool === "hide")) || (tool === "terrain" && !map?.terrain) ? "move" : tool;
 
   const onAddFeature = (px: number, py: number): string | null => {
     if (!map) return null;
@@ -437,8 +452,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               <Map3D
                 map={map} walls={walls} measureMode={measureMode} snap={snap} tool={effectiveTool === "sketch" ? "move" : effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
                 tokens={shownTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
-                templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
-                onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
+                templates={mapTemplates} selectedId={presenting && !playerTools ? null : (selected?.id ?? null)} onSelect={setSelectedId}
+                onAddTemplate={addArea} onUpdateTemplate={updateArea}
                 onMove={playerCtl?.onMove ?? moveToken} onDrag={playerCtl?.onDrag} canMove={playerCtl?.canMove} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
                 onToggleFeature={onToggleObj} onTerrain={onTerrain} onUnavailable={() => setGl(false)}
                 selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
@@ -448,15 +463,15 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
           ) : <MapBoard
             map={map} imageUrl={imageUrl} underUrl={underUrl} overUrl={overUrl} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
             tokens={shownTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
-            templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
-            onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
-            onUpdateTemplate={updateTemplate}
+            templates={mapTemplates} selectedId={presenting && !playerTools ? null : (selected?.id ?? null)} onSelect={setSelectedId}
+            onAddTemplate={addArea}
+            onUpdateTemplate={updateArea}
             onMove={playerCtl?.onMove ?? moveToken} onDrag={playerCtl?.onDrag} canMove={playerCtl?.canMove} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
             onToggleFeature={onToggleObj} onTerrain={onTerrain} hideHidden={presenting || (playerView && fogOn)}
             selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
             onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)} zoomable={!presenting || isPlayerView}
           />}
-          {!presenting && <aside className="map-side">
+          {(!presenting || (playerTools && effectiveTool !== "sketch")) && <aside className={`map-side${presenting ? " player-side" : ""}`}>
           {effectiveTool === "terrain" && map.terrain && <TerrainBar map={map} />}
           {effectiveTool === "sketch" && !presenting && <SketchBar dm onClose={() => setTool("move")} />}
 
@@ -515,23 +530,23 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                   ))}
                 </span>
                 {mapTemplates.length > 0 && (
-                  <button className="btn btn-danger" onClick={() => { clearTemplates(map.id); setSelectedId(null); }}>
-                    Quitar todas ({mapTemplates.length})
+                  <button className="btn btn-danger" onClick={() => { if (areaCtl) areaCtl.clear(); else clearTemplates(map.id); setSelectedId(null); }}>
+                    {areaCtl ? "Quitar las mías" : `Quitar todas (${mapTemplates.length})`}
                   </button>
                 )}
               </div>
-              {selected && (
+              {selected && (!areaCtl || areaCtl.mine(selected.id)) && (
                 <div className="map-toolbar selected-bar">
                   <strong>{selected.name}</strong>
                   <label className="toggle">{SIZE_LABEL[selected.shape]}
-                    <NumInput className="num" min={0.5} step={0.5} value={selected.size} onValue={(n) => updateTemplate(selected.id, { size: n })} />
+                    <NumInput className="num" min={0.5} step={0.5} value={selected.size} onValue={(n) => updateArea(selected.id, { size: n })} />
                   </label>
                   {selected.shape !== "sphere" && (
                     <label className="toggle">Ángulo
-                      <NumInput className="num" int min={0} max={359} step={15} value={Math.round(selected.angle)} onValue={(n) => updateTemplate(selected.id, { angle: n })} />°
+                      <NumInput className="num" int min={0} max={359} step={15} value={Math.round(selected.angle)} onValue={(n) => updateArea(selected.id, { angle: n })} />°
                     </label>
                   )}
-                  <button className="btn btn-danger" onClick={() => { removeTemplate(selected.id); setSelectedId(null); }}>Quitar</button>
+                  <button className="btn btn-danger" onClick={() => { if (areaCtl) areaCtl.remove(selected.id); else removeTemplate(selected.id); setSelectedId(null); }}>Quitar</button>
                   <span className="affected" role="status">
                     Afecta a: {affected.length === 0 ? "nadie" : affected.join(", ")}
                   </span>
@@ -595,6 +610,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             </div>
           )}
 
+          {!presenting && (
           <details className="map-settings">
             <summary>Ajustes del mapa</summary>
             <div className="map-toolbar">
@@ -629,12 +645,14 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               <button className="btn btn-danger" onClick={() => onRemoveMap(map)}>Eliminar mapa</button>
             </div>
           </details>
+          )}
 
-          {map.sample || (map.rooms?.length ?? 0) > 0 || (map.features?.length ?? 0) > 0 ? (
+          {!presenting && (map.sample || (map.rooms?.length ?? 0) > 0 || (map.features?.length ?? 0) > 0) ? (
         <RoomsBar map={map} view3d={view === "3d" && gl} walls={walls} onWalls={chooseWalls} onFeature={onToggleObj}
           onToggle={(r, visible) => setRoomVisible(map.id, r.cells.map(([x, y]) => `${x},${y}`), visible)} />
           ) : null}
 
+          {!presenting && (
             <section className="map-tray">
             <p className="eyebrow">Colocar en el mapa</p>
             {unplaced.length === 0 ? (
@@ -673,6 +691,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               </>
             )}
             </section>
+          )}
           </aside>}
         </div>
       )}

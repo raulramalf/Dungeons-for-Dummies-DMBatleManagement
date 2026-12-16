@@ -26,7 +26,7 @@ export function SketchBar({ dm = false, onClose }: { dm?: boolean; onClose?: () 
       <button type="button" className="btn" onClick={undo} title="Deshacer el último trazo"><Icon n="undo" size={16} /> Deshacer</button>
       <button type="button" className="btn" onClick={clearMine}>{dm ? "Borrar los míos" : "Borrar los míos"}</button>
       {dm && <button type="button" className="btn" onClick={() => useSketch.getState().clear()}>Borrar todos</button>}
-      {dm && <label className="toggle sk-allow"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Los jugadores pueden dibujar</label>}
+      {dm && <label className="toggle sk-allow"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Los jugadores pueden dibujar y marcar áreas</label>}
       {onClose && <button type="button" className="btn-icon" onClick={onClose} aria-label="Cerrar el pincel"><Icon n="close" /></button>}
     </div>
   );
