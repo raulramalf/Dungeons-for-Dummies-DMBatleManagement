@@ -352,4 +352,5 @@ En **Jugadores → Mostrar en otro dispositivo → Enlace para todos** (hace fal
 - Un jugador que no es admitido ve el aviso; al cerrar el enlace, los que lo abran después ven que ya no vale.
 - Cada jugador puede pedir entrar una vez por solicitud; la web limita las solicitudes pendientes y las peticiones por minuto.
 - «Conectar desde otra red» (STUN) viene activado para quien entra por enlace; el DM lo elige en el mismo diálogo.
+- **Si el jugador se queda en «Conectando…»:** tras 45 segundos ve el motivo probable y un botón «Volver a intentar». Casi siempre son routers estrictos entre redes distintas, que sin un servidor de retransmisión (TURN) no dejan conectar. Para añadirlo, define al compilar la app `VITE_ICE_SERVERS` con una lista JSON, por ejemplo `[{"urls":"turn:mi.servidor:3478","username":"usuario","credential":"clave"}]`; se usa cuando «Conectar desde otra red» está activo. Lo que va en una variable `VITE_` queda visible en la app publicada: usa credenciales solo para ese fin.
 - Requiere que la web tenga las rutas `/api/v1/room` y haber ejecutado `php artisan migrate` (tablas `salas` y `sala_solicitudes`).

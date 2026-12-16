@@ -29,7 +29,7 @@ export function RemoteJoin({ onClose }: { onClose?: () => void }) {
   // Enlace de invitación (sala): nombre → pedir entrar → esperar al DM → conectar.
   const room = useRef(initialRoom());
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? "");
-  const [ask, setAsk] = useState<"form" | "waiting" | "rejected" | "connecting">("form");
+  const [ask, setAsk] = useState<"form" | "waiting" | "rejected" | "connecting" | "failed">("form");
   const [roomStun, setRoomStun] = useState(() => localStorage.getItem("dfd-stun") !== "0");
   const run = useRef(0);
   useEffect(() => () => { run.current++; }, []);
@@ -55,7 +55,14 @@ export function RemoteJoin({ onClose }: { onClose?: () => void }) {
       if (run.current === my) { setErr("El DM no te ha dado paso a tiempo. Vuelve a intentarlo."); setAsk("form"); }
     } catch (e) { if (run.current === my) { leave(); setErr(errText(e)); setAsk("form"); } }
   };
-  const cancelRoom = () => { run.current++; leave(); setAsk("form"); };
+  const cancelRoom = () => { run.current++; leave(); setErr(""); setAsk("form"); };
+  // Admitido pero sin conexión: o se corta, o pasa demasiado tiempo. En vez de quedarse «Conectando…» para siempre, se explica y se deja reintentar.
+  useEffect(() => {
+    if (!room.current || ask !== "connecting") return;
+    if (status === "lost") { setAsk("failed"); return; }
+    const t = setTimeout(() => { if (useViewer.getState().status !== "connected") { run.current++; leave(); setAsk("failed"); } }, 45_000);
+    return () => clearTimeout(t);
+  }, [ask, status]);
 
   const joinByCode = async () => {
     setBusy(true); setErr("");
@@ -84,16 +91,22 @@ export function RemoteJoin({ onClose }: { onClose?: () => void }) {
     <div className="remote-join" role="dialog" aria-label="Entrar en la partida">
       <h2>Entrar en la partida</h2>
       {!rtcSupported && <p role="alert" className="error">Este navegador no admite conexiones entre dispositivos.</p>}
-      {status === "lost" && <p role="alert" className="error">{viewerError ?? "Se perdió la conexión con el DM."} Vuelve a pedir entrar.</p>}
+      {ask === "form" && status === "lost" && <p role="alert" className="error">{viewerError ?? "Se perdió la conexión con el DM."} Vuelve a pedir entrar.</p>}
       {ask === "form" && (
+
         <form onSubmit={(e) => { e.preventDefault(); void enterRoom(); }}>
           <label>Tu nombre<input type="text" autoComplete="nickname" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Cómo te llama el DM" autoFocus /></label>
-          <label className="toggle"><input type="checkbox" checked={roomStun} onChange={(e) => setRoomStun(e.target.checked)} /> Conectar desde otra red <small>(déjalo activado si no estáis en la misma wifi)</small></label>
+          <label className="opt"><input type="checkbox" checked={roomStun} onChange={(e) => setRoomStun(e.target.checked)} /><span>Conectar desde otra red<small>Déjalo activado si no estáis en la misma wifi.</small></span></label>
           <button className="btn btn-primary" disabled={!rtcSupported || !name.trim()}>Pedir entrar</button>
         </form>
       )}
       {ask === "waiting" && <><p role="status" className="ok-msg">Esperando a que el DM te dé paso…</p><button type="button" className="btn" onClick={cancelRoom}>Cancelar</button></>}
-      {ask === "connecting" && <p role="status" className="ok-msg">Conectando con el DM…</p>}
+      {ask === "connecting" && <p role="status" className="ok-msg">El DM te ha admitido. Conectando…</p>}
+      {ask === "failed" && (<>
+        <p role="alert" className="error">{viewerError ?? "No se pudo establecer la conexión con el DM."}</p>
+        <p className="hint small">Suele pasar cuando el DM y tú estáis en redes distintas y alguno de los routers no deja conectar directo. Prueba: que los dos activéis «Conectar desde otra red», o que os pongáis en la misma wifi, o usar datos móviles en uno de los dos.</p>
+        <button type="button" className="btn btn-primary" onClick={cancelRoom}>Volver a intentar</button>
+      </>)}
       {ask === "rejected" && <><p role="alert" className="error">El DM no te ha admitido.</p><button type="button" className="btn" onClick={cancelRoom}>Volver a intentar</button></>}
       {err && <p role="alert" className="error">{err}</p>}
     </div>
@@ -127,7 +140,7 @@ export function RemoteJoin({ onClose }: { onClose?: () => void }) {
           </>)}
         </div>
       )}
-      <label className="toggle"><input type="checkbox" checked={stun} onChange={(e) => setStun(e.target.checked)} /> Conectar desde otra red <small>(actívalo también en la consola del DM)</small></label>
+      <label className="opt"><input type="checkbox" checked={stun} onChange={(e) => setStun(e.target.checked)} /><span>Conectar desde otra red<small>Actívalo también en la consola del DM.</small></span></label>
       {err && <p role="alert" className="error">{err}</p>}
       {onClose && <button type="button" className="btn" onClick={onClose}>Cerrar</button>}
     </div>

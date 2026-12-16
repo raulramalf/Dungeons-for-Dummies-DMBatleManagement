@@ -225,3 +225,19 @@ dialog .dialog-head { margin-bottom: .25rem; }
 
 /* Dibujo sobre la imagen: el terreno pintado va por encima de la imagen y por debajo de fichas y niebla */
 .board-over { position: absolute; inset: 0; background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none; z-index: 1; border-radius: inherit; }
+
+/* Diálogo «Mostrar en otro dispositivo» y pantalla de entrada del jugador */
+.remote-dialog { width: min(38rem, 96vw); }
+.remote-dialog .dialog-body { max-width: none; gap: .9rem; }
+.remote-dialog .seg, .remote-join .seg { display: flex; flex-wrap: wrap; gap: .4rem; }
+.remote-dialog .seg .chip { flex: 1 1 auto; justify-content: center; }
+.opt { display: flex; align-items: flex-start; gap: .65rem; min-height: var(--tap, 44px); padding: .15rem 0; cursor: pointer; }
+.opt input { flex: none; width: 22px; height: 22px; margin: .1rem 0 0; accent-color: var(--c-oro, #d9b13b); }
+.opt > span { display: grid; gap: .15rem; min-width: 0; font-size: .95rem; }
+.opt small { font-size: .8rem; line-height: 1.35; opacity: .72; }
+.remote-join label.opt { display: flex; }
+.room-panel .code-row { align-items: flex-start; gap: .9rem; }
+.room-panel .room-link { flex: 1 1 14rem; }
+.room-panel .code-row img { flex: none; border-radius: 10px; }
+.room-panel .panel-title { margin: .4rem 0 0; display: flex; align-items: center; }
+.devices li { flex-wrap: wrap; }

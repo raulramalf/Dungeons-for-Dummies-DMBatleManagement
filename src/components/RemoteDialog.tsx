@@ -120,8 +120,9 @@ export function RemoteDialog({ onClose }: { onClose: () => void }) {
           <button type="button" className="chip" aria-pressed={mode === "manual"} onClick={() => { reset(); setMode("manual"); }}>Copiando códigos</button>
         </div>
         {!online && <p className="hint small">Para los códigos cortos hay que conectar con la web (Menú → Web). Sin ella, copia los códigos a mano.</p>}
-        <label className="toggle"><input type="checkbox" checked={stun} onChange={(e) => { setStun(e.target.checked); setRoomStun(e.target.checked); }} /> Conectar desde otra red <small>(usa un servidor público de Google solo para descubrir la dirección; actívalo también en el otro dispositivo)</small></label>
+        <label className="opt"><input type="checkbox" checked={stun} onChange={(e) => { setStun(e.target.checked); setRoomStun(e.target.checked); }} /><span>Conectar desde otra red<small>Usa un servidor público de Google solo para descubrir la dirección. Actívalo también en el otro dispositivo.</small></span></label>
 
+        {devices.some((d) => d.state === "waiting") && <p className="hint small" role="status">Si un dispositivo se queda en «esperando…», lo normal es que no consiga conectar: estáis en redes distintas y falta activar «Conectar desde otra red» en los dos lados, o algún router no lo permite. Se descarta solo a los 2 minutos.</p>}
         {mode !== "room" && !pending && <button type="button" className="btn btn-primary" onClick={create} disabled={busy || !rtcSupported}>{busy ? "Preparando…" : mode === "code" ? "Crear código" : "Crear código de conexión"}</button>}
 
         {mode === "room" && <RoomPanel stun={stun} />}
@@ -191,7 +192,7 @@ function RoomPanel({ stun }: { stun: boolean }) {
         <button type="button" className="btn" onClick={copy}>{copied ? "Copiado" : "Copiar enlace"}</button>
         <button type="button" className="btn" onClick={() => void shutRoom()}>Cerrar enlace</button>
       </div>
-      <label className="toggle"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Admitir automáticamente <small>(entra cualquiera que tenga el enlace)</small></label>
+      <label className="opt"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /><span>Admitir automáticamente<small>Entra cualquiera que tenga el enlace, sin que lo apruebes.</small></span></label>
       <h3 className="panel-title">Solicitudes {waiting.length > 0 && <span className="badge">{waiting.length}</span>}</h3>
       {requests.length === 0 ? <p className="hint small" role="status">Nadie ha pedido entrar todavía.</p> : (
         <ul className="room-requests" aria-label="Solicitudes para entrar">
