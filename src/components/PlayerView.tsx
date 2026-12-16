@@ -24,7 +24,8 @@ export function PlayerView() {
   const [joining, setJoining] = useState(() => parseJoin(location.search) !== null || parseRoom(location.search) !== null);
   const showJoin = status !== "connected" && (joining || status === "lost" || status === "connecting");
   useEffect(() => { document.title = "Dungeons for Dummies · Jugadores"; }, []);
-  const list = started ? combatants : combatants.filter((c) => c.kind === "pc");
+  const list = (started ? combatants : combatants.filter((c) => c.kind === "pc")).filter((c) => !c.hidden);
+  const turnId = combatants[turnIndex]?.id;
   const [openList, setOpenList] = useState(true);
   const view = useUi((s) => s.view);
   const tool = useUi((s) => s.tool);
@@ -49,8 +50,8 @@ export function PlayerView() {
               </button>
               {openList && (
                 <ol>
-                  {list.map((c, i) => (
-                    <li key={c.id} className={`${started && i === turnIndex ? "now" : ""} ${c.kind} ${c.hp <= 0 ? "down" : ""}`}>
+                  {list.map((c) => (
+                    <li key={c.id} className={`${started && c.id === turnId ? "now" : ""} ${c.kind} ${c.hp <= 0 ? "down" : ""}`}>
                       <span className={`avatar avatar-sm kind-${c.kind}`}><Portrait c={c} /></span>
                       <span className="pc-name">{c.revealed ? c.name : "???"}</span>
                       {c.kind === "pc" && c.revealed && c.maxHp > 0 && <span className="pc-hp num" title="Puntos de golpe">{Math.max(0, c.hp)}/{c.maxHp}</span>}

@@ -155,6 +155,10 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   };
 
   const mapTokens = tokens.filter((t) => t.mapId === map?.id);
+  // Los combatientes ocultos no existen para los jugadores: ni su ficha ni su posición.
+  const shownTokens = presenting || playerView
+    ? mapTokens.filter((t) => !combatants.find((c) => c.id === t.combatantId)?.hidden)
+    : mapTokens;
   const mapTemplates = templates.filter((t) => t.mapId === map?.id);
   const selected = mapTemplates.find((t) => t.id === selectedId) ?? null;
   const selFeatureObj = map?.features?.find((f) => f.id === selFeature) ?? null;
@@ -432,7 +436,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             <Suspense fallback={<p className="empty">Cargando mapa 3D…</p>}>
               <Map3D
                 map={map} walls={walls} measureMode={measureMode} snap={snap} tool={effectiveTool === "sketch" ? "move" : effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
-                tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
+                tokens={shownTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
                 templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
                 onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
                 onMove={playerCtl?.onMove ?? moveToken} onDrag={playerCtl?.onDrag} canMove={playerCtl?.canMove} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
@@ -443,7 +447,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             </Suspense>
           ) : <MapBoard
             map={map} imageUrl={imageUrl} underUrl={underUrl} overUrl={overUrl} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
-            tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
+            tokens={shownTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
             templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
             onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })}
             onUpdateTemplate={updateTemplate}
@@ -1085,7 +1089,7 @@ function MapBoard({
           return (
             <div
               key={t.id}
-              className={`token kind-${c.kind} ${inArea.has(t.id) ? "in-area" : ""} ${t.combatantId === activeId ? "active" : ""} ${t.combatantId === pickedId ? "picked" : ""} ${out ? "out" : ""} ${drag?.id === t.id ? "dragging" : ""} ${tool !== "move" ? "passive" : ""}`}
+              className={`token kind-${c.kind} ${inArea.has(t.id) ? "in-area" : ""} ${t.combatantId === activeId ? "active" : ""} ${t.combatantId === pickedId ? "picked" : ""} ${out ? "out" : ""} ${c.hidden ? "ghost" : ""} ${drag?.id === t.id ? "dragging" : ""} ${tool !== "move" ? "passive" : ""}`}
               style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, width: `${(100 / map.cols) * tokScale * sizeOf(c)}%` }}
               onPointerDown={(e) => tokenDown(e, t.id)}
               onPointerMove={tokenMove}

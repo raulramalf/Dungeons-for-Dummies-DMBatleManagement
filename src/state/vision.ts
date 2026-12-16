@@ -62,6 +62,29 @@ export function seers(m: MapDef, tokens: Token[], combatants: Combatant[]): Toke
  * Mapa con la niebla ya desvelada alrededor de las fichas de los jugadores. Si el mapa no tiene visión activada
  * (o no tiene niebla), o no hay nada nuevo que desvelar, devuelve el mismo objeto.
  */
+/**
+ * Combatientes ocultos (no jugadores) que los jugadores ven ahora mismo desde donde están sus fichas:
+ * quedan descubiertos. Solo con la visión de los jugadores activada en el mapa.
+ */
+export function discoveredIds(m: MapDef, tokens: Token[], combatants: Combatant[]): string[] {
+  if (!m.vision || !m.fogEnabled) return [];
+  const hidden = combatants.filter((c) => c.hidden && c.kind !== "pc");
+  if (hidden.length === 0) return [];
+  const seen = new Set<string>();
+  for (const t of seers(m, tokens, combatants)) {
+    const { cx, cy } = cellAt(m, t.x, t.y);
+    for (const [x, y] of visibleCells(m, cx, cy, m.vision.radius)) seen.add(cellKey(x, y));
+  }
+  const out: string[] = [];
+  for (const c of hidden) {
+    const t = tokens.find((k) => k.mapId === m.id && k.combatantId === c.id);
+    if (!t) continue;
+    const { cx, cy } = cellAt(m, t.x, t.y);
+    if (seen.has(cellKey(cx, cy))) out.push(c.id);
+  }
+  return out;
+}
+
 export function withVision(m: MapDef, tokens: Token[], combatants: Combatant[]): MapDef {
   if (!m.vision || !m.fogEnabled) return m;
   const have = new Set(m.revealed);

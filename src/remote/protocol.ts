@@ -33,13 +33,43 @@ export function filterMap(m: MapDef): MapDef {
 }
 
 /** Lo último enviado a un dispositivo, para mandar solo lo que cambia. */
-export interface Last { keys: Map<string, unknown>; maps: Map<string, MapDef>; order: string[] | null }
+export interface Last { keys: Map<string, unknown>; maps: Map<string, MapDef>; order: string[] | null; hid?: { cs?: unknown; vis?: Combatant[]; toksIn?: unknown; toksFor?: unknown; toksOut?: unknown[] } }
 export const newLast = (): Last => ({ keys: new Map(), maps: new Map(), order: null });
 
 export interface Patch { set?: Raw; maps?: { order: string[]; put: Record<string, MapDef> } }
 
+/**
+ * Lo oculto a los jugadores no sale del dispositivo del DM: ni el combatiente, ni su ficha en el mapa, ni su hueco en la lista.
+ * El turno se traduce al orden que ve el otro dispositivo (si le toca a alguien oculto, no se marca a nadie).
+ * Los arrays se reutilizan mientras no cambien, para que la comparación por identidad siga funcionando.
+ */
+export function hideHidden(raw: Raw, last: Last): Raw {
+  const cs = raw.combatants;
+  if (!Array.isArray(cs)) return raw;
+  const all = cs as Combatant[];
+  if (!all.some((c) => c.hidden)) return raw;
+  const h = (last.hid ??= {});
+  if (h.cs !== cs) { h.cs = cs; h.vis = all.filter((c) => !c.hidden); h.toksOut = undefined; }
+  const vis = h.vis as Combatant[];
+  const out: Raw = { ...raw, combatants: vis };
+  const toks = raw.tokens;
+  if (Array.isArray(toks)) {
+    if (h.toksIn !== toks || h.toksFor !== cs || !h.toksOut) {
+      const hid = new Set(all.filter((c) => c.hidden).map((c) => c.id));
+      h.toksIn = toks; h.toksFor = cs; h.toksOut = (toks as { combatantId?: string }[]).filter((t) => !hid.has(t.combatantId ?? ""));
+    }
+    out.tokens = h.toksOut;
+  }
+  if (typeof raw.turnIndex === "number") {
+    const cur = all[raw.turnIndex];
+    out.turnIndex = cur && !cur.hidden ? vis.indexOf(cur) : -1;
+  }
+  return out;
+}
+
 /** Lo que ha cambiado desde `last` (que se actualiza), filtrado. Sin cambios devuelve null. La primera vez lo manda todo. */
-export function diffState(raw: Raw, last: Last): Patch | null {
+export function diffState(rawIn: Raw, last: Last): Patch | null {
+  const raw = hideHidden(rawIn, last);
   const set: Raw = {};
   let any = false;
   let mapsPatch: Patch["maps"];

@@ -18,7 +18,7 @@ export function buildEncounter(name: string, s: Src, selectedIds: string[], with
   const enc: Encounter = {
     id: uid(), name: name.trim().slice(0, 60) || "Encuentro", savedAt: new Date().toISOString(),
     combatants: chosen.map((c) => ({
-      name: c.name, kind: c.kind, initiative: c.initiative, maxHp: c.maxHp, ac: c.ac, imageKey: c.imageKey ?? null, revealed: c.revealed, ...cleanLook(c), ...sheetProp(c.sheet), ...initModProp(c.initMod),
+      name: c.name, kind: c.kind, initiative: c.initiative, maxHp: c.maxHp, ac: c.ac, imageKey: c.imageKey ?? null, revealed: c.revealed, ...(c.hidden ? { hidden: true } : {}), ...cleanLook(c), ...sheetProp(c.sheet), ...initModProp(c.initMod),
     })),
   };
   const map = s.maps.find((m) => m.id === s.activeMapId);
@@ -61,7 +61,7 @@ export function instantiate(
     }
     taken.add(name.toLowerCase());
     return {
-      name, kind: c.kind, hp: c.maxHp, maxHp: c.maxHp, tempHp: 0, ac: c.ac, conditions: [], revealed: c.revealed,
+      name, kind: c.kind, hp: c.maxHp, maxHp: c.maxHp, tempHp: 0, ac: c.ac, conditions: [], revealed: c.revealed, ...(c.hidden ? { hidden: true } : {}),
       initiative: opts.initiative === "roll" ? Math.floor(rng() * 20) + 1 : c.initiative, imageKey: c.imageKey, ...cleanLook(c), ...sheetProp(c.sheet), ...initModProp(c.initMod),
     };
   });

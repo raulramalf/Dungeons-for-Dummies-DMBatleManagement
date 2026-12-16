@@ -8,7 +8,7 @@ import { generateMap, type GenKind } from "./mapGen";
 import { cellCenter, cellOf, landingCell, nearestFreeCell, tokensOn } from "./floors";
 import { mapFeatures } from "./features";
 import { brushCells, cellKey } from "./geometry";
-import { clampVision, withVision } from "./vision";
+import { clampVision, discoveredIds, withVision } from "./vision";
 import type { Instance } from "./encounters";
 import type { ImportData } from "./transfer";
 import { convertedPatch, type Editable } from "./sampleToEditable";
@@ -33,7 +33,7 @@ export interface Battle {
 }
 
 interface Actions {
-  addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed" | "imageKey" | "web" | "sheet" | "initMod">>): void;
+  addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed" | "hidden" | "imageKey" | "web" | "sheet" | "initMod">>): void;
   removeCombatant(id: string): void;
   setInitiative(id: string, value: number): void;
   damage(id: string, amount: number): void;
@@ -41,6 +41,8 @@ interface Actions {
   setTempHp(id: string, amount: number): void;
   toggleCondition(id: string, condition: string): void;
   toggleReveal(id: string): void;
+  /** Oculta o descubre a un combatiente ante los jugadores (su ficha, su nombre y su sitio en la lista). */
+  toggleHidden(id: string): void;
   setPortrait(id: string, imageKey: string | null): void;
   /** Cambia el tamaño de la ficha (en casillas) y el encuadre de su imagen. */
   setLook(id: string, look: Look): void;
@@ -264,6 +266,7 @@ export const useBattle = create<BattleStore>()(
           }, scope === "all" ? "Iniciativa tirada para todos" : "Iniciativa tirada para los enemigos"),
 
         toggleReveal: (id) => commit(update(id, (c) => ({ ...c, revealed: !c.revealed }))),
+        toggleHidden: (id) => commit(update(id, (c) => { const { hidden: _h, ...rest } = c; void _h; return c.hidden ? rest : { ...rest, hidden: true }; })),
 
         nextTurn: () =>
           commit((s) => {
@@ -729,17 +732,25 @@ export function holdVision(combatantId: string, hold: boolean) {
 }
 
 export function startVision(): () => void {
-  const apply = () => {
+  const apply = (discover = true) => {
     const s = useBattle.getState();
     let changed = false;
     const toks = heldVision.size ? s.tokens.filter((t) => !heldVision.has(t.combatantId)) : s.tokens;
     const maps = s.maps.map((m) => { const n = withVision(m, toks, s.combatants); if (n !== m) changed = true; return n; });
-    if (changed) useBattle.setState({ maps });
+    // Los ocultos que los jugadores ya ven (con su visión activada) quedan descubiertos al mover fichas o mapas;
+    // si el DM vuelve a ocultar a uno estando a la vista, se respeta hasta el siguiente movimiento.
+    const found = new Set(!discover ? [] : maps.flatMap((m) => discoveredIds(m, toks, s.combatants)));
+    if (found.size) {
+      const names = s.combatants.filter((c) => found.has(c.id)).map((c) => c.name);
+      const combatants = s.combatants.map((c) => { if (!found.has(c.id)) return c; const { hidden: _h, ...rest } = c; void _h; return rest; });
+      useBattle.setState({ maps, combatants, log: [{ id: uid(), round: s.round, text: `Los jugadores descubren a ${names.join(", ")}` }, ...s.log].slice(0, 200) });
+    } else if (changed) useBattle.setState({ maps });
   };
-  rerunVision = apply;
+  rerunVision = () => apply();
   apply();                                                  // al abrir la app: lo que ya ven los jugadores
   return useBattle.subscribe((s, prev) => {
-    if (s.tokens !== prev.tokens || s.maps !== prev.maps || s.combatants !== prev.combatants) apply();
+    if (s.tokens !== prev.tokens || s.maps !== prev.maps) apply();
+    else if (s.combatants !== prev.combatants) apply(false);
   });
 }
 

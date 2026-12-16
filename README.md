@@ -389,3 +389,15 @@ Cuando un jugador arrastra su ficha desde otro dispositivo, la ficha se mueve en
 - **Escenas:** cuando el DM muestra la narración, los jugadores ven el título y el texto en una tarjeta en mitad de la pantalla, sobre el mapa atenuado (antes sustituía todo el mapa).
 - **Barrera invisible:** en un mapa de imagen, el botón «Muros» dibuja por defecto con el material «Barrera invisible». Bloquea el paso y la visión como un muro, pero no se dibuja como piedra: el DM la ve como una trama punteada turquesa y los jugadores no ven nada (ni en 2D ni en 3D). Se puede cambiar a muro de ladrillo o roca en la barra del editor. Al convertir el mapa en editable completo, las barreras pasan a muros reales.
 - **Pincel:** los jugadores conectados desde otro dispositivo (y el DM, con la herramienta «Pincel» de la barra) dibujan sobre el mapa 2D. Elegir color y grosor, deshacer el último trazo, borrar los propios, y el DM puede borrar todos o desactivar el pincel de los jugadores. Los trazos los valida el DM (límite de puntos, de trazos por dispositivo y de tasa) y se reparten a todos; no se guardan con la batalla. Solo se ven en 2D.
+
+## Enemigos ocultos
+
+Para que los jugadores no sepan dónde están los enemigos ni quiénes son hasta que los descubran:
+
+- **Ocultar:** al añadir un enemigo o aliado, marca **«Oculto a los jugadores»**. Con uno ya añadido, pulsa el botón de la nube en su fila de iniciativa (vuelve a pulsarlo para descubrirlo). Los personajes de jugador no se pueden ocultar.
+- **Qué no ven los jugadores:** ni su ficha en el mapa (2D ni 3D), ni su fila en la lista, ni su sitio en el orden de turnos. El dispositivo del jugador ni siquiera recibe sus datos. En la pantalla de presentación local también desaparecen.
+- **Qué ve el DM:** la ficha atenuada con un borde discontinuo, y la fila con un fondo rayado.
+- **Descubrirlos solos:** con **Visión de los jugadores** y niebla activas, un oculto se descubre en cuanto un jugador suelta su ficha donde lo ve (sin atravesar muros) y queda anotado en el registro. No se descubre mientras se arrastra, solo al soltar. Si lo vuelves a ocultar a mano estando a la vista, se respeta hasta el siguiente movimiento.
+- **Importar y exportar:** el estado de oculto viaja en las exportaciones y en los encuentros guardados.
+- **Niebla:** un enemigo ya descubierto sigue tapado a los jugadores si su casilla está bajo la niebla.
+

@@ -16,6 +16,7 @@ export function AddCombatant() {
   const [ac, setAc] = useState(12);
   const [copies, setCopies] = useState(1);
   const [size, setSize] = useState(1);
+  const [hidden, setHidden] = useState(false);
   const [image, setImage] = useState<Blob | null>(null);
   const [picked, setPicked] = useState<File | null>(null);
   const [error, setError] = useState("");
@@ -35,7 +36,7 @@ export function AddCombatant() {
     for (let i = 1; i <= copies; i++) {
       add({
         name: copies > 1 ? `${base} ${i}` : base,
-        kind, initiative, hp, maxHp: hp, ac, imageKey, ...(size !== 1 ? { size } : {}),
+        kind, initiative, hp, maxHp: hp, ac, imageKey, ...(size !== 1 ? { size } : {}), ...(hidden && kind !== "pc" ? { hidden: true } : {}),
       });
     }
     setName("");
@@ -58,6 +59,11 @@ export function AddCombatant() {
       <label title="Casillas que ocupa su ficha en el mapa">Tamaño
         <select value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Tamaño de la ficha">{CREATURE_SIZES.map((p) => <option key={p.v} value={p.v}>{p.label}</option>)}</select>
       </label>
+      {kind !== "pc" && (
+        <label className="chk" title="Los jugadores no ven su ficha ni su nombre hasta que lo descubras o lo vean">
+          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Oculto a los jugadores
+        </label>
+      )}
       <label>× <NumInput className="num" int min={1} max={20} value={copies} onValue={setCopies} /></label>
       <button type="button" className="btn" onClick={() => fileRef.current?.click()} aria-label="Elegir imagen de la ficha">
         <Icon n="image" /> {image ? "Imagen lista" : "Imagen"}

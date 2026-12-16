@@ -319,3 +319,8 @@ dialog .dialog-head { margin-bottom: .25rem; }
 /* El botón de pincel y su barra en la pantalla de jugador */
 .player-sketch { position: fixed; left: .6rem; bottom: 5.6rem; z-index: 40; display: grid; gap: .45rem; justify-items: start; }
 .player-sketch .ps-toggle[aria-pressed="true"] { background: var(--c-rojo, #b8232a); color: #fff; }
+
+/* Enemigos ocultos: el DM los ve atenuados; los jugadores no los ven. */
+.token.ghost { opacity: .55; outline: 2px dashed rgba(132, 214, 220, .8); outline-offset: 2px; }
+.init-row.is-hidden { opacity: .7; background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(132, 214, 220, .06) 8px 16px); }
+.init-row.is-hidden .btn-icon.on { color: #84d6dc; }

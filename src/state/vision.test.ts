@@ -142,3 +142,41 @@ describe("la niebla se desvela al mover una ficha", () => {
     stop();
   });
 });
+
+describe("enemigos ocultos", () => {
+  beforeEach(() => { useBattle.setState({ combatants: [], tokens: [], maps: [], activeMapId: null, log: [] }); });
+  it("alternar oculto, y se descubre al verlo un jugador con visión", () => {
+    const stop = startVision();
+    const s = useBattle.getState();
+    s.addCombatant({ name: "Okombo", kind: "pc", initiative: 10, hp: 20, maxHp: 20, tempHp: 0, ac: 14 } as never);
+    s.addCombatant({ name: "Ogro", kind: "enemy", initiative: 5, hp: 30, maxHp: 30, tempHp: 0, ac: 12, hidden: true } as never);
+    const [pc, ogre] = useBattle.getState().combatants;
+    expect(ogre.hidden).toBe(true);
+    useBattle.setState({ maps: [base({ id: "m1", fogEnabled: true })], activeMapId: "m1" });
+    s.placeToken(pc.id, "m1", { x: 0.05, y: 0.05 });
+    s.placeToken(ogre.id, "m1", { x: 0.95, y: 0.95 });
+    useBattle.getState().setVision("m1", 3);
+    expect(useBattle.getState().combatants[1].hidden).toBe(true);        // lejos: sigue oculto
+    const tok = useBattle.getState().tokens.find((t) => t.combatantId === pc.id)!;
+    useBattle.getState().moveToken(tok.id, 0.9, 0.9);                    // el jugador se acerca
+    expect(useBattle.getState().combatants[1].hidden).toBeUndefined();   // descubierto
+    expect(useBattle.getState().log[0].text).toContain("Ogro");
+    useBattle.getState().toggleHidden(ogre.id);
+    expect(useBattle.getState().combatants[1].hidden).toBe(true);
+    useBattle.getState().toggleHidden(ogre.id);
+    expect(useBattle.getState().combatants[1].hidden).toBeUndefined();
+    stop();
+  });
+  it("un jugador oculto nunca se descubre solo y sin visión no se descubre", () => {
+    const stop = startVision();
+    const s = useBattle.getState();
+    s.addCombatant({ name: "Okombo", kind: "pc", initiative: 10, hp: 20, maxHp: 20, tempHp: 0, ac: 14 } as never);
+    s.addCombatant({ name: "Ogro", kind: "enemy", initiative: 5, hp: 30, maxHp: 30, tempHp: 0, ac: 12, hidden: true } as never);
+    const [pc, ogre] = useBattle.getState().combatants;
+    useBattle.setState({ maps: [base({ id: "m1", fogEnabled: true })], activeMapId: "m1" });
+    s.placeToken(pc.id, "m1", { x: 0.5, y: 0.5 });
+    s.placeToken(ogre.id, "m1", { x: 0.5, y: 0.5 });
+    expect(useBattle.getState().combatants[1].hidden).toBe(true);        // sin visión activada
+    stop();
+  });
+});

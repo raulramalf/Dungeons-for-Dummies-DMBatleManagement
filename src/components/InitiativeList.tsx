@@ -30,7 +30,7 @@ function InitiativeInput({ id, value }: { id: string; value: number }) {
 }
 
 export function InitiativeList() {
-  const { combatants, turnIndex, toggleReveal, removeCombatant } = useBattle();
+  const { combatants, turnIndex, toggleReveal, toggleHidden, removeCombatant } = useBattle();
   const [lookId, setLookId] = useState<string | null>(null);
   const selectedId = useUi((s) => s.selectedId);
   // Pulsar a quien ya está elegido (o a quien tiene el turno) vuelve a la ficha del turno.
@@ -49,7 +49,7 @@ export function InitiativeList() {
         return (
           <li
             key={c.id}
-            className={`init-row kind-${c.kind} ${i === turnIndex ? "active" : ""} ${out ? "out" : ""} ${selectedId === c.id ? "picked" : ""}`}
+            className={`init-row kind-${c.kind} ${i === turnIndex ? "active" : ""} ${out ? "out" : ""} ${c.hidden ? "is-hidden" : ""} ${selectedId === c.id ? "picked" : ""}`}
             onClick={(e) => { if (!(e.target as HTMLElement).closest("button, input, select, a")) pick(c.id); }}
           >
             <InitiativeInput id={c.id} value={c.initiative} />
@@ -68,6 +68,11 @@ export function InitiativeList() {
                 <button className="btn-icon" onClick={() => toggleReveal(c.id)} aria-label={c.revealed ? `Ocultar el nombre de ${c.name}` : `Mostrar el nombre de ${c.name}`} title={c.revealed ? "Ocultar nombre" : "Mostrar nombre"}>
                   <Icon n={c.revealed ? "eye" : "eyeoff"} />
                 </button>
+                {c.kind !== "pc" && (
+                  <button className={`btn-icon${c.hidden ? " on" : ""}`} onClick={() => toggleHidden(c.id)} aria-pressed={!!c.hidden} aria-label={c.hidden ? `Mostrar a ${c.name} a los jugadores` : `Ocultar a ${c.name} a los jugadores`} title={c.hidden ? "Oculto: los jugadores no lo ven. Pulsa para descubrirlo" : "Ocultar a los jugadores (ficha y lista)"}>
+                    <Icon n="cloud" />
+                  </button>
+                )}
                 <button className="btn-icon danger" onClick={() => removeCombatant(c.id)} aria-label={`Quitar a ${c.name}`} title="Quitar de la batalla"><Icon n="close" /></button>
               </div>
             </div>

@@ -139,6 +139,7 @@ function parseCombatants(raw: unknown, imageKeys: Set<string>): Combatant[] {
       ac: int(r.ac, 0, 99, 10),
       conditions: [...new Set(arr(r.conditions, 30).filter((c): c is string => (CONDITIONS as readonly string[]).includes(c as string)))],
       revealed: bool(r.revealed, true),
+      ...(r.hidden === true ? { hidden: true } : {}),
       imageKey: key,
       ...cleanLook(r), ...sheetProp(r.sheet), ...initModProp(r.initMod),
     });
@@ -280,7 +281,7 @@ function parseEncounters(raw: unknown, imageKeys: Set<string>): Encounter[] {
         name: str(c.name, 60, "Sin nombre") || "Sin nombre", kind: oneOf(c.kind, KINDS, "enemy"),
         initiative: int(c.initiative, -99, 99, 0), maxHp: int(c.maxHp, 1, 9999, 1), ac: int(c.ac, 0, 99, 10),
         imageKey: typeof c.imageKey === "string" && imageKeys.has(c.imageKey) ? c.imageKey : null,
-        revealed: bool(c.revealed, true), ...cleanLook(c), ...sheetProp(c.sheet), ...initModProp(c.initMod),
+        revealed: bool(c.revealed, true), ...(c.hidden === true ? { hidden: true } : {}), ...cleanLook(c), ...sheetProp(c.sheet), ...initModProp(c.initMod),
       });
     }
     if (combatants.length === 0) continue; // un encuentro sin combatientes no sirve para nada

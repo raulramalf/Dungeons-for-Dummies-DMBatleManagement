@@ -35,6 +35,36 @@ describe("filtrado hacia otro dispositivo", () => {
   });
 });
 
+describe("enemigos ocultos", () => {
+  const tok = (id: string, c: string) => ({ id, combatantId: c, mapId: "m", x: 0.5, y: 0.5 });
+  it("no salen combatientes ni fichas ocultos, y el turno se traduce al orden visible", () => {
+    const a = comb({ id: "a", kind: "pc" }), b = comb({ id: "b", hidden: true }), c = comb({ id: "c" });
+    const last = newLast();
+    const p = diffState({ combatants: [a, b, c], tokens: [tok("1", "a"), tok("2", "b"), tok("3", "c")], turnIndex: 2 }, last)!;
+    expect((p.set!.combatants as Combatant[]).map((x) => x.id)).toEqual(["a", "c"]);
+    expect((p.set!.tokens as { id: string }[]).map((x) => x.id)).toEqual(["1", "3"]);
+    expect(p.set!.turnIndex).toBe(1);
+  });
+  it("si el turno es de uno oculto, los jugadores no lo señalan; al descubrirlo aparece", () => {
+    const a = comb({ id: "a", kind: "pc" }), b = comb({ id: "b", hidden: true });
+    const last = newLast();
+    const p1 = diffState({ combatants: [a, b], tokens: [tok("2", "b")], turnIndex: 1 }, last)!;
+    expect(p1.set!.turnIndex).toBe(-1);
+    expect(p1.set!.tokens).toEqual([]);
+    const { hidden: _h, ...open } = b; void _h;
+    const p2 = diffState({ combatants: [a, open], tokens: [tok("2", "b")], turnIndex: 1 }, last)!;
+    expect((p2.set!.combatants as Combatant[]).map((x) => x.id)).toEqual(["a", "b"]);
+    expect((p2.set!.tokens as { id: string }[]).map((x) => x.id)).toEqual(["2"]);
+    expect(p2.set!.turnIndex).toBe(1);
+  });
+  it("sin ocultos no cambia nada", () => {
+    const cs = [comb({ id: "a" })];
+    const last = newLast();
+    const p = diffState({ combatants: cs, turnIndex: 0 }, last)!;
+    expect((p.set!.combatants as Combatant[]).map((x) => x.id)).toEqual(["a"]);
+  });
+});
+
 describe("diferencias de estado", () => {
   it("la primera vez manda todo y después solo lo que cambia", () => {
     const last = newLast();

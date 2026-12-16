@@ -12,6 +12,8 @@ export interface Combatant {
   conditions: string[];
   /** Si es false, el combatiente aparece como «???» en la vista (para sorpresas del DM). */
   revealed: boolean;
+  /** Oculto a los jugadores: no aparece en su mapa ni en su lista hasta que el DM lo descubre (o lo ven con la visión de los jugadores). */
+  hidden?: boolean;
   /** Retrato propio (clave en IndexedDB). Sin él, la ficha muestra las iniciales. */
   imageKey?: string | null;
   /** Casillas de lado que ocupa su ficha en el mapa (por defecto 1). */
@@ -151,7 +153,7 @@ export interface Template {
  * sus fichas, niebla y áreas. Se guarda «a estrenar» (PG al máximo, sin condiciones) para reutilizarlo en otra sesión.
  */
 export interface EncounterCombatant {
-  name: string; kind: Kind; initiative: number; maxHp: number; ac: number; imageKey: string | null; revealed: boolean;
+  name: string; kind: Kind; initiative: number; maxHp: number; ac: number; imageKey: string | null; revealed: boolean; hidden?: boolean;
   size?: number; imgScale?: number; imgX?: number; imgY?: number;
   sheet?: import("./sheet").Section[];
   initMod?: number;
