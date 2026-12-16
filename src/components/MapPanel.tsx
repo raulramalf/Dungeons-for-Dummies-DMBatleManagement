@@ -90,7 +90,7 @@ function useTerrainImage(map: MapDef | null): string | null {
  */
 export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const { maps, activeMapId, tokens, combatants, turnIndex,
-    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, paintFog, setFogAll, setVision, setRoomVisible, toggleFeature, travelStairs, moveTokenToFloor, addFeature, updateFeature, removeFeature, clearFeatures,
+    templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, drawOnImage, paintFog, setFogAll, setVision, setRoomVisible, toggleFeature, travelStairs, moveTokenToFloor, addFeature, updateFeature, removeFeature, clearFeatures,
     addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle();
   const map = maps.find((m) => m.id === activeMapId) ?? null;
   // Pantalla de un jugador: solo mueve su ficha, y lo hace pidiéndoselo al DM (que comprueba y decide).
@@ -215,6 +215,43 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
     if (f && isOpenable(f.kind)) toggleFeature(map.id, id);
   };
 
+  // Arrastrar un combatiente de la bandeja al mapa: aparece donde se suelta (con el dedo o con el ratón).
+  const [ghost, setGhost] = useState<{ x: number; y: number; name: string; kind: string } | null>(null);
+  const trayMoved = useRef(false);
+  const trayDown = (e: PointerEvent<HTMLButtonElement>, id: string, name: string, kind: string) => {
+    if (e.button !== 0 || !map) return;
+    const sx = e.clientX, sy = e.clientY, mapId = map.id; let moved = false;
+    trayMoved.current = false;
+    const onMove = (ev: globalThis.PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      moved = true; trayMoved.current = true; setGhost({ x: ev.clientX, y: ev.clientY, name, kind });
+    };
+    const end = (ev: globalThis.PointerEvent, drop: boolean) => {
+      window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onCancel);
+      setGhost(null);
+      if (!moved || !drop) { if (!drop) trayMoved.current = false; return; }
+      const b = document.querySelector(".board") as HTMLElement | null; if (!b) return;
+      const r = b.getBoundingClientRect();
+      if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) {
+        placeToken(id, mapId, { x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height });
+      }
+      setTimeout(() => { trayMoved.current = false; }, 0);
+    };
+    const onUp = (ev: globalThis.PointerEvent) => end(ev, true);
+    const onCancel = (ev: globalThis.PointerEvent) => end(ev, false);
+    window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onCancel);
+  };
+
+  // Muros sobre un mapa de imagen: bloquean la vista de los jugadores, así que la niebla no se revela a través de ellos.
+  const editorTool = useEditor((s) => s.tool);
+  const canWalls = !!map && !!map.imageKey && !map.sample && (!map.terrain || !!map.overlay);
+  const startWalls = () => {
+    if (!map) return;
+    if (!map.terrain) drawOnImage(map.id);
+    useEditor.getState().set({ tool: "wall", shape: "brush", brush: 1 });
+    setTool("terrain");
+  };
+
   const TOOLS: { id: Tool; label: string; icon: string; needsFog?: boolean; needsTerrain?: boolean }[] = [
     { id: "terrain", label: "Editar mapa", icon: "pencil", needsTerrain: true },
     { id: "move", label: "Mover", icon: "hand" },
@@ -227,6 +264,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
 
   return (
     <div className="map-panel">
+      {ghost && <div className={`tray-ghost kind-${ghost.kind}`} style={{ left: ghost.x, top: ghost.y }} aria-hidden="true">{ghost.name}</div>}
       {!presenting && <div className="map-header">
         {maps.length > 0 && (
           <select value={map?.id ?? ""} onChange={(e) => setActiveMap(e.target.value)} aria-label="Mapa activo">
@@ -322,6 +360,12 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
                   <Icon n={t.icon} size={22} /><span className="rail-tip">{t.label}</span>
                 </button>
               ))}
+              {canWalls && (
+                <button className="rail-btn" aria-pressed={effectiveTool === "terrain" && editorTool === "wall"} onClick={startWalls}
+                  title="Muros: bloquean la vista y la niebla de los jugadores" aria-label="Muros que bloquean la vista">
+                  <Icon n="brick" size={22} /><span className="rail-tip">Muros (bloquean la vista)</span>
+                </button>
+              )}
             </div>
           )}
           {selFeatureObj && effectiveTool === "feature" && (
@@ -589,7 +633,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               <ul className="tray-list">
                 {unplaced.map((c) => (
                   <li key={c.id}>
-                    <button className={`btn tray-btn kind-${c.kind}`} onClick={() => placeToken(c.id)}><Icon n="plus" size={15} /> {c.name}</button>
+                    <button className={`btn tray-btn kind-${c.kind}`} onPointerDown={(e) => trayDown(e, c.id, c.name, c.kind)} onClick={(e) => { if (trayMoved.current) { e.preventDefault(); trayMoved.current = false; return; } placeToken(c.id); }}
+                      title="Pulsa para colocarlo en el centro, o arrástralo al mapa donde quieras"><Icon n="plus" size={15} /> {c.name}</button>
                   </li>
                 ))}
               </ul>
@@ -682,6 +727,8 @@ function MapBoard({
     const w = wrapRef.current; if (!w || !zoomable) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      // Mayús + rueda, o el desplazamiento lateral del trackpad, mueven el mapa de lado; la rueda sola (y el pellizco) hacen zoom.
+      if (!e.ctrlKey && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))) { w.scrollLeft += e.deltaX || e.deltaY; return; }
       const k = e.ctrlKey ? 0.012 : 0.0016;
       zoomAt(useUi.getState().zoom * Math.exp(-e.deltaY * k), e.clientX, e.clientY);
     };
@@ -704,6 +751,20 @@ function MapBoard({
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ d: number; z: number; mx: number; my: number } | null>(null);
   const pan = useRef<{ x: number; y: number; sl: number; st: number } | null>(null);
+  const spaceHeld = useRef(false);
+  const [spacePan, setSpacePan] = useState(false);
+  // Barra espaciadora pulsada: arrastrar mueve el mapa con cualquier herramienta.
+  useEffect(() => {
+    if (!zoomable) return;
+    const typing = (t: EventTarget | null) => { const el = t as HTMLElement | null; return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable); };
+    // Solo con el puntero sobre el mapa: en el resto de la pantalla la barra espaciadora sigue activando botones.
+    const overBoard = () => !!document.querySelector(".board:hover");
+    const dn = (e: KeyboardEvent) => { if (e.code === "Space" && !typing(e.target) && (spaceHeld.current || overBoard())) { e.preventDefault(); spaceHeld.current = true; setSpacePan(true); } };
+    const up = (e: KeyboardEvent) => { if (e.code === "Space") { if (spaceHeld.current) e.preventDefault(); spaceHeld.current = false; setSpacePan(false); } };
+    const off = () => { spaceHeld.current = false; setSpacePan(false); };
+    window.addEventListener("keydown", dn); window.addEventListener("keyup", up); window.addEventListener("blur", off);
+    return () => { window.removeEventListener("keydown", dn); window.removeEventListener("keyup", up); window.removeEventListener("blur", off); };
+  }, [zoomable]);
   const mid = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; };
   const wrapDown = (e: PointerEvent) => {
     if (!zoomable || e.pointerType !== "touch") return;
@@ -852,7 +913,7 @@ function MapBoard({
   const boardDown = (e: PointerEvent) => {
     if (!e.isPrimary || pinch.current) return;
     // Mover el mapa acercado: arrastrando en un hueco con «Mover», o con el botón central en cualquier herramienta.
-    if (e.button === 1 || (tool === "move" && !(e.target as HTMLElement).closest(".token, .feature"))) {
+    if (e.button === 1 || spaceHeld.current || (tool === "move" && !(e.target as HTMLElement).closest(".token, .feature"))) {
       const w = wrapRef.current; if (w && e.button !== 2) { e.currentTarget.setPointerCapture(e.pointerId); pan.current = { x: e.clientX, y: e.clientY, sl: w.scrollLeft, st: w.scrollTop }; }
       return;
     }
@@ -935,7 +996,7 @@ function MapBoard({
     <div className="board-wrap" ref={wrapRef} onPointerDownCapture={wrapDown} onPointerMoveCapture={wrapMove} onPointerUpCapture={wrapUp} onPointerCancelCapture={wrapUp}>
       <div
         ref={boardRef}
-        className={`board tool-${tool} ${map.showGrid ? "grid-on" : ""}${zoom > 1 ? " zoomed" : ""}`}
+        className={`board tool-${tool} ${map.showGrid ? "grid-on" : ""}${zoom > 1 ? " zoomed" : ""}${spacePan ? " space-pan" : ""}`}
         style={style}
         onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerCancel={boardUp}
       >

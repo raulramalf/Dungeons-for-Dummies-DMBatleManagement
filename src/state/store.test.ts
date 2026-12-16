@@ -81,8 +81,21 @@ describe("mapas y fichas", () => {
     const [a, b] = s().combatants;
     s().placeToken(a.id); s().placeToken(b.id); s().placeToken(a.id);
     expect(s().tokens).toHaveLength(2);
-    expect(s().tokens[0]).toMatchObject({ x: 0.05, y: 0.05 });
-    expect(s().tokens[1]).toMatchObject({ x: 0.15, y: 0.05 });
+    const [t0, t1] = s().tokens;
+    expect(`${t0.x},${t0.y}`).not.toBe(`${t1.x},${t1.y}`);
+    expect(t0.x).toBeGreaterThan(0.2); expect(t0.x).toBeLessThan(0.8);     // sin sitio elegido: hacia el centro, no en la esquina
+    expect(t0.y).toBeGreaterThan(0.2); expect(t0.y).toBeLessThan(0.8);
+  });
+
+  it("coloca la ficha donde se suelta, y si está ocupado, en la casilla libre más cercana", () => {
+    mapa();
+    add("A", 10); add("B", 9);
+    const [a, b] = s().combatants;
+    s().placeToken(a.id, undefined, { x: 0.05, y: 0.05 });
+    expect(s().tokens[0]).toMatchObject({ x: 0.05, y: 0.05 });         // exactamente en la casilla soltada
+    s().placeToken(b.id, undefined, { x: 0.05, y: 0.05 });             // misma casilla: al lado
+    expect(`${s().tokens[1].x},${s().tokens[1].y}`).not.toBe("0.05,0.05");
+    expect(Math.abs(s().tokens[1].x - 0.05) + Math.abs(s().tokens[1].y - 0.05)).toBeLessThan(0.3);
   });
 
   it("mantiene la ficha dentro del mapa y la borra con su combatiente", () => {

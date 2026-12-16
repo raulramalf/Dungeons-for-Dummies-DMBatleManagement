@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useBattle } from "../state/store";
 import { claimCharacter, releaseCharacter, useViewer } from "../remote/viewer";
 import { MOVE_LABEL } from "../state/play";
+import { HpBar } from "./HpBar";
 import { Portrait } from "./Portrait";
 
 /**
@@ -50,6 +51,12 @@ export function PlayerHud() {
 
   const yourTurn = turnId === mine.id;
   return (
+    <>
+    <div className="player-me" role="status" aria-label={`Vida de ${mine.name}`}>
+      <strong className="pm-name">{mine.name}</strong>
+      <span className="pm-hp">PG</span>
+      <HpBar hp={mine.hp} maxHp={mine.maxHp} tempHp={mine.tempHp} />
+    </div>
     <div className="player-hud" role="region" aria-label="Tu personaje">
       <div className="ph-main">
         <strong>{mine.name}</strong>
@@ -58,5 +65,6 @@ export function PlayerHud() {
       <button type="button" className="btn" onClick={releaseCharacter}>Cambiar</button>
       {notice && <p role="status" aria-live="polite" className="ph-notice">{notice}</p>}
     </div>
+    </>
   );
 }

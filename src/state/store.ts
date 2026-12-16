@@ -97,7 +97,8 @@ interface Actions {
   addFloor(mapId: string, dir: 1 | -1): string | null;
   removeMap(id: string): void;
   setActiveMap(id: string): void;
-  placeToken(combatantId: string, mapId?: string): void;
+  /** Coloca una ficha; con `at` (fracciones del tablero) aparece donde se suelta, y si está ocupado, en la casilla libre más cercana. */
+  placeToken(combatantId: string, mapId?: string, at?: { x: number; y: number }): void;
   moveToken(id: string, x: number, y: number): void;
   addTemplate(t: Omit<Template, "id" | "mapId">, mapId?: string): string | null;
   updateTemplate(id: string, patch: Partial<Omit<Template, "id" | "mapId">>): void;
@@ -557,18 +558,18 @@ export const useBattle = create<BattleStore>()(
 
         setActiveMap: (id) => set({ activeMapId: id }),
 
-        placeToken: (combatantId, mapId) =>
+        placeToken: (combatantId, mapId, at) =>
           set((s) => {
             const map = s.maps.find((m) => m.id === (mapId ?? s.activeMapId));
             if (!map || !s.combatants.some((c) => c.id === combatantId)) return {};
             if (s.tokens.some((t) => t.mapId === map.id && t.combatantId === combatantId)) return {};
             // Mapas con terreno: casilla transitable libre más cercana al centro (no fuera de la sala). Imágenes: primera libre por filas.
             const taken = s.tokens.filter((t) => t.mapId === map.id).map((t) => cellOf(map, t));
-            let { cx, cy } = nearestFreeCell(map, taken, Math.floor(map.cols / 2), Math.floor(map.rows / 2));
-            if (!map.terrain) {
-              const used = new Set(taken.map((c) => `${c.cx},${c.cy}`));
-              outer: for (cy = 0; cy < map.rows; cy++) for (cx = 0; cx < map.cols; cx++) if (!used.has(`${cx},${cy}`)) break outer;
-            }
+            const want = at
+              ? { cx: Math.min(map.cols - 1, Math.max(0, Math.floor(clamp01(at.x) * map.cols))), cy: Math.min(map.rows - 1, Math.max(0, Math.floor(clamp01(at.y) * map.rows))) }
+              : { cx: Math.floor(map.cols / 2), cy: Math.floor(map.rows / 2) };
+            // Sin sitio elegido, el centro del mapa (no la esquina): la casilla libre más cercana, sin salirse de la sala.
+            const { cx, cy } = nearestFreeCell(map, taken, want.cx, want.cy);
             const token: Token = {
               id: uid(), mapId: map.id, combatantId,
               x: (Math.min(cx, map.cols - 1) + 0.5) / map.cols,

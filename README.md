@@ -376,3 +376,10 @@ En **Jugadores → Mostrar en otro dispositivo → Enlace para todos** (hace fal
 La pantalla de jugador siempre arranca en 2D y su elección 2D/3D no se guarda entre sesiones. En 2D el jugador acerca con la rueda o el pellizco y desplaza arrastrando. En 3D puede orbitar, acercar y desplazar por su cuenta; si el DM mueve su cámara, la del jugador la sigue.
 
 Cuando un jugador arrastra su ficha desde otro dispositivo, la ficha se mueve en el mapa del DM pero no desvela niebla por el camino: la visión solo se aplica donde la suelta. La barra inferior del jugador muestra solo el nombre de su personaje, la regla de movimiento y el botón «Cambiar».
+
+### Mapa 2D, muros de visión, colocar fichas y vida del jugador
+
+- **Mover el mapa acercado:** arrastrar en un hueco con la herramienta «Mover»; **Mayús + rueda** (o el desplazamiento lateral del trackpad) mueven de lado; mantener **Espacio** con el puntero sobre el mapa y arrastrar lo mueve con cualquier herramienta; con dos dedos en pantallas táctiles. La rueda sola y el pellizco hacen zoom.
+- **Muros que bloquean la vista:** en un mapa de imagen, el botón «Muros» de la barra de herramientas prepara el dibujo sobre la imagen y activa el pincel de muro. La visión de los jugadores no atraviesa esos muros (activa «Visión de los jugadores» en los ajustes del mapa).
+- **Colocar un combatiente donde quieras:** en «Colocar en el mapa», arrastra su botón hasta el punto del mapa (ratón o dedo). Un clic sin arrastrar lo coloca en el centro, ya no en la esquina; si la casilla está ocupada o es muro, usa la libre más cercana.
+- **Pantalla del jugador:** una tarjeta arriba, en el centro, muestra el nombre y la vida de su personaje.

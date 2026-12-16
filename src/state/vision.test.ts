@@ -112,14 +112,14 @@ describe("la niebla se desvela al mover una ficha", () => {
     useBattle.getState().setVision("m1", 3);
     const tok = useBattle.getState().tokens[0];
     holdVision(pc.id, true);
-    useBattle.getState().moveToken(tok.id, 0.5, 0.5);          // a mitad de camino, aún arrastrando
-    expect(useBattle.getState().maps[0].revealed).not.toContain("10,10");
+    useBattle.getState().moveToken(tok.id, 0.3, 0.3);          // a mitad de camino, aún arrastrando
+    expect(useBattle.getState().maps[0].revealed).not.toContain("6,6");
     useBattle.getState().moveToken(tok.id, 0.9, 0.9);
     expect(useBattle.getState().maps[0].revealed).not.toContain("18,18");
     holdVision(pc.id, false);                                   // suelta: ahora sí, solo desde aquí
     const r = useBattle.getState().maps[0].revealed;
     expect(r).toContain("18,18");
-    expect(r).not.toContain("10,10");
+    expect(r).not.toContain("6,6");
     stop();
   });
 });

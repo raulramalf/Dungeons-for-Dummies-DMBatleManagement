@@ -284,3 +284,18 @@ dialog .dialog-head { margin-bottom: .25rem; }
 /* Pantalla de jugadores: al acercar, el mapa 2D crece de verdad y se desplaza dentro de su caja (antes el alto quedaba limitado). */
 .players-map .board { max-height: none; width: calc(min(100%, calc((100dvh - 6rem) * var(--cols) / var(--rows))) * var(--zoom, 1)); }
 .players-map .board-wrap { max-height: 100%; overflow: auto; }
+
+/* Arrastrar un combatiente de la bandeja al mapa */
+.tray-btn { touch-action: none; cursor: grab; }
+.tray-ghost { position: fixed; z-index: 90; transform: translate(-50%, -120%); pointer-events: none; padding: .3rem .7rem; border-radius: 999px; background: var(--c-rojo, #b8232a); color: #fff; font-weight: 700; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); opacity: .92; white-space: nowrap; }
+.tray-ghost.kind-enemy { background: #7d1d22; }
+.tray-ghost.kind-ally { background: #2f6b46; }
+.board.space-pan { cursor: grab; }
+
+/* Vida del personaje, arriba en la pantalla del jugador */
+.player-me { position: fixed; top: .6rem; left: 50%; transform: translateX(-50%); z-index: 40; display: grid; grid-template-columns: auto auto; align-items: baseline; gap: .1rem .8rem; min-width: 12rem; max-width: min(22rem, 60vw); padding: .45rem .8rem .55rem; border-radius: 12px; background: rgba(20, 12, 14, .86); box-shadow: 0 6px 18px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .08); backdrop-filter: blur(6px); }
+.player-me .pm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-me .pm-hp { justify-self: end; font-size: .9rem; white-space: nowrap; }
+.player-me .pm-hp { opacity: .7; font-size: .8rem; letter-spacing: .06em; }
+.player-me .hpbar { height: 1.15rem; }
+.player-me .hpbar { grid-column: 1 / -1; }
