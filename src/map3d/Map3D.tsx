@@ -133,7 +133,8 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   // Cámara compartida: el DM manda la suya y la ventana de jugadores la sigue (sin controles propios).
   let unsubCam = () => {};
   if (isPlayerView) {
-    controls.enabled = false;
+    // El jugador puede orbitar, acercar y desplazar por su cuenta; si el DM mueve su cámara, la suya la sigue.
+    controls.enabled = true;
     unsubCam = camBus.subscribe((c) => {
       controls.target.set(c.t[0], 0, c.t[1]);
       camera.position.set(c.t[0] + c.o[0], c.o[1], c.t[1] + c.o[2]);

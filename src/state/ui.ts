@@ -32,8 +32,8 @@ const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 
 export const useUi = create<Ui>()((set) => ({
   tool: "move",
-  // En la pantalla de jugadores el 2D es lo cómodo (zoom y desplazamiento propios); el DM sigue con lo que prefiera.
-  view: ((v) => (v === "2d" || v === "3d" ? v : isPlayerView ? "2d" : "3d"))(read("dfd-map-view")),
+  // En la pantalla de jugadores se empieza siempre en 2D (zoom y desplazamiento propios) y su elección no se guarda; el DM sigue con lo que prefiera.
+  view: isPlayerView ? "2d" : ((v) => (v === "2d" || v === "3d" ? v : "3d"))(read("dfd-map-view")),
   snap: read("dfd-snap") !== "0",
   playerView: false,
   brush: 2,
@@ -41,7 +41,7 @@ export const useUi = create<Ui>()((set) => ({
   measureMode: read("dfd-measure") === "radius" ? "radius" : "line",
   zoom: 1, fitTick: 0, newMap: false, samples: false, gridPanel: false, selectedId: null, uploadTick: 0, blankTick: 0,
   set: (p) => {
-    if (p.view) write("dfd-map-view", p.view);
+    if (p.view && !isPlayerView) write("dfd-map-view", p.view);
     if (p.walls) write("dfd-walls", p.walls);
     if (p.snap !== undefined) write("dfd-snap", p.snap ? "1" : "0");
     if (p.measureMode) write("dfd-measure", p.measureMode);
