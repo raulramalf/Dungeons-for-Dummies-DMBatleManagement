@@ -9,6 +9,7 @@ import { joinLink } from "../remote/protocol";
 import { admit, openRoom, reject, setAuto, setRoomStun, shutRoom, useRoom } from "../remote/room";
 import { rtcSupported } from "../remote/rtc";
 import { Icon } from "./Icon";
+import { RtcDetails } from "./RtcDetails";
 
 type Pending = { id: number; offer: string; finish(answer: string): Promise<void>; cancel(): void };
 const errText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : "Ocurrió un error inesperado.");
@@ -21,7 +22,8 @@ export function RemoteDialog({ onClose }: { onClose: () => void }) {
   const devices = useDevices((s) => s.devices);
   const pcs = useBattle((s) => s.combatants).filter((c) => c.kind === "pc");
   const { mode: moveMode, setMode: setMoveMode } = usePlay();
-  const [stun, setStun] = useState(() => localStorage.getItem("dfd-stun") === "1");
+  // Activado por defecto: para el enlace de invitación los jugadores casi siempre están en otra red (la elección se recuerda).
+  const [stun, setStun] = useState(() => localStorage.getItem("dfd-stun") !== "0");
   const [mode, setMode] = useState<"code" | "manual" | "room">(online ? "room" : "manual");
   const [pending, setPending] = useState<Pending | null>(null);
   const [code, setCode] = useState<{ value: string; link: string; qr: string; left: number } | null>(null);
@@ -123,6 +125,7 @@ export function RemoteDialog({ onClose }: { onClose: () => void }) {
         <label className="opt"><input type="checkbox" checked={stun} onChange={(e) => { setStun(e.target.checked); setRoomStun(e.target.checked); }} /><span>Conectar desde otra red<small>Usa un servidor público de Google solo para descubrir la dirección. Actívalo también en el otro dispositivo.</small></span></label>
 
         {devices.some((d) => d.state === "waiting") && <p className="hint small" role="status">Si un dispositivo se queda en «esperando…», lo normal es que no consiga conectar: estáis en redes distintas y falta activar «Conectar desde otra red» en los dos lados, o algún router no lo permite. Se descarta solo a los 2 minutos.</p>}
+        <RtcDetails />
         {mode !== "room" && !pending && <button type="button" className="btn btn-primary" onClick={create} disabled={busy || !rtcSupported}>{busy ? "Preparando…" : mode === "code" ? "Crear código" : "Crear código de conexión"}</button>}
 
         {mode === "room" && <RoomPanel stun={stun} />}

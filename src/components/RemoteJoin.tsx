@@ -5,6 +5,7 @@ import { joinWithOffer, leave, useViewer } from "../remote/viewer";
 import { entryStatus, fetchOffer, postAnswer, postEntryAnswer, requestEntry } from "../remote/relay";
 import { parseJoin, parseRoom } from "../remote/protocol";
 import { rtcSupported } from "../remote/rtc";
+import { RtcDetails } from "./RtcDetails";
 
 const errText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : "Ocurrió un error inesperado.");
 const initial = () => parseJoin(location.search);
@@ -101,10 +102,11 @@ export function RemoteJoin({ onClose }: { onClose?: () => void }) {
         </form>
       )}
       {ask === "waiting" && <><p role="status" className="ok-msg">Esperando a que el DM te dé paso…</p><button type="button" className="btn" onClick={cancelRoom}>Cancelar</button></>}
-      {ask === "connecting" && <p role="status" className="ok-msg">El DM te ha admitido. Conectando…</p>}
+      {ask === "connecting" && <><p role="status" className="ok-msg">El DM te ha admitido. Conectando…</p><RtcDetails /></>}
       {ask === "failed" && (<>
         <p role="alert" className="error">{viewerError ?? "No se pudo establecer la conexión con el DM."}</p>
         <p className="hint small">Suele pasar cuando el DM y tú estáis en redes distintas y alguno de los routers no deja conectar directo. Prueba: que los dos activéis «Conectar desde otra red», o que os pongáis en la misma wifi, o usar datos móviles en uno de los dos.</p>
+        <RtcDetails title="Detalles técnicos (enséñaselos al DM)" />
         <button type="button" className="btn btn-primary" onClick={cancelRoom}>Volver a intentar</button>
       </>)}
       {ask === "rejected" && <><p role="alert" className="error">El DM no te ha admitido.</p><button type="button" className="btn" onClick={cancelRoom}>Volver a intentar</button></>}

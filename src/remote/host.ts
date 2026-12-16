@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { get } from "idb-keyval";
 import { useBattle } from "../state/store";
 import { IMAGE_MIMES, blobToBase64, decodeSignal, diffState, encodeSignal, imageChunks, newLast, rawSnapshot, type Last } from "./protocol";
-import { Channel, iceDone, newPeer, rtcSupported } from "./rtc";
+import { Channel, candidateSummary, iceDone, newPeer, rtcLog, rtcSupported } from "./rtc";
 import { checkClaim, checkMove } from "./control";
 import { usePlay } from "../state/play";
 
@@ -100,7 +100,7 @@ async function serveImage(p: Peer, key: unknown) {
 /** Empieza un emparejamiento: devuelve el código de oferta y, con la respuesta del otro dispositivo, lo termina. */
 export async function startPairing(stun: boolean, label?: string): Promise<{ id: number; offer: string; finish(answer: string): Promise<void>; cancel(): void }> {
   if (!rtcSupported) throw new Error("Este navegador no admite conexiones entre dispositivos.");
-  const pc = newPeer(stun), id = nextId++;
+  const id = nextId++, pc = newPeer(stun, `[DM #${id}]`);
   const peer: Peer = { id, pc, ch: null, last: newLast(), timer: null, claim: null, lastMove: 0 };
   const n = ++counter;
   labels.set(id, label?.trim() ? label.trim().slice(0, 40) : `Dispositivo ${n}`);
@@ -108,6 +108,7 @@ export async function startPairing(stun: boolean, label?: string): Promise<{ id:
   const dc = pc.createDataChannel("dfd");
   peer.ch = new Channel(dc, (m) => { if (m.t === "img?") void serveImage(peer, m.key); else handleControl(peer, m); });
   dc.onopen = () => {
+    rtcLog(`[DM #${id}] canal abierto: conectado`);
     if (peer.timer) { clearTimeout(peer.timer); peer.timer = null; }
     peer.last = newLast(); push(peer);
     peer.ch?.send({ t: "mode", mode: hostHooks.mode() });
@@ -116,11 +117,18 @@ export async function startPairing(stun: boolean, label?: string): Promise<{ id:
     setDevices();
   };
   dc.onclose = () => dropDevice(id);
-  pc.onconnectionstatechange = () => { if (["failed", "closed", "disconnected"].includes(pc.connectionState)) dropDevice(id); };
+  let gone: ReturnType<typeof setTimeout> | null = null;
+  pc.onconnectionstatechange = () => {
+    if (gone) { clearTimeout(gone); gone = null; }
+    // «disconnected» es pasajero (un cambio de wifi, un tirón de datos móviles): se espera un poco antes de dar el dispositivo por perdido.
+    if (pc.connectionState === "disconnected") gone = setTimeout(() => { if (pc.connectionState !== "connected") dropDevice(id); }, 8000);
+    else if (["failed", "closed"].includes(pc.connectionState)) dropDevice(id);
+  };
   if (!subscribed) { subscribed = true; useBattle.subscribe(schedule); }
   try {
     await pc.setLocalDescription(await pc.createOffer());
     await iceDone(pc);
+    rtcLog(`[DM #${id}] ${candidateSummary(pc.localDescription?.sdp)}`);
     const offer = await encodeSignal("offer", pc.localDescription!.sdp);
     setDevices();
     return {

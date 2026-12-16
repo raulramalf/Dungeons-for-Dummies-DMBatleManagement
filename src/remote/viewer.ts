@@ -3,7 +3,7 @@ import { useBattle } from "../state/store";
 import { setRemoteImageSource } from "../state/images";
 import { applyRemote } from "../sync";
 import { ImageAssembler, decodeSignal, encodeSignal, patchToState, rawSnapshot } from "./protocol";
-import { Channel, iceDone, newPeer, rtcSupported } from "./rtc";
+import { Channel, candidateSummary, iceDone, newPeer, rtcLog, rtcSupported } from "./rtc";
 import type { MoveMode } from "../state/play";
 import { MOVE_MODES } from "../state/play";
 
@@ -82,13 +82,14 @@ export async function joinWithOffer(offerCode: string, stun: boolean): Promise<s
   if (!rtcSupported) throw new Error("Este navegador no admite conexiones entre dispositivos.");
   const offer = await decodeSignal(offerCode, "offer");
   leave();
-  const pc = newPeer(stun);
+  const pc = newPeer(stun, "[Jugador]");
   const me = { pc, ch: null as Channel | null };
   cur = me;
   useViewer.setState({ status: "connecting", error: null });
   pc.ondatachannel = (e) => {
     me.ch = new Channel(e.channel, onMessage);
     e.channel.onopen = () => {
+      rtcLog("[Jugador] canal abierto: conectado");
       useViewer.setState({ status: "connected", error: null });
       setRemoteImageSource(fetchImage);
       me.ch?.send({ t: "hello" });
@@ -104,6 +105,7 @@ export async function joinWithOffer(offerCode: string, stun: boolean): Promise<s
     await pc.setRemoteDescription({ type: "offer", sdp: offer.sdp });
     await pc.setLocalDescription(await pc.createAnswer());
     await iceDone(pc);
+    rtcLog(`[Jugador] ${candidateSummary(pc.localDescription?.sdp)}`);
     return await encodeSignal("answer", pc.localDescription!.sdp);
   } catch (e) { if (cur === me) leave(); throw e; }
 }
