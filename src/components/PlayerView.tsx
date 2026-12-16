@@ -3,7 +3,7 @@ import { useBattle } from "../state/store";
 import { useUi } from "../state/ui";
 import { useScreen } from "../sync";
 import { MapPanel } from "./MapPanel";
-import { Portrait } from "./Portrait";
+import { Portrait, usePortraitUrl } from "./Portrait";
 import { SketchBar } from "./SketchBar";
 import { useSketch } from "../state/sketch";
 import { Icon } from "./Icon";
@@ -27,6 +27,7 @@ export function PlayerView() {
   useEffect(() => { document.title = "Dungeons for Dummies · Jugadores"; }, []);
   const list = (started ? combatants : combatants.filter((c) => c.kind === "pc")).filter((c) => !c.hidden);
   const turnId = combatants[turnIndex]?.id;
+  usePortraitUrl(narration.imageKey);                      // la imagen de la escena se pide en cuanto el DM la pone, para que ya esté al mostrarla
   const [openList, setOpenList] = useState(true);
   const view = useUi((s) => s.view);
   const tool = useUi((s) => s.tool);

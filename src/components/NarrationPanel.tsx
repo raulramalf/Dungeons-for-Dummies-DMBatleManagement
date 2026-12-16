@@ -2,7 +2,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import { useBattle } from "../state/store";
 import { releaseSceneImage, useScenes } from "../state/scenes";
 import { makeSceneImage, saveImage } from "../state/images";
-import { usePortraitUrl } from "./Portrait";
+import { useImageState, usePortraitUrl } from "./Portrait";
 import { SceneDialog, SceneNav } from "./SceneDialog";
 import { DEFAULT_READ_SIZE, READ_SIZES, parseReadSize, stepReadSize } from "../state/presets";
 import { Icon } from "./Icon";
@@ -11,8 +11,17 @@ import type { Narration } from "../state/types";
 
 /** La imagen de una escena, con su animación de aparición (se repite cada vez que cambia la imagen). */
 export function SceneArt({ imageKey, alt = "" }: { imageKey?: string | null; alt?: string }) {
-  const url = usePortraitUrl(imageKey);
-  if (!imageKey || !url) return null;
+  const { url, failed, loading, retry } = useImageState(imageKey);
+  if (!imageKey) return null;
+  if (loading) return <figure className="scene-art scene-wait" role="status" aria-live="polite"><span>Cargando la imagen…</span></figure>;
+  if (failed || !url) {
+    return (
+      <figure className="scene-art scene-wait failed" role="status">
+        <span>La imagen no ha llegado.</span>
+        <button type="button" className="btn" onClick={retry}>Reintentar</button>
+      </figure>
+    );
+  }
   return <figure className="scene-art" key={imageKey}><img src={url} alt={alt} draggable={false} /></figure>;
 }
 

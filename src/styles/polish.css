@@ -192,7 +192,7 @@ dialog .dialog-head { margin-bottom: .25rem; }
 .adj-ask span { flex: 1 1 100%; }
 
 /* ---- Pantalla del jugador conectado al DM: elegir personaje y su barra ---- */
-.pick-wrap { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1rem; background: rgba(8, 9, 11, .82); backdrop-filter: blur(4px); }
+.pick-wrap { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 1rem; background: rgba(8, 9, 11, .82); backdrop-filter: blur(4px); }
 .pick { width: min(34rem, 100%); max-height: 100%; overflow: auto; background: var(--c-panel, #1c1d21); border-radius: 14px; padding: 1.1rem 1.2rem; box-shadow: 0 18px 50px rgba(0, 0, 0, .55); }
 .pick h2 { margin: 0 0 .7rem; font-size: 1.15rem; }
 .pick ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
@@ -363,3 +363,8 @@ dialog .dialog-head { margin-bottom: .25rem; }
 @media (prefers-reduced-motion: reduce) {
   .players-narration, .players-narration .pn-card, .players-narration .scene-art img, .players-narration h1, .players-narration p, .narr-read .scene-art img, .players-caption { animation: none; }
 }
+.scene-art.scene-wait { min-height: 9rem; min-width: min(28rem, 80vw); display: grid; place-content: center; gap: .6rem; text-align: center; border-radius: 12px; background: rgba(255, 255, 255, .05); box-shadow: 0 0 0 1px rgba(255, 255, 255, .1); color: #d8cfc0; font-size: 1rem; }
+.scene-art.scene-wait:not(.failed) span { animation: scene-pulse 1.4s ease-in-out infinite; }
+@keyframes scene-pulse { 50% { opacity: .45; } }
+.players-narration .scene-art.failed .btn { justify-self: center; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .scene-art.scene-wait span { animation: none; } }

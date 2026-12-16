@@ -12,6 +12,8 @@ function portraitUrl(key: string) {
   if (!p) {
     p = loadImage(key).then((b) => (b ? URL.createObjectURL(b) : null)).catch(() => null);
     urlCache.set(key, p);
+    // Un fallo (red lenta, el DM aún no la tenía…) no se recuerda: la próxima vez se vuelve a pedir.
+    void p.then((u) => { if (!u && urlCache.get(key) === p) urlCache.delete(key); });
   }
   return p;
 }
@@ -25,6 +27,26 @@ export function usePortraitUrl(key?: string | null) {
     return () => { cancelled = true; };
   }, [key]);
   return url;
+}
+
+/** Como `usePortraitUrl`, pero dice si está cargando o ha fallado, y permite reintentarlo. */
+export function useImageState(key?: string | null) {
+  const [st, setSt] = useState<{ url: string | null; failed: boolean }>({ url: null, failed: false });
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setSt({ url: null, failed: false });
+    if (!key) return;
+    portraitUrl(key).then((u) => { if (!cancelled) setSt(u ? { url: u, failed: false } : { url: null, failed: true }); });
+    return () => { cancelled = true; };
+  }, [key, tries]);
+  // Si falla, se reintenta solo unas cuantas veces antes de rendirse.
+  useEffect(() => {
+    if (!st.failed || tries >= 3) return;
+    const t = setTimeout(() => setTries((n) => n + 1), 4000);
+    return () => clearTimeout(t);
+  }, [st.failed, tries]);
+  return { ...st, loading: !!key && !st.url && !st.failed, retry: () => setTries((n) => n + 1) };
 }
 
 const initials = (name: string) => name.trim().slice(0, 2) || "?";
