@@ -15,13 +15,20 @@ function tileOf(id: number, v: number): HTMLCanvasElement {
  * Dibuja el terreno en un lienzo. Con `overlay` (dibujo sobre una imagen) el fondo queda transparente y solo se pintan las casillas dibujadas:
  * los muros casi opacos y el resto algo traslúcido, para que se siga viendo la imagen de debajo.
  */
-export function drawTerrain(t: Terrain, cols: number, rows: number, px: number, opts: { numbers?: boolean; shading?: boolean; overlay?: boolean } = {}): HTMLCanvasElement {
+export function drawTerrain(t: Terrain, cols: number, rows: number, px: number, opts: { numbers?: boolean; shading?: boolean; overlay?: boolean; hideBarriers?: boolean } = {}): HTMLCanvasElement {
   const cv = document.createElement("canvas"); cv.width = cols * px; cv.height = rows * px;
   const g = cv.getContext("2d")!;
   if (!opts.overlay) { g.fillStyle = MATERIALS[0].color; g.fillRect(0, 0, cv.width, cv.height); }
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const i = y * cols + x, mt = matOf(t.mat[i]), h = t.h[i];
     if (mt.id === 0) continue;
+    if (mt.invisible) {                                   // barrera: el DM la ve como una trama punteada; los jugadores, nada
+      if (opts.hideBarriers) continue;
+      g.globalAlpha = 1; g.fillStyle = "rgba(53, 196, 201, .22)"; g.fillRect(x * px, y * px, px, px);
+      g.strokeStyle = "rgba(53, 196, 201, .95)"; g.lineWidth = Math.max(1, px * 0.06); g.setLineDash([Math.max(2, px * 0.14), Math.max(2, px * 0.1)]);
+      g.strokeRect(x * px + 1, y * px + 1, px - 2, px - 2); g.setLineDash([]);
+      continue;
+    }
     g.globalAlpha = opts.overlay ? (mt.wall ? 0.92 : mt.liquid ? 0.62 : 0.55) : 1;
     const k = Math.max(0.55, Math.min(1.5, 1 + h * 0.07));
     if (px >= 14) {
@@ -51,7 +58,11 @@ export function drawTerrain(t: Terrain, cols: number, rows: number, px: number, 
  * un bisel en los muros y el borde oscuro de los acantilados. Da profundidad sin tocar los dibujos del material.
  */
 function shadePass(g: CanvasRenderingContext2D, t: Terrain, cols: number, rows: number, px: number) {
-  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= cols || y >= rows ? null : { m: matOf(t.mat[y * cols + x]), h: t.h[y * cols + x] });
+  const at = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return null;
+    const m = matOf(t.mat[y * cols + x]);
+    return { m: m.invisible ? MATERIALS[0] : m, h: t.h[y * cols + x] }; // la barrera invisible no da relieve ni sombras
+  };
   const band = (x: number, y: number, w: number, h: number, a: number) => { g.fillStyle = `rgba(6,4,10,${a.toFixed(3)})`; g.fillRect(x, y, w, h); };
   const steps = px >= 28 ? 5 : 3, depth = px * 0.42;
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {

@@ -302,3 +302,20 @@ dialog .dialog-head { margin-bottom: .25rem; }
 .player-me .pm-hp { opacity: .7; font-size: .8rem; letter-spacing: .06em; }
 .player-me .hpbar { height: 1.15rem; }
 .player-me .hpbar { grid-column: 1 / -1; }
+
+/* Pincel: dibujos sobre el mapa */
+.sketch { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.board.tool-sketch { cursor: crosshair; }
+.sketch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; padding: .5rem .7rem; border-radius: 12px; background: rgba(20, 12, 14, .92); box-shadow: 0 6px 18px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .08); backdrop-filter: blur(6px); }
+.sketch-bar.dm { position: absolute; left: 4.4rem; bottom: .6rem; z-index: 12; max-width: calc(100% - 5rem); }
+.sk-colors, .sk-widths { display: flex; gap: .35rem; align-items: center; }
+.sk-color { width: 1.7rem; height: 1.7rem; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25); padding: 0; cursor: pointer; }
+.sk-color.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .35); }
+.sk-w { width: 2.3rem; height: 1.9rem; display: grid; place-items: center; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .05); cursor: pointer; padding: 0 .4rem; }
+.sk-w.on { border-color: var(--c-oro, #d9b13b); background: rgba(217, 177, 59, .16); }
+.sk-w span { display: block; width: 100%; border-radius: 99px; }
+.sk-allow { font-size: .85rem; }
+@media (pointer: coarse) { .sk-color { width: 2.2rem; height: 2.2rem; } .sk-w { height: 2.4rem; } }
+/* El botón de pincel y su barra en la pantalla de jugador */
+.player-sketch { position: fixed; left: .6rem; bottom: 5.6rem; z-index: 40; display: grid; gap: .45rem; justify-items: start; }
+.player-sketch .ps-toggle[aria-pressed="true"] { background: var(--c-rojo, #b8232a); color: #fff; }

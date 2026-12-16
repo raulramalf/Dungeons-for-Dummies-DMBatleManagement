@@ -6,6 +6,7 @@ import { IMAGE_MIMES, blobToBase64, decodeSignal, diffState, encodeSignal, image
 import { Channel, candidateSummary, iceDone, newPeer, rtcLog, rtcSupported } from "./rtc";
 import { checkClaim, checkMove } from "./control";
 import { usePlay } from "../state/play";
+import { cleanStroke, useSketch } from "../state/sketch";
 
 /** Lado del DM: ofrece la batalla a otros dispositivos y les manda, filtrado, lo que cambia. */
 export interface Device { id: number; label: string; state: "waiting" | "connected"; /** Personaje que lleva este dispositivo (id del combatiente). */ player: string | null }
@@ -14,7 +15,7 @@ export const useDevices = create<{ devices: Device[] }>(() => ({ devices: [] }))
 /** Lo que el DM está enseñando ahora (lo rellena `sync.ts`), para dárselo al dispositivo que se conecta. */
 export const hostHooks: { mode: () => string; cam: () => unknown } = { mode: () => "live", cam: () => null };
 
-interface Peer { id: number; pc: RTCPeerConnection; ch: Channel | null; last: Last; timer: ReturnType<typeof setTimeout> | null; claim: string | null; lastMove: number }
+interface Peer { id: number; pc: RTCPeerConnection; ch: Channel | null; last: Last; timer: ReturnType<typeof setTimeout> | null; claim: string | null; lastMove: number; lastDraw?: number }
 const peers = new Map<number, Peer>();
 let nextId = 1, counter = 0;
 
@@ -53,8 +54,31 @@ function handleControl(p: Peer, m: Record<string, unknown>) {
     if (!r.ok) { if (who && !live) holdVision(who, false); p.ch?.send({ t: "deny", why: r.why }); return; }
     st.moveToken(r.tokenId, r.x, r.y);
     if (who && !live) holdVision(who, false);                // al soltar: se desvela lo que ve desde ahí
+  } else if (m.t === "draw") {
+    const sk = useSketch.getState();
+    if (!sk.enabled) { p.ch?.send({ t: "deny", why: "El DM ha desactivado el pincel." }); return; }
+    const now = Date.now();
+    if (now - (p.lastDraw ?? 0) < 120) return;               // frena a quien manda demasiados trazos
+    p.lastDraw = now;
+    const s = cleanStroke(m.stroke, `dev${p.id}`, `s${now.toString(36)}${p.id}${Math.floor(Math.random() * 1e4).toString(36)}`);
+    if (!s || s.mapId !== st.activeMapId) return;            // solo en el mapa que se está viendo
+    sk.add(s);
+  } else if (m.t === "undraw") {
+    useSketch.getState().undo(`dev${p.id}`);
+  } else if (m.t === "clearmine") {
+    useSketch.getState().clear(`dev${p.id}`);
   }
 }
+
+/** Los dibujos viajan a los dispositivos como cambios sueltos: trazos nuevos y trazos borrados. */
+useSketch.subscribe((s, prev) => {
+  if (s.enabled !== prev.enabled) broadcast({ t: "sketchrule", on: s.enabled });
+  if (s.strokes === prev.strokes) return;
+  const had = new Set(prev.strokes.map((x) => x.id)), has = new Set(s.strokes.map((x) => x.id));
+  const gone = prev.strokes.filter((x) => !has.has(x.id)).map((x) => x.id);
+  if (gone.length) broadcast({ t: "unstroke", ids: gone });
+  for (const x of s.strokes) if (!had.has(x.id)) broadcast({ t: "stroke", stroke: x });
+});
 
 /** El DM asigna (o quita) un personaje a un dispositivo. */
 export function assignDevice(deviceId: number, combatantId: string | null) {
@@ -121,6 +145,7 @@ export async function startPairing(stun: boolean, label?: string): Promise<{ id:
     peer.last = newLast(); push(peer);
     peer.ch?.send({ t: "mode", mode: hostHooks.mode() });
     peer.ch?.send({ t: "rules", mode: usePlay.getState().mode }); sendTaken();
+    peer.ch?.send({ t: "sketch", strokes: useSketch.getState().strokes, on: useSketch.getState().enabled, me: `dev${id}` });
     const cam = hostHooks.cam(); if (cam) peer.ch?.send({ t: "cam", cam });
     setDevices();
   };

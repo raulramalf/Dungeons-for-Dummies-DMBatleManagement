@@ -22,7 +22,7 @@ export function TerrainBar({ map }: { map: MapDef }) {
   const ed = useEditor();
   const setTerrain = useBattle((s) => s.setTerrain);
   const showMat = ed.tool === "paint";
-  const WALLS = MATERIALS.filter((m) => m.wall);
+  const WALLS = MATERIALS.filter((m) => m.wall && (!m.invisible || map.overlay)); // la barrera invisible solo tiene sentido sobre una imagen
   const undo = () => { if (!map.terrain) return; const t = history.undo(map.id, map.terrain); if (t) setTerrain(map.id, t); };
   const redo = () => { if (!map.terrain) return; const t = history.redo(map.id, map.terrain); if (t) setTerrain(map.id, t); };
   const clearAll = () => {

@@ -6,6 +6,7 @@ import { ImageAssembler, decodeSignal, encodeSignal, patchToState, rawSnapshot }
 import { Channel, candidateSummary, iceDone, newPeer, rtcLog, rtcSupported } from "./rtc";
 import type { MoveMode } from "../state/play";
 import { MOVE_MODES } from "../state/play";
+import { cleanStroke, useSketch } from "../state/sketch";
 
 /** Lado del otro dispositivo (la tele, un portátil): se une a la consola del DM y solo mira. */
 export type ViewerStatus = "idle" | "connecting" | "connected" | "lost";
@@ -68,6 +69,10 @@ const isMode = (v: unknown): v is MoveMode => typeof v === "string" && (MOVE_MOD
 /** Pide al DM quedarse con un personaje, soltarlo o mover su ficha (el DM lo comprueba y decide). */
 export const claimCharacter = (id: string) => { cur?.ch?.send({ t: "claim", id }); };
 export const releaseCharacter = () => { cur?.ch?.send({ t: "release" }); };
+/** Pincel: manda un trazo al DM (él lo comprueba y lo reparte), deshace el último propio o borra todos los propios. */
+export const sendStroke = (mapId: string, pts: number[], color: string, w: number) => { cur?.ch?.send({ t: "draw", stroke: { mapId, pts, color, w } }); };
+export const undoStroke = () => { cur?.ch?.send({ t: "undraw" }); };
+export const clearMyStrokes = () => { cur?.ch?.send({ t: "clearmine" }); };
 export const requestMove = (x: number, y: number, live = false) => { cur?.ch?.send({ t: "move", x, y, ...(live ? { live: true } : {}) }); };
 
 function onMessage(m: Record<string, unknown>) {
@@ -89,6 +94,14 @@ function onMessage(m: Record<string, unknown>) {
     case "you": useViewer.setState({ me: typeof m.id === "string" ? m.id : null, notice: null, ...(isMode(m.mode) ? { rule: m.mode } : {}) }); break;
     case "taken": if (Array.isArray(m.ids)) useViewer.setState({ taken: m.ids.filter((x): x is string => typeof x === "string").slice(0, 100) }); break;
     case "rules": if (isMode(m.mode)) useViewer.setState({ rule: m.mode }); break;
+    case "sketch": {
+      const list = Array.isArray(m.strokes) ? m.strokes.slice(0, 400).flatMap((x) => { const o = x as Record<string, unknown>; const s = cleanStroke(o, typeof o?.owner === "string" ? o.owner : "", typeof o?.id === "string" ? o.id : ""); return s && s.id ? [s] : []; }) : [];
+      useSketch.setState({ strokes: list, enabled: m.on !== false, ...(typeof m.me === "string" ? { me: m.me.slice(0, 20) } : {}) });
+      break;
+    }
+    case "stroke": { const o = m.stroke as Record<string, unknown> | undefined; const s = o && cleanStroke(o, typeof o.owner === "string" ? o.owner : "", typeof o.id === "string" ? o.id : ""); if (s && s.id) useSketch.getState().add(s); break; }
+    case "unstroke": if (Array.isArray(m.ids)) { const ids = new Set(m.ids.filter((x): x is string => typeof x === "string")); useSketch.setState((st) => ({ strokes: st.strokes.filter((x) => !ids.has(x.id)) })); } break;
+    case "sketchrule": useSketch.getState().setEnabled(m.on !== false); break;
     case "deny": if (typeof m.why === "string") useViewer.setState({ notice: m.why.slice(0, 160) }); break;
     default: applyRemote(m);
   }

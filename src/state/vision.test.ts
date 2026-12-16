@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { blocksSight, clampVision, visibleCells, withVision } from "./vision";
 import { useBattle, startVision, holdVision } from "./store";
-import { emptyTerrain, idx, WALL } from "./terrain";
+import { BARRIER, VOID, emptyTerrain, idx, isBarrierMat, isVisibleWallMat, isWallMat, WALL } from "./terrain";
 import { cellKey } from "./geometry";
 import type { MapDef } from "./types";
 
@@ -76,6 +76,25 @@ describe("visión", () => {
     expect(a.revealed).toContain("0,0");
     expect(new Set(a.revealed).size).toBe(a.revealed.length);
     expect(withVision(a, tokens, pcs)).toBe(a);   // nada nuevo: mismo objeto (no provoca más cambios)
+  });
+});
+
+describe("barrera invisible (muro sin dibujo, sobre una imagen)", () => {
+  it("cuenta como muro para el paso y la vista, pero no como muro visible", () => {
+    expect(isWallMat(BARRIER)).toBe(true);
+    expect(isBarrierMat(BARRIER)).toBe(true);
+    expect(isVisibleWallMat(BARRIER)).toBe(false);
+    expect(isVisibleWallMat(WALL)).toBe(true);
+  });
+
+  it("la visión no la atraviesa, aunque el mapa sea una imagen con casillas sin dibujar", () => {
+    const t = emptyTerrain(20, 20, VOID);
+    for (let y = 0; y < 20; y++) t.mat[idx(20, 12, y)] = BARRIER;       // una línea vertical de barrera
+    const m = base({ terrain: t, overlay: true });
+    const k = keys(visibleCells(m, 10, 10, 8));
+    expect(k.has("11,10")).toBe(true);
+    expect(k.has("12,10")).toBe(true);                                   // se ve la propia barrera
+    expect(k.has("14,10")).toBe(false);                                  // pero no lo que hay detrás
   });
 });
 

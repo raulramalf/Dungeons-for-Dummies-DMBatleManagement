@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { isPlayerView } from "../view";
 
-export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" | "terrain";
+export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" | "terrain" | "sketch";
 export type MeasureMode = "line" | "radius";
 export type WallMode = "high" | "low" | "off";
 export type MapView = "3d" | "2d";

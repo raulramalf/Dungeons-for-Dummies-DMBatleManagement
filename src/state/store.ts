@@ -3,7 +3,7 @@ import { cleanLook, type Look } from "./look";
 import { cleanSheet, type Section } from "./sheet";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { isPlayerView } from "../view";
-import { VOID, WALL_HEIGHT, clampSize, emptyTerrain, isWallMat, resizeTerrain } from "./terrain";
+import { BARRIER, VOID, WALL, WALL_HEIGHT, clampSize, emptyTerrain, isWallMat, resizeTerrain } from "./terrain";
 import { generateMap, type GenKind } from "./mapGen";
 import { cellCenter, cellOf, landingCell, nearestFreeCell, tokensOn } from "./floors";
 import { mapFeatures } from "./features";
@@ -326,7 +326,7 @@ export const useBattle = create<BattleStore>()(
         convertOverlay: (mapId) => set((s) => ({
           maps: s.maps.map((m) => {
             if (m.id !== mapId || !m.overlay || !m.terrain || !m.imageKey || m.building || m.sample) return m;
-            const mat = m.terrain.mat.map((v) => (v === VOID ? 2 : v));
+            const mat = m.terrain.mat.map((v) => (v === VOID ? 2 : v === BARRIER ? WALL : v)); // la barrera invisible pasa a muro de verdad
             const h = m.terrain.mat.map((v) => (isWallMat(v) ? WALL_HEIGHT : 0));
             const { overlay: _o, ...rest } = m; void _o;
             return { ...rest, terrain: { mat, h }, underlay: 0.5 };

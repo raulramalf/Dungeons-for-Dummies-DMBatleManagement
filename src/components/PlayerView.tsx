@@ -4,6 +4,8 @@ import { useUi } from "../state/ui";
 import { useScreen } from "../sync";
 import { MapPanel } from "./MapPanel";
 import { Portrait } from "./Portrait";
+import { SketchBar } from "./SketchBar";
+import { useSketch } from "../state/sketch";
 import { Icon } from "./Icon";
 import { RemoteJoin } from "./RemoteJoin";
 import { PlayerHud } from "./PlayerHud";
@@ -25,6 +27,10 @@ export function PlayerView() {
   const list = started ? combatants : combatants.filter((c) => c.kind === "pc");
   const [openList, setOpenList] = useState(true);
   const view = useUi((s) => s.view);
+  const tool = useUi((s) => s.tool);
+  const canSketch = useSketch((s) => s.enabled);
+  // Si el DM quita el pincel mientras se usa, se vuelve a «mover».
+  useEffect(() => { if (!canSketch && useUi.getState().tool === "sketch") useUi.getState().set({ tool: "move" }); }, [canSketch]);
 
   return (
     <div className="app players">
@@ -57,7 +63,15 @@ export function PlayerView() {
           {hasMap && (
             <div className="players-view seg" role="group" aria-label="Vista del mapa">
               <button type="button" className={`btn${view === "2d" ? " on" : ""}`} aria-pressed={view === "2d"} onClick={() => useUi.getState().set({ view: "2d" })}><Icon n="grid" size={16} /> 2D</button>
-              <button type="button" className={`btn${view === "3d" ? " on" : ""}`} aria-pressed={view === "3d"} onClick={() => useUi.getState().set({ view: "3d" })}><Icon n="cube" size={16} /> 3D</button>
+              <button type="button" className={`btn${view === "3d" ? " on" : ""}`} aria-pressed={view === "3d"} onClick={() => useUi.getState().set({ view: "3d", tool: "move" })}><Icon n="cube" size={16} /> 3D</button>
+            </div>
+          )}
+          {status === "connected" && hasMap && canSketch && (
+            <div className="player-sketch">
+              <button type="button" className="btn ps-toggle" aria-pressed={tool === "sketch"} onClick={() => useUi.getState().set(tool === "sketch" ? { tool: "move" } : { tool: "sketch", view: "2d" })}>
+                <Icon n="brush" size={16} /> Pincel
+              </button>
+              {tool === "sketch" && <SketchBar />}
             </div>
           )}
           {hasMap ? <section className="players-map"><MapPanel presenting /></section> : <div className="players-blank"><span><Icon n="d20" size={72} /></span></div>}
@@ -67,10 +81,15 @@ export function PlayerView() {
         </>
       )}
       {mode === "narration" && (
-        <div className="players-narration">
-          {narration.title && <h1>{narration.title}</h1>}
-          <p>{narration.text}</p>
-        </div>
+        <>
+          {hasMap && <section className="players-map" aria-hidden="true"><MapPanel presenting /></section>}
+          <div className="players-narration" role="dialog" aria-modal="true" aria-label={narration.title || "Escena"}>
+            <div className="pn-card">
+              {narration.title && <h1>{narration.title}</h1>}
+              {narration.text && <p>{narration.text}</p>}
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

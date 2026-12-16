@@ -11,13 +11,16 @@ import { sampleToEditable } from "../state/sampleToEditable";
 import { DEFAULT_MAPS, roomCellSet, roomCellsOf, seenThroughFog, type Room } from "../state/defaultMaps";
 import { DECOR_KINDS, FEATURE_ICON, FEATURE_LABEL, MAX_DECOR_SIDE, MAX_FEATURE_LEN, OPEN_KINDS, defaultFeatureName, featureAt, hasLength, isOpenable, isResizable, mapFeatures, placeRect } from "../state/features";
 import { Icon } from "./Icon";
+import { SketchLayer } from "./SketchLayer";
+import { SketchBar } from "./SketchBar";
+import { MAX_POINTS, cleanStroke, useSketch } from "../state/sketch";
 import { useSettings } from "../state/settings";
 import { useEditor, history } from "../state/editor";
 import { ZOOM_MAX, ZOOM_MIN, clampZoom, useUi, type MeasureMode, type Tool } from "../state/ui";
 import { cellOfToken, measure } from "../state/measure";
 import { sizeOf, snapCenter } from "../state/look";
 import { floorLabel, floorsOf } from "../state/floors";
-import { WALL_HEIGHT, VOID, floodIdx, idx, patchTerrain, rectBorderIdx, rectIdx } from "../state/terrain";
+import { BARRIER, WALL_HEIGHT, VOID, floodIdx, idx, patchTerrain, rectBorderIdx, rectIdx } from "../state/terrain";
 import { drawTerrain } from "../state/terrainDraw";
 import { TerrainBar, FloorsBar } from "./MapEditor";
 import { NewMapDialog } from "./NewMapDialog";
@@ -26,7 +29,7 @@ import type { Combatant, ImageAdjust, Feature, FeatureKind, MapDef, Shape, Templ
 import { NumInput } from "./NumInput";
 import { DEFAULT_VISION } from "../state/vision";
 import { isPlayerView } from "../view";
-import { requestMove, useViewer } from "../remote/viewer";
+import { requestMove, sendStroke, useViewer } from "../remote/viewer";
 import { adjKey, drawAdjusted } from "../state/imageAdjust";
 import { ConvertPanel, ImageAdjustPanel, MapNameField } from "./ImageAdjustPanel";
 import { GridCalibPanel } from "./GridCalibPanel";
@@ -65,7 +68,7 @@ function useMapImage(key: string | null, cols = 0, rows = 0, adj?: ImageAdjust) 
 }
 
 /** Imagen plana del terreno editable (para la vista 2D); se regenera al cambiar el terreno. */
-function useTerrainImage(map: MapDef | null): string | null {
+function useTerrainImage(map: MapDef | null, hideBarriers = false): string | null {
   const [url, setUrl] = useState<string | null>(null);
   const t = map?.terrain;
   const numbers = useSettings((s) => s.heightNumbers);
@@ -75,10 +78,10 @@ function useTerrainImage(map: MapDef | null): string | null {
     const id = window.setTimeout(() => {
       // Más píxeles por casilla que antes: así el zoom no pixela. El lienzo no pasa de ~3000 px de lado.
       const px = Math.max(10, Math.min(64, Math.floor(3000 / Math.max(map.cols, map.rows))));
-      drawTerrain(t, map.cols, map.rows, px, { numbers, overlay: map.overlay }).toBlob((b) => { if (!b || !alive) return; made = URL.createObjectURL(b); setUrl(made); });
+      drawTerrain(t, map.cols, map.rows, px, { numbers, overlay: map.overlay, hideBarriers }).toBlob((b) => { if (!b || !alive) return; made = URL.createObjectURL(b); setUrl(made); });
     }, 40);
     return () => { alive = false; window.clearTimeout(id); if (made) URL.revokeObjectURL(made); };
-  }, [t, map?.cols, map?.rows, numbers, map?.overlay]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t, map?.cols, map?.rows, numbers, map?.overlay, hideBarriers]); // eslint-disable-line react-hooks/exhaustive-deps
   return url;
 }
 
@@ -101,14 +104,15 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
     onDrag: (_id: string, x: number, y: number) => { const n = Date.now(); if (n - lastAsk.current > 60) { lastAsk.current = n; requestMove(x, y, true); } },
   } : null;
   const bgImage = useMapImage(map?.imageKey ?? null, map?.cols, map?.rows, map?.imgAdj);
-  const terrainImage = useTerrainImage(map);
+  const terrainImage = useTerrainImage(map, presenting);
   const imageUrl = map?.terrain && !map.overlay ? terrainImage : bgImage;
   const overUrl = map?.overlay ? terrainImage : null;     // dibujo sobre la imagen: va encima de ella
   const underUrl = map?.terrain && !map.overlay && map.imageKey && !presenting ? bgImage : null; // plantilla para calcar (solo el DM, solo en el editor)
   const { tool, brush, playerView, snap, view, walls, samples, newMap, measureMode, gridPanel } = useUi();
   const ui = useUi.getState;
   const setSnap = (v: boolean) => ui().set({ snap: v });
-  const setTool = (v: Tool) => ui().set({ tool: v });
+  // El pincel dibuja en el mapa 2D: al elegirlo se pasa a esa vista.
+  const setTool = (v: Tool) => ui().set(v === "sketch" ? { tool: v, view: "2d" } : { tool: v });
   const setBrush = (v: number) => ui().set({ brush: v });
   const setPlayerView = (v: boolean) => ui().set({ playerView: v });
   const setSamples = (v: boolean) => ui().set({ samples: v });
@@ -168,7 +172,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   // Con la niebla desactivada no tiene sentido pintar: vuelve a «mover».
   const fogOn = !!map?.fogEnabled;
   useEffect(() => { setSelFeature(null); }, [map?.id, tool]);
-  const effectiveTool: Tool = presenting || (!fogOn && (tool === "reveal" || tool === "hide")) || (tool === "terrain" && !map?.terrain) ? "move" : tool;
+  const effectiveTool: Tool = (presenting && !(tool === "sketch" && isPlayerView)) || (!fogOn && (tool === "reveal" || tool === "hide")) || (tool === "terrain" && !map?.terrain) ? "move" : tool;
 
   const onAddFeature = (px: number, py: number): string | null => {
     if (!map) return null;
@@ -248,7 +252,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const startWalls = () => {
     if (!map) return;
     if (!map.terrain) drawOnImage(map.id);
-    useEditor.getState().set({ tool: "wall", shape: "brush", brush: 1 });
+    useEditor.getState().set({ tool: "wall", shape: "brush", brush: 1, wallMat: BARRIER });
     setTool("terrain");
   };
 
@@ -256,6 +260,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
     { id: "terrain", label: "Editar mapa", icon: "pencil", needsTerrain: true },
     { id: "move", label: "Mover", icon: "hand" },
     { id: "measure", label: "Medir", icon: "ruler" },
+    { id: "sketch", label: "Pincel (dibujar sobre el mapa)", icon: "brush" },
     { id: "area", label: "Áreas de conjuro", icon: "blast" },
     { id: "feature", label: "Objetos", icon: "door" },
     { id: "reveal", label: "Revelar niebla", icon: "sun", needsFog: true },
@@ -426,7 +431,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
           {view === "3d" && gl ? (
             <Suspense fallback={<p className="empty">Cargando mapa 3D…</p>}>
               <Map3D
-                map={map} walls={walls} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
+                map={map} walls={walls} measureMode={measureMode} snap={snap} tool={effectiveTool === "sketch" ? "move" : effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting} presenting={presenting}
                 tokens={mapTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
                 templates={mapTemplates} selectedId={presenting ? null : (selected?.id ?? null)} onSelect={setSelectedId}
                 onAddTemplate={(x, y) => addTemplate({ ...draft, x, y, angle: 0 })} onUpdateTemplate={updateTemplate}
@@ -449,6 +454,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
           />}
           {!presenting && <aside className="map-side">
           {effectiveTool === "terrain" && map.terrain && <TerrainBar map={map} />}
+          {effectiveTool === "sketch" && !presenting && <SketchBar dm onClose={() => setTool("move")} />}
 
           {effectiveTool === "measure" && (
             <div className="measure-bar">
@@ -788,6 +794,15 @@ function MapBoard({
   const [pending, setPending] = useState(false); // regla de dos toques: ya hay punto A
   const mDown = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const painting = useRef<string | null>(null); // última casilla pintada, para no repetir
+  // Pincel: el trazo que se está haciendo (solo en este dispositivo hasta que se suelta).
+  const live = useRef<number[] | null>(null);
+  const [liveStroke, setLive] = useState<{ pts: number[]; color: string; w: number } | null>(null);
+  const commitStroke = (p: number[]) => {
+    const sk = useSketch.getState(), pts = p.length === 2 ? [...p, ...p] : p;
+    if (isPlayerView) { sendStroke(map.id, pts, sk.color, sk.width); return; }
+    const s = cleanStroke({ mapId: map.id, pts, color: sk.color, w: sk.width }, "dm", `dm${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`);
+    if (s) sk.add(s);
+  };
   const lastTerr = useRef<Cell>({ cx: -1, cy: -1 });
   const [fdrag, setFdrag] = useState<{ id: string; dx: number; dy: number; x: number; y: number } | null>(null);
   const [tdrag, setTdrag] = useState<{ id: string; mode: "move" | "rotate"; dx: number; dy: number; x: number; y: number; angle: number } | null>(null);
@@ -917,6 +932,13 @@ function MapBoard({
       const w = wrapRef.current; if (w && e.button !== 2) { e.currentTarget.setPointerCapture(e.pointerId); pan.current = { x: e.clientX, y: e.clientY, sl: w.scrollLeft, st: w.scrollTop }; }
       return;
     }
+    if (tool === "sketch") {
+      if (e.button !== 0 || (isPlayerView && !useSketch.getState().enabled)) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const { x, y } = frac(e), sk = useSketch.getState();
+      live.current = [x, y]; setLive({ pts: [x, y], color: sk.color, w: sk.width });
+      return;
+    }
     if (tool === "move") return;
     e.currentTarget.setPointerCapture(e.pointerId);
     if (tool === "area") { areaDown(e); return; }
@@ -940,6 +962,15 @@ function MapBoard({
       return;
     }
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    if (tool === "sketch") {
+      const p = live.current; if (!p) return;
+      const { x, y } = frac(e), sk = useSketch.getState();
+      if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < 0.003) return;
+      p.push(x, y);
+      if (p.length >= MAX_POINTS * 2) { commitStroke(p); live.current = [x, y]; setLive({ pts: [x, y], color: sk.color, w: sk.width }); return; } // trazo muy largo: se corta y sigue
+      setLive({ pts: [...p], color: sk.color, w: sk.width });
+      return;
+    }
     if (tool === "area") { areaMove(e); return; }
     if (tool === "terrain") { const { x, y } = frac(e); const c = cellAt(map, x, y); if (c.cx !== lastTerr.current.cx || c.cy !== lastTerr.current.cy) { lastTerr.current = c; onTerrain("move", c.cx, c.cy); } return; }
     if (tool === "feature") { if (fdrag) { const { px, py } = cellPt(e); setFdrag({ ...fdrag, x: Math.round(px + fdrag.dx), y: Math.round(py + fdrag.dy) }); } return; }
@@ -951,6 +982,7 @@ function MapBoard({
   };
   const boardUp = () => {
     pan.current = null;
+    if (tool === "sketch" && live.current) { const p = live.current; live.current = null; setLive(null); commitStroke(p); }
     painting.current = null;
     if (tool === "measure" && mDown.current && !mDown.current.moved && ruler) setPending(true); // un toque suelto fija el origen
     mDown.current = null;
@@ -1002,6 +1034,7 @@ function MapBoard({
       >
         {overUrl && <div className="board-over" aria-hidden style={{ backgroundImage: `url(${overUrl})` }} />}
         {underUrl && (map.underlay ?? 0.5) > 0 && <div className="board-under" aria-hidden style={{ backgroundImage: `url(${underUrl})`, opacity: map.underlay ?? 0.5 }} />}
+        <SketchLayer mapId={map.id} live={liveStroke} />
         <canvas ref={fogRef} className="fog" aria-hidden />
         {templates.length > 0 && (
           <svg className="areas" viewBox={`0 0 ${map.cols} ${map.rows}`} preserveAspectRatio="none" aria-hidden>

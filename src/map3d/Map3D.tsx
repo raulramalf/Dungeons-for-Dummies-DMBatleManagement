@@ -4,7 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadImage } from "../state/images";
 import { DEFAULT_MAPS, roomCellSet, roomCellsOf, seenThroughFog, type Feature, type WallPiece } from "../state/defaultMaps";
 import { isOpenable, mapFeatures } from "../state/features";
-import { groundY, isWallMat, matOf, maxTop, topY, type Material } from "../state/terrain";
+import { groundY, isVisibleWallMat, isWallMat, matOf, maxTop, topY, type Material } from "../state/terrain";
 import { areaInCells, cellAt, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
 import { cellOfToken, measure } from "../state/measure";
 import { sizeOf, snapCenter } from "../state/look";
@@ -236,7 +236,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   const view3d = (m: MapDef) => {
     const t = m.terrain; if (!t || !m.overlay) return t;
     let v = wallCache.get(t);
-    if (!v) { v = { mat: t.mat.map((id) => (isWallMat(id) ? id : 0)), h: t.h }; wallCache.set(t, v); }
+    if (!v) { v = { mat: t.mat.map((id) => (isVisibleWallMat(id) ? id : 0)), h: t.h }; wallCache.set(t, v); }
     return v;
   };
   /** El suelo sobre el que pisan fichas y objetos: con dibujo sobre una imagen es siempre la imagen (plana). */
