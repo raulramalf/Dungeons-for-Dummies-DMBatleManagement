@@ -63,8 +63,8 @@ export function PlayerHud() {
       </div>
       <span className={`ph-rule ${rule}`} title="Quién puede mover ahora">{rule === "turn" ? (yourTurn || turnId === null ? "Tu turno" : "Espera tu turno") : MOVE_LABEL[rule]}</span>
       <button type="button" className="btn" onClick={releaseCharacter}>Cambiar</button>
-      {notice && <p role="status" aria-live="polite" className="ph-notice">{notice}</p>}
     </div>
+    {notice && <p role="status" aria-live="polite" className="ph-notice">{notice}</p>}
     </>
   );
 }

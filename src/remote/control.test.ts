@@ -96,4 +96,11 @@ describe("mover la ficha propia", () => {
   it("pedir la casilla en la que ya está no mueve nada", () => {
     expect(checkMove(state(), "a", "free", cx(5), cx(10))).toMatchObject({ ok: false });
   });
+  it("soltarla en su casilla no avisa de nada; un muro sí", () => {
+    // La ficha de la prueba no está centrada en su casilla: ya está en (5,10), pero «move» sí hay que recolocarla.
+    const centred = state({ tokens: [{ id: "ta", mapId: "m", combatantId: "a", x: cx(5), y: cx(10) }] });
+    expect(checkMove(centred, "a", "free", cx(5), cx(10))).toEqual({ ok: false, why: "" });
+    const blocked = state({ maps: [wallAt([[6, 10]])], tokens: [{ id: "ta", mapId: "m", combatantId: "a", x: cx(5), y: cx(10) }] });
+    expect(checkMove(blocked, "a", "free", cx(9), cx(10))).toEqual({ ok: false, why: "Un muro te lo impide." });
+  });
 });

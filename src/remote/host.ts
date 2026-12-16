@@ -52,7 +52,7 @@ function handleControl(p: Peer, m: Record<string, unknown>) {
     const who = p.claim;
     if (who && live) holdVision(who, true);
     const r = checkMove(st, who, usePlay.getState().mode, m.x, m.y);
-    if (!r.ok) { if (who && !live) holdVision(who, false); p.ch?.send({ t: "deny", why: r.why }); return; }
+    if (!r.ok) { if (who && !live) holdVision(who, false); if (r.why) p.ch?.send({ t: "deny", why: r.why }); return; }
     st.moveToken(r.tokenId, r.x, r.y);
     if (who && !live) holdVision(who, false);                // al soltar: se desvela lo que ve desde ahí
   } else if (m.t === "draw") {

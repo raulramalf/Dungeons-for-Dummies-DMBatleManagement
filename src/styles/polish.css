@@ -330,3 +330,14 @@ dialog .dialog-head { margin-bottom: .25rem; }
 .player-tools .pt-btn[aria-pressed="true"] { background: var(--c-rojo, #b8232a); color: #fff; }
 .app.players .map-side.player-side { display: contents; }
 .app.players .measure-bar, .app.players .area-bar { position: fixed; left: .6rem; bottom: 9.4rem; z-index: 39; max-width: min(34rem, calc(100vw - 1.2rem)); max-height: 40dvh; overflow: auto; }
+
+/* Avisos del DM al jugador (p. ej. «Un muro te lo impide»): en mitad de la pantalla, sin tapar los toques */
+.app.players .ph-notice {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 120;
+  flex: none; max-width: min(28rem, calc(100vw - 2rem)); padding: .8rem 1.2rem; text-align: center;
+  font-size: 1.05rem; font-weight: 600; background: rgba(21, 6, 9, .94); color: #fff;
+  box-shadow: 0 0 0 1px rgba(229, 80, 77, .6), 0 12px 40px rgba(0, 0, 0, .6); pointer-events: none;
+  animation: notice-in .18s ease-out;
+}
+@keyframes notice-in { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@media (prefers-reduced-motion: reduce) { .app.players .ph-notice { animation: none; } }

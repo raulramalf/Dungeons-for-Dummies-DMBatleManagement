@@ -65,7 +65,7 @@ export function checkMove(s: PlayState, claimed: string | null, mode: MoveMode, 
   }
   // Si ya está en esa casilla (o chocó de inmediato) no hay movimiento.
   if (cellKey(at.cx, at.cy) === cellKey(from.cx, from.cy) && Math.abs(tok.x - (from.cx + 0.5) / map.cols) < 1e-6 && Math.abs(tok.y - (from.cy + 0.5) / map.rows) < 1e-6) {
-    return { ok: false, why: stopped ? "Un muro te lo impide." : "Ya estás ahí." };
+    return { ok: false, why: stopped ? "Un muro te lo impide." : "" };   // soltarla en su misma casilla no es un error: no se avisa
   }
   return { ok: true, tokenId: tok.id, x: (at.cx + 0.5) / map.cols, y: (at.cy + 0.5) / map.rows, stopped };
 }
