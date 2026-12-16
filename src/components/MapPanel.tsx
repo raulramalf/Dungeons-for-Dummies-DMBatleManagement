@@ -29,6 +29,7 @@ import { isPlayerView } from "../view";
 import { requestMove, useViewer } from "../remote/viewer";
 import { adjKey, drawAdjusted } from "../state/imageAdjust";
 import { ConvertPanel, ImageAdjustPanel, MapNameField } from "./ImageAdjustPanel";
+import { GridCalibPanel } from "./GridCalibPanel";
 
 const Map3D = lazy(() => import("../map3d/Map3D"));
 
@@ -543,6 +544,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             <div className="map-toolbar">
               <MapNameField map={map} />
               {map.imageKey && !map.sample && <ImageAdjustPanel map={map} />}
+              {map.imageKey && !map.sample && !map.building && <GridCalibPanel map={map} />}
               <ConvertPanel map={map} />
               <label className="toggle"><input type="checkbox" checked={map.showGrid} onChange={(e) => updateMap(map.id, { showGrid: e.target.checked })} />Cuadrícula</label>
               <label className="toggle"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />Ajustar a casilla</label>

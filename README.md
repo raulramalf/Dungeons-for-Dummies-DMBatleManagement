@@ -344,7 +344,11 @@ Un mapa que subes como imagen se puede **dibujar encima** sin convertirlo: **Map
 - **Borrar** devuelve una casilla a ser solo la imagen. **Quitar el dibujo** (en «Ajustes del mapa») lo borra todo y deja la imagen como estaba.
 - Viaja en la exportación. No hay plantas ni sótanos en estos mapas; para eso, usa **Convertir en mapa editable** (calcar sobre la imagen).
 
-### Enlace de invitación (un solo enlace para todos)
+#### Calibrar la cuadrícula de un mapa de imagen
+
+En **Ajustes del mapa → Calibrar la cuadrícula** (solo mapas de imagen): 1) escribe el ancho y el alto reales de lo que se ve y pulsa «Calcular las casillas» (mantiene lo que vale una casilla) o «Calcular el tamaño de casilla» (mantiene las casillas y corrige los metros); 2) o mide algo conocido con la regla y corrígelo con «La regla marca X y debería ser Y». Las columnas, las filas y los metros por casilla también se pueden poner a mano.
+
+## Enlace de invitación (un solo enlace para todos)
 
 En **Jugadores → Mostrar en otro dispositivo → Enlace para todos** (hace falta estar conectado a la web) el DM crea **un enlace y un QR** válidos 4 horas. Cada jugador lo abre, escribe su nombre y pide entrar; el DM lo ve en la lista y pulsa **Admitir** (o activa «Admitir automáticamente»). La conexión directa se monta sola, sin copiar códigos, y el dispositivo aparece con el nombre del jugador.
 
