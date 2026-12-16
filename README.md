@@ -420,3 +420,7 @@ El botón **«Quitar la escena»** (en **Jugadores** y en el panel de Narración
 - **Escenas guardadas:** la imagen va con la escena (guardar, actualizar y mostrar). Quitarla de la narración no la borra de las escenas guardadas que la usan.
 - **Exportar e importar:** las imágenes de las escenas viajan en el archivo, tanto en las escenas guardadas como en la narración de la batalla.
 - **Animación:** al aparecer la escena se desvanece el fondo, la tarjeta sube, la imagen se aclara desde un desenfoque y el título y el texto entran uno tras otro. Se repite al cambiar de escena o de imagen. Con «reducir movimiento» activado en el sistema no hay animación.
+
+## Guía del DM dentro de la app
+
+**Ayuda → Guía del DM**, el botón **?** de la barra superior o `Ctrl + K` → «Guía» abren una guía con capítulos (primeros pasos, combate, dados, mapas, niebla y muros, medir y áreas, lo que ven los jugadores, narración, web, copias y ajustes, problemas frecuentes y atajos) y un buscador que no distingue tildes ni mayúsculas. La tecla `?` abre directamente los atajos. Se abre sola la primera vez que alguien usa la app en un navegador sin mapas ni combatientes. El texto está en `src/guide/guide.ts`, como datos, para corregirlo sin tocar el diálogo.

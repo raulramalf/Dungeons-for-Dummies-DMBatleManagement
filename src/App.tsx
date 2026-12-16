@@ -22,7 +22,8 @@ import { RollTray } from "./components/RollTray";
 import { MenuBar, type MenuActions } from "./components/MenuBar";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { QuickBar } from "./components/QuickBar";
-import { ShortcutsDialog, useShortcuts } from "./components/Shortcuts";
+import { useShortcuts } from "./components/Shortcuts";
+import { GuideDialog } from "./components/GuideDialog";
 import { CommandPalette } from "./components/CommandPalette";
 
 export function App() {
@@ -66,8 +67,17 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showEnc, setShowEnc] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [guideAt, setGuideAt] = useState<string | undefined>();
+  const openGuide = (chapter?: string) => { setGuideAt(chapter); setShowHelp(true); };
+  // Primera vez en este navegador y sin nada creado: se abre la guía una sola vez.
+  useEffect(() => {
+    if (localStorage.getItem("dfd-guide-seen")) return;
+    localStorage.setItem("dfd-guide-seen", "1");
+    const b = useBattle.getState();
+    if (b.combatants.length === 0 && b.maps.length === 0) openGuide("start");
+  }, []);
   const [showPalette, setShowPalette] = useState(false);
-  useShortcuts({ enabled: !presentingNow, help: () => setShowHelp(true), palette: () => setShowPalette((v) => !v) });
+  useShortcuts({ enabled: !presentingNow, help: () => openGuide("keys"), palette: () => setShowPalette((v) => !v) });
   // Altura real de la barra superior (con el menú puede ocupar 2-3 filas): el panel lateral la descuenta para no desbordar.
   useEffect(() => {
     const bar = document.querySelector<HTMLElement>(".topbar");
@@ -96,7 +106,7 @@ export function App() {
   const mapVisible = (modules.map || mapOnlyNow) && !(presentingNow && !hasMap);
   const showSide = !mapOnlyNow && (modules.active || tabs.length > 0);
 
-  const menuActions: MenuActions = { presentable: cinematic, hasMap, present: () => setPresenting(true), mapOnly: () => setMapOnly(true), settings: () => setShowSettings(true), encounters: () => setShowEnc(true), web: () => setShowWeb(true), data: () => setShowData(true), fullscreen: fs };
+  const menuActions: MenuActions = { guide: openGuide, presentable: cinematic, hasMap, present: () => setPresenting(true), mapOnly: () => setMapOnly(true), settings: () => setShowSettings(true), encounters: () => setShowEnc(true), web: () => setShowWeb(true), data: () => setShowData(true), fullscreen: fs };
 
   return (
     <div className={`app${presentingNow ? " presenting" : ""}${mapOnlyNow ? " map-only" : ""}`}>
@@ -110,7 +120,7 @@ export function App() {
         </div>
         <div className="topbar-actions">
           <button className="btn find-btn" onClick={() => setShowPalette(true)} title="Buscar cualquier acción (Ctrl+K)"><Icon n="target" size={16} /> Buscar <kbd>Ctrl K</kbd></button>
-          <button className="btn-icon" onClick={() => setShowHelp(true)} title="Atajos de teclado (?)" aria-label="Atajos de teclado">?</button>
+          <button className="btn-icon" onClick={() => openGuide()} title="Guía del DM (?)" aria-label="Guía del DM">?</button>
           <PlayersControl />
         </div>
         <MenuBar a={menuActions} />
@@ -143,8 +153,8 @@ export function App() {
       {showWeb && <WebDialog onClose={() => setShowWeb(false)} />}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       {showEnc && <EncounterDialog onClose={() => setShowEnc(false)} />}
-      {showHelp && <ShortcutsDialog onClose={() => setShowHelp(false)} />}
-      {showPalette && <CommandPalette a={menuActions} help={() => setShowHelp(true)} onClose={() => setShowPalette(false)} />}
+      {showHelp && <GuideDialog start={guideAt} onClose={() => setShowHelp(false)} />}
+      {showPalette && <CommandPalette a={menuActions} onClose={() => setShowPalette(false)} />}
       {presentingNow && <div className="present-nav"><SceneNav compact /></div>}
       {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}><Icon n="close" /> Salir de la presentación</button>}
       {mapOnlyNow && <button className="btn map-only-exit" onClick={() => setMapOnly(false)}><Icon n="close" /> Salir de «Solo mapa»</button>}

@@ -19,6 +19,7 @@ type Item =
 export interface MenuActions {
   presentable: boolean; hasMap: boolean;
   present: () => void; mapOnly: () => void; settings: () => void; encounters: () => void; web: () => void; data: () => void;
+  guide: (chapter?: string) => void;
   fullscreen: { supported: boolean; active: boolean; toggle: () => void };
 }
 
@@ -125,6 +126,13 @@ export function useMenus(a: MenuActions): Menu[] {
       { label: "Tirar dados…", icon: "d20", run: () => useRolls.getState().show(true), hint: "Dados libres, objetivo, ventaja y crítico" },
       { label: "Tirar iniciativa de todos", icon: "swords", disabled: b.combatants.length === 0, run: () => b.rollInitiative("all"), hint: "d20 + el modificador guardado de cada uno" },
       { label: "Tirar iniciativa de los enemigos", icon: "skull", disabled: !b.combatants.some((c) => c.kind === "enemy"), run: () => b.rollInitiative("enemies") },
+    ] },
+    { id: "help", label: "Ayuda", icon: "book", items: [
+      { label: "Guía del DM", icon: "book", run: () => a.guide(), hint: "Cómo usar cada parte de la app, paso a paso" },
+      { label: "Primeros pasos", icon: "d20", run: () => a.guide("start") },
+      { label: "Lo que ven los jugadores", icon: "monitor", run: () => a.guide("players") },
+      { label: "Problemas frecuentes", icon: "scroll", run: () => a.guide("faq") },
+      { label: "Atajos de teclado", icon: "settings", run: () => a.guide("keys"), key: "?" },
     ] },
   ];
   return menus;

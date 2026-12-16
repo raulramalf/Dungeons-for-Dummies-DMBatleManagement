@@ -12,7 +12,7 @@ const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
  * Paleta de comandos (Ctrl+K): escribe y encuentra cualquier acción de los menús, un combatiente (para ver
  * su ficha) o un mapa (para cambiar a él). ↑ ↓ para moverse, Intro para ejecutar, Esc para cerrar.
  */
-export function CommandPalette({ a, help, onClose }: { a: MenuActions; help: () => void; onClose: () => void }) {
+export function CommandPalette({ a, onClose }: { a: MenuActions; onClose: () => void }) {
   const menus = useMenus(a);
   const { combatants, maps, activeMapId, setActiveMap } = useBattle();
   const [q, setQ] = useState("");
@@ -27,11 +27,10 @@ export function CommandPalette({ a, help, onClose }: { a: MenuActions; help: () 
       if ("sep" in it || "head" in it || it.disabled) return;
       out.push({ id: `${m.id}-${i}`, group: m.label, label: it.label, hint: it.hint, icon: it.icon, checked: it.checked, run: it.run });
     }));
-    out.push({ id: "help", group: "Ayuda", label: "Atajos de teclado", icon: "settings", run: help });
     combatants.forEach((c) => out.push({ id: `c-${c.id}`, group: "Combatientes", label: `Ver la ficha de ${c.revealed ? c.name : "???"}`, hint: `${c.hp}/${c.maxHp} PV · CA ${c.ac}`, icon: c.kind === "enemy" ? "skull" : c.kind === "ally" ? "ally" : "shield", run: () => useUi.getState().set({ selectedId: c.id }) }));
     maps.filter((m) => m.id !== activeMapId).forEach((m) => out.push({ id: `m-${m.id}`, group: "Mapas", label: `Ir al mapa «${m.name}»`, icon: "map", run: () => setActiveMap(m.id) }));
     return out;
-  }, [menus, combatants, maps, activeMapId, help, setActiveMap]);
+  }, [menus, combatants, maps, activeMapId, setActiveMap]);
 
   const shown = useMemo(() => {
     const words = norm(q).split(/\s+/).filter(Boolean);
