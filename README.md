@@ -344,7 +344,11 @@ Un mapa que subes como imagen se puede **dibujar encima** sin convertirlo: **Map
 - **Borrar** devuelve una casilla a ser solo la imagen. **Quitar el dibujo** (en «Ajustes del mapa») lo borra todo y deja la imagen como estaba.
 - Viaja en la exportación. No hay plantas ni sótanos en estos mapas; para eso, usa **Convertir en mapa editable** (calcar sobre la imagen).
 
-#### Calibrar la cuadrícula de un mapa de imagen
+#### El jugador no ve el mapa
+
+Las imágenes de los mapas y los retratos viven en el dispositivo del DM, y el jugador las pide por la conexión directa. Para que no tarden: las imágenes de más de 0,9 MB se reducen a 2048 px (WebP) antes de enviarse; el jugador ve «Cargando imágenes… N %»; la espera se renueva mientras lleguen datos (se rinde tras 20 s sin recibir nada, con hasta 3 intentos); y si al final no llega, avisa para recargar la página. Si ves el mapa del DM de otra forma (solo la barra de tu personaje y el fondo vacío), abre «Detalles técnicos» en el diálogo y mira si hay conexión.
+
+### Calibrar la cuadrícula de un mapa de imagen
 
 En **Ajustes del mapa → Calibrar la cuadrícula** (solo mapas de imagen): 1) escribe el ancho y el alto reales de lo que se ve y pulsa «Calcular las casillas» (mantiene lo que vale una casilla) o «Calcular el tamaño de casilla» (mantiene las casillas y corrige los metros); 2) o mide algo conocido con la regla y corrígelo con «La regla marca X y debería ser Y». Las columnas, las filas y los metros por casilla también se pueden poner a mano.
 

@@ -152,6 +152,8 @@ export function imageChunks(key: string, mime: string, b64: string): ImgMsg[] {
 /** Junta los trozos de una imagen. Solo acepta tipos de imagen conocidos y un tamaño razonable. */
 export class ImageAssembler {
   private open = new Map<string, { mime: string; n: number; got: Map<number, string> }>();
+  /** Cuánto se ha recibido de una imagen en curso (0–1), o null si no hay ninguna. */
+  progress(key: string): number | null { const p = this.open.get(key); return p ? p.got.size / p.n : null; }
   add(m: unknown): { key: string; blob: Blob } | null {
     if (!m || typeof m !== "object") return null;
     const x = m as Partial<ImgMsg>;

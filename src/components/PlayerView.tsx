@@ -15,6 +15,9 @@ export function PlayerView() {
   const mode = useScreen((s) => s.mode);
   const hasMap = maps.some((m) => m.id === activeMapId);
   const status = useViewer((s) => s.status);
+  const loading = useViewer((s) => s.loading);
+  const pending = Object.values(loading);
+  const pct = pending.length ? Math.round((pending.reduce((a, b) => a + b, 0) / pending.length) * 100) : null;
   const [joining, setJoining] = useState(() => parseJoin(location.search) !== null || parseRoom(location.search) !== null);
   const showJoin = status !== "connected" && (joining || status === "lost" || status === "connecting");
   useEffect(() => { document.title = "Dungeons for Dummies · Jugadores"; }, []);
@@ -25,6 +28,7 @@ export function PlayerView() {
       {showJoin && <RemoteJoin onClose={status === "connecting" ? undefined : () => setJoining(false)} />}
       {status !== "connected" && !hasMap && !showJoin && <button type="button" className="btn remote-open" onClick={() => setJoining(true)}>Conectar con otro dispositivo</button>}
       {status === "connected" && mode !== "blank" && <PlayerHud />}
+      {status === "connected" && pct !== null && <p className="players-loading" role="status" aria-live="polite">Cargando imágenes… {pct} %</p>}
       {mode === "blank" && <div className="players-blank" aria-label="Pantalla en pausa"><span><Icon n="d20" size={72} /></span></div>}
       {mode === "live" && (
         <>

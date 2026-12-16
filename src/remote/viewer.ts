@@ -13,8 +13,10 @@ export interface ViewerState {
   status: ViewerStatus; error: string | null;
   /** Personaje que lleva este dispositivo, los que ya llevan otros, la regla de movimiento del DM y el último aviso del DM. */
   me: string | null; taken: string[]; rule: MoveMode; notice: string | null;
+  /** Imágenes que se están pidiendo al DM (clave → avance 0–1), para avisar «Cargando el mapa…». */
+  loading: Record<string, number>;
 }
-const fresh = (): Omit<ViewerState, "status" | "error"> => ({ me: null, taken: [], rule: "free", notice: null });
+const fresh = (): Omit<ViewerState, "status" | "error"> => ({ me: null, taken: [], rule: "free", notice: null, loading: {} });
 export const useViewer = create<ViewerState>(() => ({ status: "idle", error: null, ...fresh() }));
 
 let cur: { pc: RTCPeerConnection; ch: Channel | null } | null = null;
@@ -23,21 +25,41 @@ const assembler = new ImageAssembler();
 const cache = new Map<string, Promise<Blob | undefined>>();
 let allowed: ReadonlySet<string> | null = null;
 
+const IDLE_MS = 20_000, ATTEMPTS = 3;
+function setLoading(key: string, v: number | null) {
+  const cur = useViewer.getState().loading;
+  if (v === null) { if (!(key in cur)) return; const { [key]: _gone, ...rest } = cur; useViewer.setState({ loading: rest }); }
+  else if (cur[key] !== v) useViewer.setState({ loading: { ...cur, [key]: v } });
+}
+/** Mientras lleguen trozos, la espera se renueva; solo se rinde si pasan 20 s sin recibir nada. */
+function arm(key: string) {
+  const w = waiting.get(key); if (!w) return;
+  clearTimeout(w.timer); w.timer = setTimeout(() => settle(key, undefined), IDLE_MS);
+}
 function settle(key: string, blob: Blob | undefined) {
   const w = waiting.get(key); if (!w) return;
+  setLoading(key, null);
   clearTimeout(w.timer); waiting.delete(key); w.resolve(blob);
   if (!blob) cache.delete(key); // se podrá volver a pedir
 }
 
 /** Pide al DM una imagen que este dispositivo no tiene (mapas y retratos viven en el dispositivo del DM). */
-function fetchImage(key: string): Promise<Blob | undefined> {
-  const hit = cache.get(key); if (hit) return hit;
-  const p = new Promise<Blob | undefined>((resolve) => {
-    const timer = setTimeout(() => settle(key, undefined), 25_000);
+function requestOnce(key: string): Promise<Blob | undefined> {
+  return new Promise<Blob | undefined>((resolve) => {
+    const timer = setTimeout(() => settle(key, undefined), IDLE_MS);
     waiting.set(key, { resolve, timer });
+    setLoading(key, 0);
     if (!cur?.ch?.send({ t: "img?", key })) settle(key, undefined);
   });
+}
+function fetchImage(key: string): Promise<Blob | undefined> {
+  const hit = cache.get(key); if (hit) return hit;
+  const p = (async () => {
+    for (let i = 0; i < ATTEMPTS && cur?.ch; i++) { const b = await requestOnce(key); if (b) return b; }
+    return undefined;
+  })();
   cache.set(key, p);
+  p.then((b) => { if (!b) { cache.delete(key); if (cur) useViewer.setState({ notice: "No llegó una imagen del DM. Recarga la página para volver a pedirla." }); } });
   return p;
 }
 
@@ -57,7 +79,12 @@ function onMessage(m: Record<string, unknown>) {
       if (next) useBattle.setState(next);
       break;
     }
-    case "img": { const r = assembler.add(m); if (r) settle(r.key, r.blob); break; }
+    case "img": {
+      const r = assembler.add(m);
+      if (r) settle(r.key, r.blob);
+      else if (typeof m.key === "string") { arm(m.key); const pr = assembler.progress(m.key); if (pr !== null) setLoading(m.key, Math.round(pr * 100) / 100); }
+      break;
+    }
     case "noimg": if (typeof m.key === "string") settle(m.key, undefined); break;
     case "you": useViewer.setState({ me: typeof m.id === "string" ? m.id : null, notice: null, ...(isMode(m.mode) ? { rule: m.mode } : {}) }); break;
     case "taken": if (Array.isArray(m.ids)) useViewer.setState({ taken: m.ids.filter((x): x is string => typeof x === "string").slice(0, 100) }); break;

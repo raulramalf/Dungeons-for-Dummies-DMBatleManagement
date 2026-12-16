@@ -110,6 +110,16 @@ describe("mensajes grandes e imágenes", () => {
     expect(new Uint8Array(await got!.blob.arrayBuffer())).toEqual(bytes);
     expect(base64ToBlob(b64, "image/png").size).toBe(40_000);
   });
+  it("informa del avance de una imagen y lo olvida al completarse", () => {
+    const a = new ImageAssembler();
+    expect(a.progress("k")).toBeNull();
+    a.add({ t: "img", key: "k", mime: "image/png", i: 0, n: 4, d: "AAAA" });
+    a.add({ t: "img", key: "k", mime: "image/png", i: 1, n: 4, d: "AAAA" });
+    expect(a.progress("k")).toBe(0.5);
+    a.add({ t: "img", key: "k", mime: "image/png", i: 2, n: 4, d: "AAAA" });
+    expect(a.add({ t: "img", key: "k", mime: "image/png", i: 3, n: 4, d: "AAAA" })).not.toBeNull();
+    expect(a.progress("k")).toBeNull();
+  });
   it("solo acepta tipos de imagen conocidos (nunca SVG) y trozos con sentido", () => {
     const a = new ImageAssembler();
     expect(a.add({ t: "img", key: "k", mime: "image/svg+xml", i: 0, n: 1, d: "AAAA" })).toBeNull();

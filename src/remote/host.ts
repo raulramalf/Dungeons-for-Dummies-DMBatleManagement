@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { get } from "idb-keyval";
 import { useBattle } from "../state/store";
+import { forPlayers } from "./shrink";
 import { IMAGE_MIMES, blobToBase64, decodeSignal, diffState, encodeSignal, imageChunks, newLast, rawSnapshot, type Last } from "./protocol";
 import { Channel, candidateSummary, iceDone, newPeer, rtcLog, rtcSupported } from "./rtc";
 import { checkClaim, checkMove } from "./control";
@@ -94,6 +95,7 @@ async function serveImage(p: Peer, key: unknown) {
   let blob: Blob | undefined;
   try { blob = await get<Blob>(key); } catch { blob = undefined; }
   if (!blob || !IMAGE_MIMES.includes(blob.type)) { p.ch.send({ t: "noimg", key }); return; }
+  blob = await forPlayers(key, blob);
   for (const c of imageChunks(key, blob.type, await blobToBase64(blob))) if (!(await p.ch.sendPaced(c))) return;
 }
 

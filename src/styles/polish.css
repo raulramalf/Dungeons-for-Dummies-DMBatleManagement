@@ -254,3 +254,5 @@ dialog .dialog-head { margin-bottom: .25rem; }
 .calib-row label { display: inline-flex; align-items: center; gap: .35rem; }
 .calib-row .num { width: 4.6rem; }
 .calib-msg { margin: .5rem 0 0; padding: .4rem .6rem; border-radius: 8px; background: rgba(120, 200, 140, .12); }
+
+.players-loading { position: fixed; top: .8rem; left: 50%; transform: translateX(-50%); z-index: 30; margin: 0; padding: .45rem .9rem; border-radius: 999px; background: rgba(20, 22, 28, .9); box-shadow: 0 4px 18px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.1); font-size: .9rem; }
