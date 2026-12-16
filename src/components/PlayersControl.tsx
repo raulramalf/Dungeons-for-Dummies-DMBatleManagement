@@ -3,6 +3,7 @@ import { useLink, useScreen, syncSupported, type ScreenMode } from "../sync";
 import { playersUrl } from "../view";
 import { Icon } from "./Icon";
 import { RemoteDialog } from "./RemoteDialog";
+import { ClearSceneButton } from "./NarrationPanel";
 import { useDevices } from "../remote/host";
 import { useRoom } from "../remote/room";
 
@@ -41,6 +42,7 @@ export function PlayersControl() {
           {MODES.map((m) => <button key={m.id} className="chip" aria-pressed={mode === m.id} title={m.hint} onClick={() => setMode(m.id)}><Icon n={m.icon} size={16} /> {m.label}</button>)}
         </div>
         <p className="hint">{MODES.find((m) => m.id === mode)?.hint}</p>
+        <ClearSceneButton />
         <p className="hint small">La cámara 3D del mapa también se comparte: lo que mueves tú lo ven ellos. Si el navegador bloquea la ventana, permite las ventanas emergentes para este sitio.</p>
       </div>
     </details>

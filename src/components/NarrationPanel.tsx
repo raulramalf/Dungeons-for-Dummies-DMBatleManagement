@@ -4,6 +4,38 @@ import { useScenes } from "../state/scenes";
 import { SceneDialog, SceneNav } from "./SceneDialog";
 import { DEFAULT_READ_SIZE, READ_SIZES, parseReadSize, stepReadSize } from "../state/presets";
 import { Icon } from "./Icon";
+import { useScreen } from "../sync";
+import type { Narration } from "../state/types";
+
+/**
+ * «Quitar la escena»: los jugadores dejan de ver el texto y el título de la escena y vuelven al mapa.
+ * No se pierde nada: «Restaurar» devuelve lo que había (y las escenas guardadas no se tocan).
+ */
+export function ClearSceneButton() {
+  const narration = useBattle((s) => s.narration);
+  const setNarration = useBattle((s) => s.setNarration);
+  const mode = useScreen((s) => s.mode);
+  const [prev, setPrev] = useState<Narration | null>(null);
+  const has = !!(narration.title.trim() || narration.text.trim());
+  if (!has && !prev && mode !== "narration") return null;
+  if (!has && prev) {
+    return (
+      <div className="scene-clear" role="status">
+        <span>Escena quitada.</span>
+        <button type="button" className="btn" onClick={() => { setNarration(prev); setPrev(null); }}>Restaurar</button>
+      </div>
+    );
+  }
+  return (
+    <button type="button" className="btn btn-danger scene-clear-btn" title="Quita el título y el texto de la escena de la pantalla de jugadores y vuelve al mapa" onClick={() => {
+      if (has) setPrev(narration);
+      setNarration({ title: "", text: "" });
+      useScreen.getState().setMode("live");
+    }}>
+      <Icon n="close" size={16} /> Quitar la escena
+    </button>
+  );
+}
 
 /** Botón «Escenas (N)» que abre el diálogo de escenas guardadas. */
 function ScenesButton() {
@@ -25,6 +57,7 @@ export function NarrationPanel() {
         <h3 className="panel-title">Narración</h3>
         <SceneNav compact />
         <ScenesButton />
+        <ClearSceneButton />
       </div>
       <input
         className="full"

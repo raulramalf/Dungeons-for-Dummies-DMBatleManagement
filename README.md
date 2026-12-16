@@ -409,3 +409,7 @@ En su pantalla, el jugador tiene la barra **Mover · Medir · Áreas · Pincel**
 - **Áreas:** bola de fuego, cono de frío, relámpago, etc., o una forma libre con tamaño y color. El jugador las pide, el DM las valida y todos las ven. Cada jugador puede tener **3** a la vez (la más antigua deja sitio a la nueva), y solo mueve, gira o quita **las suyas**. El DM puede quitarlas todas.
 - **Control del DM:** las áreas y el pincel comparten interruptor: **«Los jugadores pueden dibujar y marcar áreas»**, en la barra del pincel del DM. Medir siempre está disponible.
 
+
+## Quitar la escena
+
+El botón **«Quitar la escena»** (en **Jugadores** y en el panel de Narración) vacía el título y el texto de la escena, y la pantalla de jugadores vuelve al mapa. Después aparece **«Restaurar»** para recuperar lo que había. Las escenas guardadas no se tocan. Elegir **Mapa** en «Qué ven los jugadores» solo cambia de modo: el título de la escena sigue bajo el mapa mientras no la quites.
