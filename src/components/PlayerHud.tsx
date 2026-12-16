@@ -3,7 +3,6 @@ import { useBattle } from "../state/store";
 import { claimCharacter, releaseCharacter, useViewer } from "../remote/viewer";
 import { MOVE_LABEL } from "../state/play";
 import { Portrait } from "./Portrait";
-import { HpBar } from "./HpBar";
 
 /**
  * Lo que añade la pantalla de un jugador conectado al DM: elegir a su personaje y, ya elegido, ver su vida,
@@ -52,10 +51,8 @@ export function PlayerHud() {
   const yourTurn = turnId === mine.id;
   return (
     <div className="player-hud" role="region" aria-label="Tu personaje">
-      <span className="avatar avatar-md kind-pc"><Portrait c={mine} /></span>
       <div className="ph-main">
         <strong>{mine.name}</strong>
-        <HpBar hp={mine.hp} maxHp={mine.maxHp} tempHp={mine.tempHp} />
       </div>
       <span className={`ph-rule ${rule}`} title="Quién puede mover ahora">{rule === "turn" ? (yourTurn || turnId === null ? "Tu turno" : "Espera tu turno") : MOVE_LABEL[rule]}</span>
       <button type="button" className="btn" onClick={releaseCharacter}>Cambiar</button>

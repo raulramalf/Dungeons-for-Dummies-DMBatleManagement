@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { blocksSight, clampVision, visibleCells, withVision } from "./vision";
-import { useBattle, startVision } from "./store";
+import { useBattle, startVision, holdVision } from "./store";
 import { emptyTerrain, idx, WALL } from "./terrain";
 import { cellKey } from "./geometry";
 import type { MapDef } from "./types";
@@ -99,6 +99,27 @@ describe("la niebla se desvela al mover una ficha", () => {
     expect(m.revealed).toContain("18,18");                 // ahora también donde llegó
     useBattle.getState().setVision("m1", null);
     expect(useBattle.getState().maps[0].vision).toBeUndefined();
+    stop();
+  });
+
+  it("arrastrando desde otro dispositivo no desvela por el camino, solo donde se suelta", () => {
+    const stop = startVision();
+    const s = useBattle.getState();
+    s.addCombatant({ name: "Okombo", kind: "pc", initiative: 10, hp: 20, maxHp: 20, tempHp: 0, ac: 14 } as never);
+    const pc = useBattle.getState().combatants[0];
+    useBattle.setState({ maps: [base({ id: "m1", fogEnabled: false })], activeMapId: "m1" });
+    s.placeToken(pc.id, "m1");
+    useBattle.getState().setVision("m1", 3);
+    const tok = useBattle.getState().tokens[0];
+    holdVision(pc.id, true);
+    useBattle.getState().moveToken(tok.id, 0.5, 0.5);          // a mitad de camino, aún arrastrando
+    expect(useBattle.getState().maps[0].revealed).not.toContain("10,10");
+    useBattle.getState().moveToken(tok.id, 0.9, 0.9);
+    expect(useBattle.getState().maps[0].revealed).not.toContain("18,18");
+    holdVision(pc.id, false);                                   // suelta: ahora sí, solo desde aquí
+    const r = useBattle.getState().maps[0].revealed;
+    expect(r).toContain("18,18");
+    expect(r).not.toContain("10,10");
     stop();
   });
 });

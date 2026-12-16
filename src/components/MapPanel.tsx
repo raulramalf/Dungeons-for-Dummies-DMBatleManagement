@@ -98,7 +98,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const playerCtl = isPlayerView ? {
     canMove: (tid: string) => !!me && tokens.some((t) => t.id === tid && t.combatantId === me),
     onMove: (_id: string, x: number, y: number) => requestMove(x, y),
-    onDrag: (_id: string, x: number, y: number) => { const n = Date.now(); if (n - lastAsk.current > 60) { lastAsk.current = n; requestMove(x, y); } },
+    onDrag: (_id: string, x: number, y: number) => { const n = Date.now(); if (n - lastAsk.current > 60) { lastAsk.current = n; requestMove(x, y, true); } },
   } : null;
   const bgImage = useMapImage(map?.imageKey ?? null, map?.cols, map?.rows, map?.imgAdj);
   const terrainImage = useTerrainImage(map);

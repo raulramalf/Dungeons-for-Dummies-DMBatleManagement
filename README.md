@@ -374,3 +374,5 @@ En **Jugadores → Mostrar en otro dispositivo → Enlace para todos** (hace fal
 ### Pantalla de jugador: vista y cámara
 
 La pantalla de jugador siempre arranca en 2D y su elección 2D/3D no se guarda entre sesiones. En 2D el jugador acerca con la rueda o el pellizco y desplaza arrastrando. En 3D puede orbitar, acercar y desplazar por su cuenta; si el DM mueve su cámara, la del jugador la sigue.
+
+Cuando un jugador arrastra su ficha desde otro dispositivo, la ficha se mueve en el mapa del DM pero no desvela niebla por el camino: la visión solo se aplica donde la suelta. La barra inferior del jugador muestra solo el nombre de su personaje, la regla de movimiento y el botón «Cambiar».

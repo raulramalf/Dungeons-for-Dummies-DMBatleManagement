@@ -717,13 +717,25 @@ export const useBattle = create<BattleStore>()(
  * Mantiene la niebla desvelada alrededor de las fichas de los jugadores: cada vez que se mueve una ficha, cambia un mapa
  * o entra un personaje, se desvela lo que ven. Solo en la consola del DM (los demás dispositivos reciben el resultado).
  */
+const heldVision = new Set<string>();
+let rerunVision = () => {};
+/**
+ * Mientras un jugador arrastra su ficha desde otro dispositivo, esa ficha no desvela niebla por el camino:
+ * solo desvela donde la suelta. `hold(true)` al arrastrar, `hold(false)` al soltar (o al perderse la conexión).
+ */
+export function holdVision(combatantId: string, hold: boolean) {
+  if (hold) heldVision.add(combatantId); else if (heldVision.delete(combatantId)) rerunVision();
+}
+
 export function startVision(): () => void {
   const apply = () => {
     const s = useBattle.getState();
     let changed = false;
-    const maps = s.maps.map((m) => { const n = withVision(m, s.tokens, s.combatants); if (n !== m) changed = true; return n; });
+    const toks = heldVision.size ? s.tokens.filter((t) => !heldVision.has(t.combatantId)) : s.tokens;
+    const maps = s.maps.map((m) => { const n = withVision(m, toks, s.combatants); if (n !== m) changed = true; return n; });
     if (changed) useBattle.setState({ maps });
   };
+  rerunVision = apply;
   apply();                                                  // al abrir la app: lo que ya ven los jugadores
   return useBattle.subscribe((s, prev) => {
     if (s.tokens !== prev.tokens || s.maps !== prev.maps || s.combatants !== prev.combatants) apply();

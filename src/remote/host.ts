@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { get } from "idb-keyval";
-import { useBattle } from "../state/store";
+import { holdVision, useBattle } from "../state/store";
 import { forPlayers } from "./shrink";
 import { IMAGE_MIMES, blobToBase64, decodeSignal, diffState, encodeSignal, imageChunks, newLast, rawSnapshot, type Last } from "./protocol";
 import { Channel, candidateSummary, iceDone, newPeer, rtcLog, rtcSupported } from "./rtc";
@@ -28,6 +28,7 @@ const claims = () => new Map([...peers.values()].flatMap((p) => (p.claim ? [[p.i
 const sendTaken = () => broadcast({ t: "taken", ids: [...claims().values()] });
 
 function setClaim(p: Peer, id: string | null) {
+  if (p.claim) holdVision(p.claim, false);
   p.claim = id; setDevices(); sendTaken();
   p.ch?.send({ t: "you", id, mode: usePlay.getState().mode });
 }
@@ -42,12 +43,16 @@ function handleControl(p: Peer, m: Record<string, unknown>) {
   } else if (m.t === "release") {
     setClaim(p, null);
   } else if (m.t === "move") {
+    const live = m.live === true;                            // arrastrando: se mueve la ficha, pero aún no se desvela niebla
     const now = Date.now();
-    if (now - p.lastMove < 25) return;                       // frena a quien manda demasiadas peticiones
+    if (live && now - p.lastMove < 25) return;               // frena a quien manda demasiadas peticiones (soltar siempre pasa)
     p.lastMove = now;
-    const r = checkMove(st, p.claim, usePlay.getState().mode, m.x, m.y);
-    if (!r.ok) { p.ch?.send({ t: "deny", why: r.why }); return; }
+    const who = p.claim;
+    if (who && live) holdVision(who, true);
+    const r = checkMove(st, who, usePlay.getState().mode, m.x, m.y);
+    if (!r.ok) { if (who && !live) holdVision(who, false); p.ch?.send({ t: "deny", why: r.why }); return; }
     st.moveToken(r.tokenId, r.x, r.y);
+    if (who && !live) holdVision(who, false);                // al soltar: se desvela lo que ve desde ahí
   }
 }
 
@@ -70,6 +75,7 @@ export function dropDevice(id: number) {
   const p = peers.get(id); if (!p) return;
   if (p.timer) clearTimeout(p.timer);
   p.ch?.close(); try { p.pc.close(); } catch { /* ya cerrada */ }
+  if (p.claim) holdVision(p.claim, false);
   const had = p.claim; peers.delete(id); labels.delete(id); setDevices(); if (had) sendTaken();
 }
 export const dropAll = () => { for (const id of [...peers.keys()]) dropDevice(id); };

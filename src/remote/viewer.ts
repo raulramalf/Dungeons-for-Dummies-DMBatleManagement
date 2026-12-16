@@ -68,7 +68,7 @@ const isMode = (v: unknown): v is MoveMode => typeof v === "string" && (MOVE_MOD
 /** Pide al DM quedarse con un personaje, soltarlo o mover su ficha (el DM lo comprueba y decide). */
 export const claimCharacter = (id: string) => { cur?.ch?.send({ t: "claim", id }); };
 export const releaseCharacter = () => { cur?.ch?.send({ t: "release" }); };
-export const requestMove = (x: number, y: number) => { cur?.ch?.send({ t: "move", x, y }); };
+export const requestMove = (x: number, y: number, live = false) => { cur?.ch?.send({ t: "move", x, y, ...(live ? { live: true } : {}) }); };
 
 function onMessage(m: Record<string, unknown>) {
   switch (m.t) {
