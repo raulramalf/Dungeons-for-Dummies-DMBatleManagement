@@ -327,7 +327,7 @@ dispositivo, corto si el DM está conectado a la web).
 4. El DM elige la regla: **Libre**, **Solo en su turno** (en combate; fuera de él es libre) o **Bloqueado**.
 5. Con **Visión de los jugadores** (Ajustes del mapa, junto a la niebla) la niebla se desvela sola alrededor de cada
    personaje (alcance en casillas, sin atravesar muros). Lo desvelado queda desvelado; el DM lo vuelve a tapar con el pincel.
-   Dan visión los personajes en pie, no los enemigos ni los aliados.
+   Dan visión los personajes y los aliados en pie, no los enemigos. La niebla se desvela al soltar la ficha (cuando se coloca o se acaba de arrastrar), no mientras se arrastra.
 
 Limitaciones: no se controla la velocidad por turno (solo el tope por petición), las puertas cerradas no tapan la vista ni
 frenan el paso, y el dispositivo del jugador recibe el estado completo de la batalla (la niebla es visual, no una barrera

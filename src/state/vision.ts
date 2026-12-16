@@ -52,9 +52,9 @@ export function visibleCells(m: Pick<MapDef, "cols" | "rows" | "terrain" | "over
   return out;
 }
 
-/** Fichas que dan visión: las de los personajes (jugadores) que están en el mapa. */
+/** Fichas que dan visión: las de los personajes (jugadores) y aliados que están en pie en el mapa. */
 export function seers(m: MapDef, tokens: Token[], combatants: Combatant[]): Token[] {
-  const pcs = new Set(combatants.filter((c) => c.kind === "pc" && c.hp > 0).map((c) => c.id));
+  const pcs = new Set(combatants.filter((c) => (c.kind === "pc" || c.kind === "ally") && c.hp > 0).map((c) => c.id));
   return tokens.filter((t) => t.mapId === m.id && pcs.has(t.combatantId));
 }
 

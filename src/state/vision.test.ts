@@ -56,7 +56,7 @@ describe("visión", () => {
     expect(withVision(sinNiebla, tokens, pcs)).toBe(sinNiebla);
   });
 
-  it("solo dan visión los personajes en pie (no enemigos, aliados ni caídos)", () => {
+  it("dan visión los personajes y aliados en pie (no los enemigos ni los caídos)", () => {
     const m = base({ vision: { radius: 3 } });
     const tok = (id: string, x: number) => ({ id: "t" + id, mapId: "m", combatantId: id, x, y: 0.5 });
     const cs = [{ id: "pc", kind: "pc", hp: 8 }, { id: "en", kind: "enemy", hp: 8 }, { id: "al", kind: "ally", hp: 8 }, { id: "ko", kind: "pc", hp: 0 }] as never;
@@ -64,7 +64,7 @@ describe("visión", () => {
     const k = new Set(r.revealed);
     expect(k.has("4,10")).toBe(true);            // alrededor del personaje
     expect(k.has("10,10")).toBe(false);          // enemigo
-    expect(k.has("14,10")).toBe(false);          // aliado
+    expect(k.has("14,10")).toBe(true);           // aliado
     expect(k.has("18,10")).toBe(false);          // caído
   });
 
