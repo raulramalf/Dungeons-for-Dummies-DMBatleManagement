@@ -211,8 +211,7 @@ dialog .dialog-head { margin-bottom: .25rem; }
 
 /* La barra del jugador va fija abajo: el mapa deja ese hueco y llena el resto de la pantalla. */
 .app.players:has(.player-hud) .players-map { padding-bottom: 5.2rem; }
-.app.players:has(.player-hud) .players-map .board-wrap,
-.app.players:has(.player-hud) .players-map .board { max-height: 100%; }
+.app.players:has(.player-hud) .players-map .board-wrap { max-height: var(--pm-h); }
 
 /* Enlace de invitación */
 .room-panel { display: grid; gap: .6rem; }
@@ -283,7 +282,11 @@ dialog .dialog-head { margin-bottom: .25rem; }
 
 /* Pantalla de jugadores: al acercar, el mapa 2D crece de verdad y se desplaza dentro de su caja (antes el alto quedaba limitado). */
 .players-map .board { max-height: none; width: calc(min(100%, calc((100dvh - 6rem) * var(--cols) / var(--rows))) * var(--zoom, 1)); }
-.players-map .board-wrap { max-height: 100%; overflow: auto; }
+/* El área del mapa tiene alto propio: al acercar, el mapa se desplaza dentro (arriba/abajo y de lado) y no crece la página. */
+.app.players { --pm-h: 100dvh; }
+.app.players:has(.player-hud) { --pm-h: calc(100dvh - 5.2rem); }
+.players-map .board-wrap { height: var(--pm-h); max-height: var(--pm-h); overflow: auto; overscroll-behavior: contain; }
+.app.players .players-map .board { max-height: none; }
 
 /* Arrastrar un combatiente de la bandeja al mapa */
 .tray-btn { touch-action: none; cursor: grab; }
