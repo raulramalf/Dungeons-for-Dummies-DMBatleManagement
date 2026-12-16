@@ -94,6 +94,7 @@ export function ImageAdjustPanel({ map }: { map: MapDef }) {
  */
 export function ConvertPanel({ map }: { map: MapDef }) {
   const traceImageMap = useBattle((s) => s.traceImageMap);
+  const convertOverlay = useBattle((s) => s.convertOverlay);
   const drawOnImage = useBattle((s) => s.drawOnImage);
   const untraceMap = useBattle((s) => s.untraceMap);
   const [asking, setAsking] = useState(false);
@@ -118,6 +119,10 @@ export function ConvertPanel({ map }: { map: MapDef }) {
   if (!map.imageKey || map.building) return null;
   return (
     <div className="adj-convert">
+      {map.overlay && !asking && (<>
+        <button className="btn btn-primary" onClick={() => convertOverlay(map.id)}><Icon n="wand" size={16} /> Convertir en mapa editable completo</button>
+        <p className="hint">Conserva los muros y el terreno que dibujaste: lo vacío pasa a suelo de losas y tu imagen queda de plantilla semitransparente para calcar. Después podrás pintar suelos, muros con volumen y alturas.</p>
+      </>)}
       {!asking
         ? <button className="btn" onClick={() => setAsking(true)}>{map.overlay ? "Quitar el dibujo" : "Volver a la imagen"}</button>
         : (

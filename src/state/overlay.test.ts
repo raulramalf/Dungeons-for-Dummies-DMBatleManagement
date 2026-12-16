@@ -92,4 +92,21 @@ describe("dibujar sobre la imagen", () => {
     expect(blocked).toMatchObject({ ok: true, stopped: true });
     expect((blocked as { x: number }).x * 20).toBeLessThan(10);
   });
+
+  it("convertir en mapa editable completo conserva lo dibujado, rellena lo vacío con suelo y deja la imagen de plantilla", () => {
+    const img = S().addMap({ name: "C", imageKey: "map-x", cols: 8, rows: 6 });
+    S().drawOnImage(img);
+    S().setTerrain(img, patchTerrain(get(img).terrain!, [idx(8, 1, 1)], { mat: WALL }));
+    S().convertOverlay(img);
+    const m = get(img);
+    expect(m.overlay).toBeUndefined();
+    expect(m.imageKey).toBe("map-x");
+    expect(m.underlay).toBe(0.5);
+    expect(m.terrain!.mat[idx(8, 1, 1)]).toBe(WALL);
+    expect(m.terrain!.h[idx(8, 1, 1)]).toBe(WALL_HEIGHT);
+    expect(m.terrain!.mat[idx(8, 0, 0)]).toBe(2);
+    expect(m.terrain!.mat.includes(VOID)).toBe(false);
+    S().convertOverlay(img);                                         // ya no es de dibujo: no hace nada
+    expect(get(img).terrain).toEqual(m.terrain);
+  });
 });

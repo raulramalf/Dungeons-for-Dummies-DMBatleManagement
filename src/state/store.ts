@@ -3,7 +3,7 @@ import { cleanLook, type Look } from "./look";
 import { cleanSheet, type Section } from "./sheet";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { isPlayerView } from "../view";
-import { VOID, clampSize, emptyTerrain, resizeTerrain } from "./terrain";
+import { VOID, WALL_HEIGHT, clampSize, emptyTerrain, isWallMat, resizeTerrain } from "./terrain";
 import { generateMap, type GenKind } from "./mapGen";
 import { cellCenter, cellOf, landingCell, nearestFreeCell, tokensOn } from "./floors";
 import { mapFeatures } from "./features";
@@ -78,6 +78,8 @@ interface Actions {
   addEditableSample(name: string, cols: number, rows: number, ed: Editable): string;
   /** Convierte un mapa de imagen en uno editable: suelo de losas y la imagen como plantilla para calcar. */
   traceImageMap(mapId: string): void;
+  /** Pasa un mapa «dibujado sobre la imagen» a mapa editable completo conservando lo dibujado (lo vacío pasa a suelo y la imagen queda de plantilla). */
+  convertOverlay(mapId: string): void;
   /** Activa el dibujo sobre la imagen de un mapa de imagen: la imagen se queda entera y encima se pintan muros, agua, etc. */
   drawOnImage(mapId: string): void;
   /** Vuelve a la imagen original de un mapa convertido (se pierde lo pintado). Solo si conserva su imagen. */
@@ -318,6 +320,16 @@ export const useBattle = create<BattleStore>()(
         traceImageMap: (mapId) => set((s) => ({
           // Un mapa de imagen conserva su imagen como plantilla; un tablero vacío empieza con suelo y sin plantilla.
           maps: s.maps.map((m) => (m.id !== mapId || m.terrain || m.sample ? m : { ...m, terrain: emptyTerrain(m.cols, m.rows, 2, 0), ...(m.imageKey ? { underlay: 0.5 } : {}) })),
+        })),
+
+        convertOverlay: (mapId) => set((s) => ({
+          maps: s.maps.map((m) => {
+            if (m.id !== mapId || !m.overlay || !m.terrain || !m.imageKey || m.building || m.sample) return m;
+            const mat = m.terrain.mat.map((v) => (v === VOID ? 2 : v));
+            const h = m.terrain.mat.map((v) => (isWallMat(v) ? WALL_HEIGHT : 0));
+            const { overlay: _o, ...rest } = m; void _o;
+            return { ...rest, terrain: { mat, h }, underlay: 0.5 };
+          }),
         })),
 
         drawOnImage: (mapId) => set((s) => ({
