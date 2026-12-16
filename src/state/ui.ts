@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { isPlayerView } from "../view";
 
 export type Tool = "move" | "reveal" | "hide" | "measure" | "area" | "feature" | "terrain";
 export type MeasureMode = "line" | "radius";
@@ -17,6 +18,8 @@ interface Ui {
   /** Se incrementa para pedir «ajustar» (volver a zoom 1 y centrar). */
   fitTick: number;
   newMap: boolean; samples: boolean;
+  /** Panel flotante «Cuadrícula y metros». */
+  gridPanel: boolean;
   /** Combatiente elegido al pulsar su icono: el panel de la derecha enseña su ficha en vez de la del turno. */
   selectedId: string | null;
   /** Contadores para pedirle al mapa que abra el selector de archivos o cree un tablero vacío. */
@@ -29,13 +32,14 @@ const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 
 export const useUi = create<Ui>()((set) => ({
   tool: "move",
-  view: read("dfd-map-view") === "2d" ? "2d" : "3d",
+  // En la pantalla de jugadores el 2D es lo cómodo (zoom y desplazamiento propios); el DM sigue con lo que prefiera.
+  view: ((v) => (v === "2d" || v === "3d" ? v : isPlayerView ? "2d" : "3d"))(read("dfd-map-view")),
   snap: read("dfd-snap") !== "0",
   playerView: false,
   brush: 2,
   walls: ((v) => (v === "low" || v === "off" ? v : "high"))(read("dfd-walls")),
   measureMode: read("dfd-measure") === "radius" ? "radius" : "line",
-  zoom: 1, fitTick: 0, newMap: false, samples: false, selectedId: null, uploadTick: 0, blankTick: 0,
+  zoom: 1, fitTick: 0, newMap: false, samples: false, gridPanel: false, selectedId: null, uploadTick: 0, blankTick: 0,
   set: (p) => {
     if (p.view) write("dfd-map-view", p.view);
     if (p.walls) write("dfd-walls", p.walls);

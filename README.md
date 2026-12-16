@@ -348,6 +348,14 @@ Un mapa que subes como imagen se puede **dibujar encima** sin convertirlo: **Map
 
 Las imágenes de los mapas y los retratos viven en el dispositivo del DM, y el jugador las pide por la conexión directa. Para que no tarden: las imágenes de más de 0,9 MB se reducen a 2048 px (WebP) antes de enviarse; el jugador ve «Cargando imágenes… N %»; la espera se renueva mientras lleguen datos (se rinde tras 20 s sin recibir nada, con hasta 3 intentos); y si al final no llega, avisa para recargar la página. Si ves el mapa del DM de otra forma (solo la barra de tu personaje y el fondo vacío), abre «Detalles técnicos» en el diálogo y mira si hay conexión.
 
+### Pantalla de jugadores: 2D, zoom y lista
+
+La pantalla de un jugador abre el mapa en **2D** por defecto, con zoom (rueda, pellizco o los botones +/−) y desplazamiento (arrastrar el mapa); arriba a la derecha puede pasar a **3D** (en 3D la cámara la lleva el DM). Arriba a la izquierda hay una lista compacta y plegable: antes del combate muestra a los jugadores, y durante el combate el orden de iniciativa con la ronda.
+
+### Ajustar la cuadrícula y los metros
+
+**Mapa → Ajustar la cuadrícula y los metros…** abre un panel flotante que no tapa el mapa: columnas, filas, cuánto mide una casilla (con cambio de unidad que conserva la distancia real), y, en mapas de imagen, «Calibrar con una medida real» y «Alinear la imagen con la cuadrícula».
+
 ### Calibrar la cuadrícula de un mapa de imagen
 
 En **Ajustes del mapa → Calibrar la cuadrícula** (solo mapas de imagen): 1) escribe el ancho y el alto reales de lo que se ve y pulsa «Calcular las casillas» (mantiene lo que vale una casilla) o «Calcular el tamaño de casilla» (mantiene las casillas y corrige los metros); 2) o mide algo conocido con la regla y corrígelo con «La regla marca X y debería ser Y». Las columnas, las filas y los metros por casilla también se pueden poner a mano.

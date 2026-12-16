@@ -54,6 +54,7 @@ export function useMenus(a: MenuActions): Menu[] {
     { id: "map", label: "Mapa", icon: "map", items: [
       { label: "Nuevo mapa editable…", icon: "wand", run: () => ui.set({ newMap: true }), hint: "Mazmorra, cueva, castillo… del tamaño que quieras" },
       { label: "Mapas de ejemplo…", icon: "map", run: () => ui.set({ samples: true }) },
+      { label: "Ajustar la cuadrícula y los metros…", icon: "grid", checked: ui.gridPanel, disabled: !map, run: () => ui.set({ gridPanel: !ui.gridPanel }), hint: "Columnas, filas, metros por casilla y alinear la rejilla con la imagen" },
       { label: "Subir una imagen…", icon: "image", run: () => ui.set({ uploadTick: ui.uploadTick + 1 }) },
       { label: "Tablero vacío", icon: "grid", run: () => ui.set({ blankTick: ui.blankTick + 1 }) },
       map?.terrain

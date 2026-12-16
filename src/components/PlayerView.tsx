@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useBattle } from "../state/store";
+import { useUi } from "../state/ui";
 import { useScreen } from "../sync";
 import { MapPanel } from "./MapPanel";
 import { Portrait } from "./Portrait";
@@ -21,7 +22,9 @@ export function PlayerView() {
   const [joining, setJoining] = useState(() => parseJoin(location.search) !== null || parseRoom(location.search) !== null);
   const showJoin = status !== "connected" && (joining || status === "lost" || status === "connecting");
   useEffect(() => { document.title = "Dungeons for Dummies · Jugadores"; }, []);
-  const order = started ? combatants : [];
+  const list = started ? combatants : combatants.filter((c) => c.kind === "pc");
+  const [openList, setOpenList] = useState(true);
+  const view = useUi((s) => s.view);
 
   return (
     <div className="app players">
@@ -32,16 +35,30 @@ export function PlayerView() {
       {mode === "blank" && <div className="players-blank" aria-label="Pantalla en pausa"><span><Icon n="d20" size={72} /></span></div>}
       {mode === "live" && (
         <>
-          {order.length > 0 && (
-            <ol className="players-order" aria-label="Orden de iniciativa">
-              <li className="round">Ronda {round}</li>
-              {order.map((c, i) => (
-                <li key={c.id} className={`${i === turnIndex ? "now" : ""} ${c.kind} ${c.hp <= 0 ? "down" : ""}`}>
-                  <span className={`avatar avatar-sm kind-${c.kind}`}><Portrait c={c} /></span>
-                  <span>{c.revealed ? c.name : "???"}</span>
-                </li>
-              ))}
-            </ol>
+          {list.length > 0 && (
+            <aside className={`players-card${openList ? "" : " shut"}`} aria-label={started ? "Orden de iniciativa" : "Jugadores"}>
+              <button type="button" className="pc-head" aria-expanded={openList} onClick={() => setOpenList(!openList)}>
+                <strong>{started ? `Ronda ${round}` : "Jugadores"}</strong>
+                <Icon n="down" size={16} />
+              </button>
+              {openList && (
+                <ol>
+                  {list.map((c, i) => (
+                    <li key={c.id} className={`${started && i === turnIndex ? "now" : ""} ${c.kind} ${c.hp <= 0 ? "down" : ""}`}>
+                      <span className={`avatar avatar-sm kind-${c.kind}`}><Portrait c={c} /></span>
+                      <span className="pc-name">{c.revealed ? c.name : "???"}</span>
+                      {c.kind === "pc" && c.revealed && c.maxHp > 0 && <span className="pc-hp num" title="Puntos de golpe">{Math.max(0, c.hp)}/{c.maxHp}</span>}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </aside>
+          )}
+          {hasMap && (
+            <div className="players-view seg" role="group" aria-label="Vista del mapa">
+              <button type="button" className={`btn${view === "2d" ? " on" : ""}`} aria-pressed={view === "2d"} onClick={() => useUi.getState().set({ view: "2d" })}><Icon n="grid" size={16} /> 2D</button>
+              <button type="button" className={`btn${view === "3d" ? " on" : ""}`} aria-pressed={view === "3d"} onClick={() => useUi.getState().set({ view: "3d" })}><Icon n="cube" size={16} /> 3D</button>
+            </div>
           )}
           {hasMap ? <section className="players-map"><MapPanel presenting /></section> : <div className="players-blank"><span><Icon n="d20" size={72} /></span></div>}
           {narration.title && (

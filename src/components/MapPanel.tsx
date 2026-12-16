@@ -30,6 +30,7 @@ import { requestMove, useViewer } from "../remote/viewer";
 import { adjKey, drawAdjusted } from "../state/imageAdjust";
 import { ConvertPanel, ImageAdjustPanel, MapNameField } from "./ImageAdjustPanel";
 import { GridCalibPanel } from "./GridCalibPanel";
+import { GridPanel } from "./GridPanel";
 
 const Map3D = lazy(() => import("../map3d/Map3D"));
 
@@ -104,7 +105,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const imageUrl = map?.terrain && !map.overlay ? terrainImage : bgImage;
   const overUrl = map?.overlay ? terrainImage : null;     // dibujo sobre la imagen: va encima de ella
   const underUrl = map?.terrain && !map.overlay && map.imageKey && !presenting ? bgImage : null; // plantilla para calcar (solo el DM, solo en el editor)
-  const { tool, brush, playerView, snap, view, walls, samples, newMap, measureMode } = useUi();
+  const { tool, brush, playerView, snap, view, walls, samples, newMap, measureMode, gridPanel } = useUi();
   const ui = useUi.getState;
   const setSnap = (v: boolean) => ui().set({ snap: v });
   const setTool = (v: Tool) => ui().set({ tool: v });
@@ -251,6 +252,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
       </div>}
       {samples && <DefaultMapsDialog onClose={() => setSamples(false)} />}
+      {gridPanel && map && !presenting && <GridPanel map={map} onClose={() => ui().set({ gridPanel: false })} />}
       {newMap && <NewMapDialog onClose={() => setNewMap(false)} />}
       {!gl && !presenting && <p className="hint">Este dispositivo no admite 3D (WebGL): se usa el mapa 2D.</p>}
       {error && !presenting && <p role="alert" className="error">{error}</p>}
@@ -399,7 +401,7 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             onMove={playerCtl?.onMove ?? moveToken} onDrag={playerCtl?.onDrag} canMove={playerCtl?.canMove} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
             onToggleFeature={onToggleObj} onTerrain={onTerrain} hideHidden={presenting || (playerView && fogOn)}
             selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
-            onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)} zoomable={!presenting}
+            onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)} zoomable={!presenting || isPlayerView}
           />}
           {!presenting && <aside className="map-side">
           {effectiveTool === "terrain" && map.terrain && <TerrainBar map={map} />}
