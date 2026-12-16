@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { RemoteJoin } from "./RemoteJoin";
 import { PlayerHud } from "./PlayerHud";
 import { useViewer } from "../remote/viewer";
-import { parseJoin } from "../remote/protocol";
+import { parseJoin, parseRoom } from "../remote/protocol";
 
 /** Lo que ven los jugadores: solo lectura, sin herramientas, siguiendo en vivo la consola del DM. */
 export function PlayerView() {
@@ -15,7 +15,7 @@ export function PlayerView() {
   const mode = useScreen((s) => s.mode);
   const hasMap = maps.some((m) => m.id === activeMapId);
   const status = useViewer((s) => s.status);
-  const [joining, setJoining] = useState(() => parseJoin(location.search) !== null);
+  const [joining, setJoining] = useState(() => parseJoin(location.search) !== null || parseRoom(location.search) !== null);
   const showJoin = status !== "connected" && (joining || status === "lost" || status === "connecting");
   useEffect(() => { document.title = "Dungeons for Dummies · Jugadores"; }, []);
   const order = started ? combatants : [];

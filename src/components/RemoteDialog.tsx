@@ -6,6 +6,7 @@ import { assignDevice, dropDevice, startPairing, useDevices } from "../remote/ho
 import { useBattle } from "../state/store";
 import { MOVE_LABEL, MOVE_MODES, usePlay } from "../state/play";
 import { joinLink } from "../remote/protocol";
+import { admit, openRoom, reject, setAuto, setRoomStun, shutRoom, useRoom } from "../remote/room";
 import { rtcSupported } from "../remote/rtc";
 import { Icon } from "./Icon";
 
@@ -21,7 +22,7 @@ export function RemoteDialog({ onClose }: { onClose: () => void }) {
   const pcs = useBattle((s) => s.combatants).filter((c) => c.kind === "pc");
   const { mode: moveMode, setMode: setMoveMode } = usePlay();
   const [stun, setStun] = useState(() => localStorage.getItem("dfd-stun") === "1");
-  const [mode, setMode] = useState<"code" | "manual">(online ? "code" : "manual");
+  const [mode, setMode] = useState<"code" | "manual" | "room">(online ? "room" : "manual");
   const [pending, setPending] = useState<Pending | null>(null);
   const [code, setCode] = useState<{ value: string; link: string; qr: string; left: number } | null>(null);
   const [answer, setAnswer] = useState("");
@@ -31,7 +32,7 @@ export function RemoteDialog({ onClose }: { onClose: () => void }) {
 
   useEffect(() => { dlg.current?.showModal(); alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => { localStorage.setItem("dfd-stun", stun ? "1" : "0"); }, [stun]);
-  useEffect(() => { if (!online && mode === "code") setMode("manual"); }, [online, mode]);
+  useEffect(() => { if (!online && mode !== "manual") setMode("manual"); }, [online, mode]);
 
   const reset = () => { pending?.cancel(); setPending(null); setCode(null); setAnswer(""); setMsg(null); };
   // Si se cierra el diálogo con un intento a medias, se descarta (los dispositivos ya conectados siguen).
@@ -114,13 +115,16 @@ export function RemoteDialog({ onClose }: { onClose: () => void }) {
         )}
 
         <div className="seg" role="group" aria-label="Cómo conectar">
+          <button type="button" className="chip" aria-pressed={mode === "room"} disabled={!online} onClick={() => { reset(); setMode("room"); }} title={online ? "Un solo enlace para todos los jugadores" : "Conecta con la web (Menú → Web) para crear un enlace"}>Enlace para todos</button>
           <button type="button" className="chip" aria-pressed={mode === "code"} disabled={!online} onClick={() => { reset(); setMode("code"); }} title={online ? "" : "Conecta con la web (Menú → Web) para usar códigos cortos"}>Con código corto</button>
           <button type="button" className="chip" aria-pressed={mode === "manual"} onClick={() => { reset(); setMode("manual"); }}>Copiando códigos</button>
         </div>
         {!online && <p className="hint small">Para los códigos cortos hay que conectar con la web (Menú → Web). Sin ella, copia los códigos a mano.</p>}
-        <label className="toggle"><input type="checkbox" checked={stun} onChange={(e) => setStun(e.target.checked)} /> Conectar desde otra red <small>(usa un servidor público de Google solo para descubrir la dirección; actívalo también en el otro dispositivo)</small></label>
+        <label className="toggle"><input type="checkbox" checked={stun} onChange={(e) => { setStun(e.target.checked); setRoomStun(e.target.checked); }} /> Conectar desde otra red <small>(usa un servidor público de Google solo para descubrir la dirección; actívalo también en el otro dispositivo)</small></label>
 
-        {!pending && <button type="button" className="btn btn-primary" onClick={create} disabled={busy || !rtcSupported}>{busy ? "Preparando…" : mode === "code" ? "Crear código" : "Crear código de conexión"}</button>}
+        {mode !== "room" && !pending && <button type="button" className="btn btn-primary" onClick={create} disabled={busy || !rtcSupported}>{busy ? "Preparando…" : mode === "code" ? "Crear código" : "Crear código de conexión"}</button>}
+
+        {mode === "room" && <RoomPanel stun={stun} />}
 
         {pending && mode === "code" && code && (
           <div className="remote-code">
@@ -151,5 +155,56 @@ export function RemoteDialog({ onClose }: { onClose: () => void }) {
         {msg && <p role={msg.kind === "error" ? "alert" : "status"} className={msg.kind === "error" ? "error" : "ok-msg"}>{msg.text}</p>}
       </div>
     </dialog>
+  );
+}
+
+/** Enlace de invitación: un solo enlace para todos; el DM admite a cada jugador cuando entra. */
+function RoomPanel({ stun }: { stun: boolean }) {
+  const { code, link, requests, auto, error, busy } = useRoom();
+  const [qr, setQr] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setRoomStun(stun); }, [stun]);
+  useEffect(() => {
+    let live = true;
+    if (!link) { setQr(""); return; }
+    QRCode.toDataURL(link, { margin: 1, width: 220, errorCorrectionLevel: "M" }).then((u) => { if (live) setQr(u); }).catch(() => {});
+    return () => { live = false; };
+  }, [link]);
+  const copy = async () => { try { await navigator.clipboard.writeText(link ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* sin portapapeles */ } };
+  const waiting = requests.filter((r) => r.state === "espera");
+
+  if (!code) return (
+    <div className="room-panel">
+      <p className="hint">Crea <strong>un solo enlace</strong> y mándalo al grupo. Cada jugador lo abre, escribe su nombre y tú le das paso desde aquí. Dura 4 horas.</p>
+      <button type="button" className="btn btn-primary" onClick={() => void openRoom()} disabled={busy || !rtcSupported}>{busy ? "Creando…" : "Crear enlace de invitación"}</button>
+      {error && <p role="alert" className="error">{error}</p>}
+    </div>
+  );
+  return (
+    <div className="room-panel">
+      <p className="hint">Manda este enlace a tus jugadores o que escaneen el QR. Se ve aquí quién pide entrar.</p>
+      <div className="code-row">
+        <div className="room-link"><code>{link}</code></div>
+        {qr && <img src={qr} width={160} height={160} alt="QR para unirse a la sala" />}
+      </div>
+      <div className="code-actions">
+        <button type="button" className="btn" onClick={copy}>{copied ? "Copiado" : "Copiar enlace"}</button>
+        <button type="button" className="btn" onClick={() => void shutRoom()}>Cerrar enlace</button>
+      </div>
+      <label className="toggle"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Admitir automáticamente <small>(entra cualquiera que tenga el enlace)</small></label>
+      <h3 className="panel-title">Solicitudes {waiting.length > 0 && <span className="badge">{waiting.length}</span>}</h3>
+      {requests.length === 0 ? <p className="hint small" role="status">Nadie ha pedido entrar todavía.</p> : (
+        <ul className="room-requests" aria-label="Solicitudes para entrar">
+          {requests.map((r) => (
+            <li key={r.ticket}><strong>{r.label}</strong>{" "}
+              {r.state === "espera"
+                ? <><button type="button" className="btn btn-primary" onClick={() => void admit(r.ticket)}>Admitir</button> <button type="button" className="btn" onClick={() => void reject(r.ticket)}>Rechazar</button></>
+                : <small>conectando…</small>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p role="alert" className="error">{error}</p>}
+    </div>
   );
 }

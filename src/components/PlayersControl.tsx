@@ -4,6 +4,7 @@ import { playersUrl } from "../view";
 import { Icon } from "./Icon";
 import { RemoteDialog } from "./RemoteDialog";
 import { useDevices } from "../remote/host";
+import { useRoom } from "../remote/room";
 
 const MODES: { id: ScreenMode; label: string; icon: string; hint: string }[] = [
   { id: "live", label: "Mapa", icon: "map", hint: "Los jugadores ven el mapa, el orden de iniciativa y el título de la escena." },
@@ -18,6 +19,7 @@ export function PlayersControl() {
   const win = useRef<Window | null>(null);
   const [remote, setRemote] = useState(false);
   const nRemote = useDevices((s) => s.devices.filter((d) => d.state === "connected").length);
+  const nAsk = useRoom((s) => s.requests.filter((r) => r.state === "espera").length);
   const open = () => {
     // Una ventana con nombre fijo: si ya está abierta, se reutiliza en vez de duplicarla.
     win.current = window.open(playersUrl(), "dfd-players", "popup,width=1280,height=720");
@@ -34,7 +36,7 @@ export function PlayersControl() {
             : peers ? "Pantalla de jugadores conectada: ve en vivo lo que haces." : "Abre la pantalla de jugadores y arrástrala a la tele o al proyector (mejor en pantalla completa con F11)."}
         </p>
         <button className="btn btn-primary" onClick={open} disabled={!syncSupported}>{peers ? "Traer al frente" : "Abrir pantalla de jugadores"}</button>
-        <button type="button" className="btn" onClick={() => setRemote(true)}><Icon n="link" /> Mostrar en otro dispositivo{nRemote > 0 ? ` (${nRemote})` : ""}</button>
+        <button type="button" className="btn" onClick={() => setRemote(true)}><Icon n="link" /> Mostrar en otro dispositivo{nRemote > 0 ? ` (${nRemote})` : ""}{nAsk > 0 && <span className="badge" role="status" aria-label={`${nAsk} jugadores esperan entrar`}>{nAsk}</span>}</button>
         <div className="seg" role="group" aria-label="Qué ven los jugadores">
           {MODES.map((m) => <button key={m.id} className="chip" aria-pressed={mode === m.id} title={m.hint} onClick={() => setMode(m.id)}><Icon n={m.icon} size={16} /> {m.label}</button>)}
         </div>

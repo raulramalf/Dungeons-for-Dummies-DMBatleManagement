@@ -224,6 +224,20 @@ export function joinLink(pageUrl: string, apiBase: string, code: string): string
   return u.toString();
 }
 
+/** Enlace de invitación para todos los jugadores: abre la app como jugador y pide entrar a la sala del DM. */
+export function roomLink(pageUrl: string, apiBase: string, code: string): string {
+  const u = new URL(pageUrl);
+  u.search = ""; u.hash = "";
+  u.searchParams.set("view", "players"); u.searchParams.set("sala", code); u.searchParams.set("api", apiBase);
+  return u.toString();
+}
+
+export function parseRoom(search: string): { code: string; api: string } | null {
+  const q = new URLSearchParams(search);
+  const code = normalizeCode(q.get("sala") ?? ""), api = q.get("api") ?? "";
+  return CODE_RE.test(code) && api ? { code, api } : null;
+}
+
 export function parseJoin(search: string): { code: string; api: string } | null {
   const q = new URLSearchParams(search);
   const code = normalizeCode(q.get("join") ?? ""), api = q.get("api") ?? "";

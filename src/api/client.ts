@@ -2,7 +2,7 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-interface Options { method?: "GET" | "POST" | "PUT"; token?: string | null; body?: unknown; timeoutMs?: number; /** Mensaje propio para un 404 (cuando «no encontrado» no habla de campañas). */ notFound?: string }
+interface Options { method?: "GET" | "POST" | "PUT" | "DELETE"; token?: string | null; body?: unknown; timeoutMs?: number; /** Mensaje propio para un 404 (cuando «no encontrado» no habla de campañas). */ notFound?: string }
 
 const TIMEOUT = 20_000;
 

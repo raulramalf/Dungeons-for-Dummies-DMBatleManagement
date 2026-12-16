@@ -98,11 +98,12 @@ async function serveImage(p: Peer, key: unknown) {
 }
 
 /** Empieza un emparejamiento: devuelve el código de oferta y, con la respuesta del otro dispositivo, lo termina. */
-export async function startPairing(stun: boolean): Promise<{ id: number; offer: string; finish(answer: string): Promise<void>; cancel(): void }> {
+export async function startPairing(stun: boolean, label?: string): Promise<{ id: number; offer: string; finish(answer: string): Promise<void>; cancel(): void }> {
   if (!rtcSupported) throw new Error("Este navegador no admite conexiones entre dispositivos.");
   const pc = newPeer(stun), id = nextId++;
   const peer: Peer = { id, pc, ch: null, last: newLast(), timer: null, claim: null, lastMove: 0 };
-  labels.set(id, `Dispositivo ${++counter}`);
+  const n = ++counter;
+  labels.set(id, label?.trim() ? label.trim().slice(0, 40) : `Dispositivo ${n}`);
   peers.set(id, peer);
   const dc = pc.createDataChannel("dfd");
   peer.ch = new Channel(dc, (m) => { if (m.t === "img?") void serveImage(peer, m.key); else handleControl(peer, m); });

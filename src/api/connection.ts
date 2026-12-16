@@ -136,3 +136,37 @@ export const pairingAnswer = (code: string): Promise<string | null> =>
     const d = (await request(b, `/pair/${encodeURIComponent(code)}/answer`, { token: t, notFound: "El código caducó. Crea uno nuevo." })) as { answer?: unknown } | null;
     return typeof d?.answer === "string" ? d.answer : null;
   });
+
+// ------------------------------------------------------------------------------ sala de invitación (el DM)
+export interface RoomRequest { ticket: string; label: string; state: "espera" | "admitida" | "rechazada"; answer: string | null }
+
+/** DM: abre una sala de invitación (un enlace para todos los jugadores). */
+export const createRoom = () =>
+  authed(async (b, t) => {
+    const d = (await request(b, "/room", { method: "POST", token: t })) as { code?: unknown; expires_in?: unknown } | null;
+    if (!d || typeof d.code !== "string") throw new ApiError(200, "Respuesta inesperada de la web.");
+    return { code: d.code, baseUrl: b };
+  });
+
+export const closeRoom = (code: string) =>
+  authed(async (b, t) => { await request(b, `/room/${encodeURIComponent(code)}`, { method: "DELETE", token: t }); });
+
+/** DM: quién quiere entrar y qué respuestas hay por recoger. */
+export const roomRequests = (code: string): Promise<RoomRequest[]> =>
+  authed(async (b, t) => {
+    const d = (await request(b, `/room/${encodeURIComponent(code)}/requests`, { token: t, notFound: "El enlace caducó. Crea uno nuevo." })) as { solicitudes?: unknown } | null;
+    const list = Array.isArray(d?.solicitudes) ? (d!.solicitudes as Record<string, unknown>[]) : [];
+    return list.flatMap((r) => typeof r?.ticket === "string" && /^[a-f0-9]{16}$/.test(r.ticket) ? [{
+      ticket: r.ticket,
+      label: typeof r.label === "string" ? r.label.slice(0, 40) : "Jugador",
+      state: (r.state === "admitida" || r.state === "rechazada" ? r.state : "espera") as RoomRequest["state"],
+      answer: typeof r.answer === "string" ? r.answer : null,
+    }] : []);
+  });
+
+export const roomDecide = (code: string, ticket: string, body: { admit: boolean; offer?: string }) =>
+  authed(async (b, t) => { await request(b, `/room/${encodeURIComponent(code)}/requests/${ticket}`, { method: "PUT", token: t, body, notFound: "La solicitud caducó." }); });
+
+export const roomDiscard = (code: string, ticket: string) =>
+  authed(async (b, t) => { await request(b, `/room/${encodeURIComponent(code)}/requests/${ticket}`, { method: "DELETE", token: t }); });
+

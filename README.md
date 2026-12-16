@@ -333,3 +333,13 @@ Limitaciones: no se controla la velocidad por turno (solo el tope por petición)
 frenan el paso, y el dispositivo del jugador recibe el estado completo de la batalla (la niebla es visual, no una barrera
 contra quien abra las herramientas del navegador).
 
+
+### Enlace de invitación (un solo enlace para todos)
+
+En **Jugadores → Mostrar en otro dispositivo → Enlace para todos** (hace falta estar conectado a la web) el DM crea **un enlace y un QR** válidos 4 horas. Cada jugador lo abre, escribe su nombre y pide entrar; el DM lo ve en la lista y pulsa **Admitir** (o activa «Admitir automáticamente»). La conexión directa se monta sola, sin copiar códigos, y el dispositivo aparece con el nombre del jugador.
+
+- La web solo guarda la oferta y la respuesta de conexión; la batalla sigue yendo directa entre dispositivos.
+- Un jugador que no es admitido ve el aviso; al cerrar el enlace, los que lo abran después ven que ya no vale.
+- Cada jugador puede pedir entrar una vez por solicitud; la web limita las solicitudes pendientes y las peticiones por minuto.
+- «Conectar desde otra red» (STUN) viene activado para quien entra por enlace; el DM lo elige en el mismo diálogo.
+- Requiere que la web tenga las rutas `/api/v1/room` y haber ejecutado `php artisan migrate` (tablas `salas` y `sala_solicitudes`).

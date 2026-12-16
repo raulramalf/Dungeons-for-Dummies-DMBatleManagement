@@ -213,3 +213,12 @@ dialog .dialog-head { margin-bottom: .25rem; }
 .app.players:has(.player-hud) .players-map { padding-bottom: 5.2rem; }
 .app.players:has(.player-hud) .players-map .board-wrap,
 .app.players:has(.player-hud) .players-map .board { max-height: 100%; }
+
+/* Enlace de invitación */
+.room-panel { display: grid; gap: .6rem; }
+.room-link { flex: 1 1 12rem; min-width: 0; }
+.room-link code { display: block; overflow-wrap: anywhere; font-size: .78rem; padding: .5rem .6rem; border-radius: 8px; background: rgba(255,255,255,.05); user-select: all; }
+.room-requests { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.room-requests li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .4rem .6rem; border-radius: 8px; background: rgba(255,255,255,.04); }
+.room-requests li strong { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.3rem; height: 1.3rem; padding: 0 .3rem; margin-left: .35rem; border-radius: 999px; background: var(--c-acento, #b8232a); color: #fff; font-size: .75rem; font-weight: 700; }

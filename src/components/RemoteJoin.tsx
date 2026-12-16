@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { useWeb } from "../api/connection";
 import { joinWithOffer, leave, useViewer } from "../remote/viewer";
-import { fetchOffer, postAnswer } from "../remote/relay";
-import { parseJoin } from "../remote/protocol";
+import { entryStatus, fetchOffer, postAnswer, postEntryAnswer, requestEntry } from "../remote/relay";
+import { parseJoin, parseRoom } from "../remote/protocol";
 import { rtcSupported } from "../remote/rtc";
 
 const errText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : "Ocurrió un error inesperado.");
 const initial = () => parseJoin(location.search);
+const initialRoom = () => parseRoom(location.search);
+const NAME_KEY = "dfd-player-name";
 
 /** Pantalla de jugadores en otro dispositivo: unirse a la consola del DM con su código. */
 export function RemoteJoin({ onClose }: { onClose?: () => void }) {
@@ -23,6 +25,37 @@ export function RemoteJoin({ onClose }: { onClose?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const auto = useRef(false);
+
+  // Enlace de invitación (sala): nombre → pedir entrar → esperar al DM → conectar.
+  const room = useRef(initialRoom());
+  const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? "");
+  const [ask, setAsk] = useState<"form" | "waiting" | "rejected" | "connecting">("form");
+  const [roomStun, setRoomStun] = useState(() => localStorage.getItem("dfd-stun") !== "0");
+  const run = useRef(0);
+  useEffect(() => () => { run.current++; }, []);
+  const enterRoom = async () => {
+    const r = room.current; if (!r) return;
+    const my = ++run.current;
+    setErr(""); setAsk("waiting");
+    try {
+      localStorage.setItem(NAME_KEY, name.trim()); localStorage.setItem("dfd-stun", roomStun ? "1" : "0");
+      const t = await requestEntry(r.api, r.code, name.trim() || "Jugador");
+      for (let waited = 0; run.current === my && waited < 11 * 60_000; waited += 1500) {
+        const st = await entryStatus(t.base, t.code, t.ticket);
+        if (run.current !== my) return;
+        if (st.state === "rechazada") { setAsk("rejected"); return; }
+        if (st.state === "admitida" && st.offer) {
+          setAsk("connecting");
+          const a = await joinWithOffer(st.offer, roomStun);
+          await postEntryAnswer(t.base, t.code, t.ticket, a);
+          return;
+        }
+        await new Promise((res) => setTimeout(res, 1500));
+      }
+      if (run.current === my) { setErr("El DM no te ha dado paso a tiempo. Vuelve a intentarlo."); setAsk("form"); }
+    } catch (e) { if (run.current === my) { leave(); setErr(errText(e)); setAsk("form"); } }
+  };
+  const cancelRoom = () => { run.current++; leave(); setAsk("form"); };
 
   const joinByCode = async () => {
     setBusy(true); setErr("");
@@ -42,10 +75,29 @@ export function RemoteJoin({ onClose }: { onClose?: () => void }) {
     finally { setBusy(false); }
   };
   // Enlace con código y dirección (el que da el DM): se conecta solo.
-  useEffect(() => { if (!auto.current && url.current && rtcSupported) { auto.current = true; void joinByCode(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!auto.current && !room.current && url.current && rtcSupported) { auto.current = true; void joinByCode(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); } catch { setErr("No se pudo copiar: selecciona el texto y cópialo a mano."); } };
   const connecting = status === "connecting";
+
+  if (room.current) return (
+    <div className="remote-join" role="dialog" aria-label="Entrar en la partida">
+      <h2>Entrar en la partida</h2>
+      {!rtcSupported && <p role="alert" className="error">Este navegador no admite conexiones entre dispositivos.</p>}
+      {status === "lost" && <p role="alert" className="error">{viewerError ?? "Se perdió la conexión con el DM."} Vuelve a pedir entrar.</p>}
+      {ask === "form" && (
+        <form onSubmit={(e) => { e.preventDefault(); void enterRoom(); }}>
+          <label>Tu nombre<input type="text" autoComplete="nickname" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Cómo te llama el DM" autoFocus /></label>
+          <label className="toggle"><input type="checkbox" checked={roomStun} onChange={(e) => setRoomStun(e.target.checked)} /> Conectar desde otra red <small>(déjalo activado si no estáis en la misma wifi)</small></label>
+          <button className="btn btn-primary" disabled={!rtcSupported || !name.trim()}>Pedir entrar</button>
+        </form>
+      )}
+      {ask === "waiting" && <><p role="status" className="ok-msg">Esperando a que el DM te dé paso…</p><button type="button" className="btn" onClick={cancelRoom}>Cancelar</button></>}
+      {ask === "connecting" && <p role="status" className="ok-msg">Conectando con el DM…</p>}
+      {ask === "rejected" && <><p role="alert" className="error">El DM no te ha admitido.</p><button type="button" className="btn" onClick={cancelRoom}>Volver a intentar</button></>}
+      {err && <p role="alert" className="error">{err}</p>}
+    </div>
+  );
 
   return (
     <div className="remote-join" role="dialog" aria-label="Conectar con el DM">
