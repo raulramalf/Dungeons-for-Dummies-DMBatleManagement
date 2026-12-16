@@ -341,3 +341,25 @@ dialog .dialog-head { margin-bottom: .25rem; }
 }
 @keyframes notice-in { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
 @media (prefers-reduced-motion: reduce) { .app.players .ph-notice { animation: none; } }
+
+/* Escenas: imagen y animación de aparición (se repite cada vez que cambia la escena) */
+.scene-image { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; }
+.scene-image .si-thumb { height: 3.4rem; width: auto; max-width: 8rem; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
+.scene-art { margin: 0; display: grid; place-items: center; }
+.scene-art img { display: block; max-width: 100%; max-height: min(52dvh, 34rem); object-fit: contain; border-radius: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, .55), 0 0 0 1px rgba(217, 177, 59, .35); user-select: none; }
+.narr-read .scene-art img { max-height: 40dvh; margin: 0 auto .75rem; }
+
+.players-narration { animation: scene-veil .45s ease-out both; }
+.players-narration .pn-card { animation: scene-rise .7s cubic-bezier(.2, .8, .2, 1) both; }
+.players-narration .scene-art img { animation: scene-reveal 1s cubic-bezier(.2, .8, .2, 1) .1s both; }
+.players-narration h1 { animation: scene-line .8s ease-out .45s both; }
+.players-narration p { animation: scene-line .9s ease-out .75s both; }
+.narr-read .scene-art img { animation: scene-reveal .9s cubic-bezier(.2, .8, .2, 1) both; }
+.players-caption { animation: scene-line .7s ease-out both; }
+@keyframes scene-veil { from { background-color: rgba(8, 3, 5, 0); backdrop-filter: blur(0); } }
+@keyframes scene-rise { from { opacity: 0; transform: translateY(24px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes scene-reveal { from { opacity: 0; transform: scale(1.07); filter: blur(10px) brightness(1.4); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes scene-line { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .players-narration, .players-narration .pn-card, .players-narration .scene-art img, .players-narration h1, .players-narration p, .narr-read .scene-art img, .players-caption { animation: none; }
+}

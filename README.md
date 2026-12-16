@@ -413,3 +413,10 @@ En su pantalla, el jugador tiene la barra **Mover · Medir · Áreas · Pincel**
 ## Quitar la escena
 
 El botón **«Quitar la escena»** (en **Jugadores** y en el panel de Narración) vacía el título y el texto de la escena, y la pantalla de jugadores vuelve al mapa. Después aparece **«Restaurar»** para recuperar lo que había. Las escenas guardadas no se tocan. Elegir **Mapa** en «Qué ven los jugadores» solo cambia de modo: el título de la escena sigue bajo el mapa mientras no la quites.
+
+## Imagen y animación en las escenas
+
+- **Imagen:** en el panel de **Narración**, «Añadir imagen» (PNG, JPG, WebP o GIF). Se reduce a 1600 px de lado en WebP (los GIF se dejan como están). Los jugadores la ven sobre el título y el texto en el modo **Narración**, y tu vista de lectura también. «Quitar imagen» la quita de la escena.
+- **Escenas guardadas:** la imagen va con la escena (guardar, actualizar y mostrar). Quitarla de la narración no la borra de las escenas guardadas que la usan.
+- **Exportar e importar:** las imágenes de las escenas viajan en el archivo, tanto en las escenas guardadas como en la narración de la batalla.
+- **Animación:** al aparecer la escena se desvanece el fondo, la tarjeta sube, la imagen se aclara desde un desenfoque y el título y el texto entran uno tras otro. Se repite al cambiar de escena o de imagen. Con «reducir movimiento» activado en el sistema no hay animación.

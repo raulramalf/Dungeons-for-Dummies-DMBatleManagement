@@ -79,4 +79,16 @@ describe("escenas de narración", () => {
     expect(S().scenes).toHaveLength(MAX_SCENES);
     expect(S().add("más", N("más"))).toBeNull();
   });
+
+  it("la imagen se guarda con la escena, se muestra con ella y se puede quitar al actualizar", () => {
+    const id = S().add("", { title: "Cripta", text: "x", imageKey: "scene-1" })!;
+    expect(S().scenes[0].imageKey).toBe("scene-1");
+    S().show(id);
+    expect(narr().imageKey).toBe("scene-1");
+    expect(matchesScene(S().scenes[0], narr())).toBe(true);
+    useBattle.getState().setNarration({ title: "Cripta", text: "x" });
+    expect(matchesScene(S().scenes[0], narr())).toBe(false);        // sin la imagen ya no es la misma escena
+    S().update(id, { title: "Cripta", text: "x" });
+    expect("imageKey" in S().scenes[0]).toBe(false);
+  });
 });

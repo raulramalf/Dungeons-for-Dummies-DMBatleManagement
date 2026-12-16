@@ -1,6 +1,6 @@
 import { MAX_FEATURES } from "./features";
 import { describe, expect, it } from "vitest";
-import { buildExport, ImportError, parseImport, remapImageKeys, type ExportSource } from "./transfer";
+import { buildExport, ImportError, parseImport, referencedImageKeys, remapImageKeys, type ExportSource } from "./transfer";
 import { useBattle } from "./store";
 import type { Encounter, MapDef, Scene } from "./types";
 
@@ -18,7 +18,7 @@ const src = (): ExportSource => ({
   tokens: [{ id: "t1", mapId: "m1", combatantId: "c1", x: 0.25, y: 0.5 }],
   templates: [{ id: "p1", mapId: "m1", shape: "cone", name: "Cono de frío", size: 18, width: 1.5, x: 0.5, y: 0.5, angle: 45, color: "#7fc8ff" }],
 });
-const imgs = { "portrait-a": PNG, "map-a": PNG, "huerfana": PNG, "map-enc": PNG, "portrait-enc": PNG };
+const imgs = { "portrait-a": PNG, "map-a": PNG, "huerfana": PNG, "map-enc": PNG, "portrait-enc": PNG, "scene-a": PNG, "scene-n": PNG };
 const roundtrip = (scope: "all" | "maps" | "battle" | "encounters" | "scenes", s: ExportSource = src()) => parseImport(JSON.stringify(buildExport(s, scope, imgs)));
 
 describe("exportar / importar", () => {
@@ -405,5 +405,34 @@ describe("ficha de consulta en el archivo", () => {
     expect(sh[0].x).toHaveLength(1800);
     raw.battle.combatants[0].sheet = "no es una lista";
     expect("sheet" in parseImport(JSON.stringify(raw)).data.battle!.combatants[0]).toBe(false);
+  });
+});
+
+describe("imágenes de escena en el archivo", () => {
+  const withImg = (): ExportSource => ({
+    ...src(),
+    narration: { title: "Emboscada", text: "Salen del bosque", imageKey: "scene-n" },
+    scenes: [{ id: "s1", name: "Cripta", title: "Cripta", text: "", imageKey: "scene-a" }, { id: "s2", name: "Sin", title: "Sin imagen", text: "x" }],
+  });
+  it("la imagen de la escena viaja en el archivo y se reconoce al importar", () => {
+    const keys = referencedImageKeys(withImg(), "all");
+    expect(keys).toEqual(expect.arrayContaining(["scene-a", "scene-n"]));
+    const { data, images } = roundtrip("all", withImg());
+    expect(data.scenes![0].imageKey).toBe("scene-a");
+    expect("imageKey" in data.scenes![1]).toBe(false);
+    expect(data.battle!.narration.imageKey).toBe("scene-n");
+    expect(Object.keys(images)).toEqual(expect.arrayContaining(["scene-a", "scene-n"]));
+  });
+  it("una escena que solo tiene imagen no se descarta, y una clave inventada se ignora", () => {
+    const file = JSON.parse(JSON.stringify(buildExport(withImg(), "scenes", imgs)));
+    file.scenes[1] = { name: "Fantasma", title: "", text: "", imageKey: "no-existe" };
+    expect(parseImport(JSON.stringify(file)).data.scenes).toHaveLength(1);
+  });
+  it("al importar las claves se sustituyen por las nuevas", () => {
+    const { data } = roundtrip("all", withImg());
+    const r = remapImageKeys(data, { "scene-a": "n1", "scene-n": "n2" });
+    expect(r.scenes![0].imageKey).toBe("n1");
+    expect(r.battle!.narration.imageKey).toBe("n2");
+    expect(remapImageKeys(data, {}).scenes![0].imageKey).toBeNull();
   });
 });

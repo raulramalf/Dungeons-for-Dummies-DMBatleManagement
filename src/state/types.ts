@@ -39,6 +39,8 @@ export interface LogEntry {
 export interface Narration {
   title: string;
   text: string;
+  /** Imagen de la escena (clave de IndexedDB), para enseñarla a los jugadores. */
+  imageKey?: string | null;
 }
 
 export const CONDITIONS = [
@@ -171,4 +173,4 @@ export interface Encounter {
 
 
 /** Escena de narración guardada: se muestra copiándola a la narración actual. */
-export interface Scene { id: string; name: string; title: string; text: string }
+export interface Scene { id: string; name: string; title: string; text: string; imageKey?: string | null }

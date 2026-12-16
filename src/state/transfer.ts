@@ -65,6 +65,8 @@ export function referencedImageKeys(src: ExportSource, scope: Scope): string[] {
   const keys = new Set<string>();
   if (scope === "all" || scope === "maps") for (const m of src.maps) if (m.imageKey) keys.add(m.imageKey);
   if (scope === "all" || scope === "battle") for (const c of src.combatants) if (c.imageKey) keys.add(c.imageKey);
+  if ((scope === "all" || scope === "battle") && src.narration?.imageKey) keys.add(src.narration.imageKey);
+  if (scope === "all" || scope === "scenes") for (const sc of src.scenes ?? []) if (sc.imageKey) keys.add(sc.imageKey);
   if (scope === "all" || scope === "encounters") {
     for (const e of src.encounters ?? []) {
       for (const c of e.combatants) if (c.imageKey) keys.add(c.imageKey);
@@ -259,13 +261,14 @@ function parseMaps(raw: unknown, imageKeys: Set<string>): MapDef[] {
   return out;
 }
 
-function parseScenes(raw: unknown): Scene[] {
+function parseScenes(raw: unknown, imageKeys: Set<string>): Scene[] {
   const out: Scene[] = [];
   for (const r of arr(raw, MAX_ENCOUNTERS_IN_FILE)) {
     if (!isObj(r)) continue;
     const title = str(r.title, 200), text = str(r.text, 5000);
-    if (!title.trim() && !text.trim()) continue; // una escena vacía no sirve para nada
-    out.push({ id: fresh(), name: str(r.name, 80).trim() || title.trim().slice(0, 80) || "Escena", title, text });
+    const imageKey = typeof r.imageKey === "string" && imageKeys.has(r.imageKey) ? r.imageKey : null;
+    if (!title.trim() && !text.trim() && !imageKey) continue; // una escena vacía no sirve para nada
+    out.push({ id: fresh(), name: str(r.name, 80).trim() || title.trim().slice(0, 80) || "Escena", title, text, ...(imageKey ? { imageKey } : {}) });
   }
   return out;
 }
@@ -342,7 +345,7 @@ function parseBattle(raw: unknown, mapIds: Set<string>, imageKeys: Set<string>):
     round: int(raw.round, 1, 9999, 1),
     started: bool(raw.started, false),
     log, tokens, templates,
-    narration: { title: str(n.title, 200), text: str(n.text, 5000) },
+    narration: { title: str(n.title, 200), text: str(n.text, 5000), ...(typeof n.imageKey === "string" && imageKeys.has(n.imageKey) ? { imageKey: n.imageKey } : {}) },
   };
 }
 
@@ -379,11 +382,13 @@ export function parseImport(text: string): Parsed {
   const mapIds = new Set((data.maps ?? []).map((m) => m.id));
   if (raw.battle !== undefined) data.battle = parseBattle(raw.battle, mapIds, keys);
   if (raw.encounters !== undefined) data.encounters = parseEncounters(raw.encounters, keys);
-  if (raw.scenes !== undefined) data.scenes = parseScenes(raw.scenes);
+  if (raw.scenes !== undefined) data.scenes = parseScenes(raw.scenes, keys);
 
   // Solo se conservan las imágenes que algo usa.
   const used = new Set<string>();
   for (const m of data.maps ?? []) if (m.imageKey) used.add(m.imageKey);
+  if (data.battle?.narration.imageKey) used.add(data.battle.narration.imageKey);
+  for (const sc of data.scenes ?? []) if (sc.imageKey) used.add(sc.imageKey);
   for (const c of data.battle?.combatants ?? []) if (c.imageKey) used.add(c.imageKey);
   for (const e of data.encounters ?? []) {
     for (const c of e.combatants) if (c.imageKey) used.add(c.imageKey);
@@ -411,6 +416,7 @@ export function remapImageKeys(data: ImportData, keyMap: Record<string, string>)
   return {
     ...data,
     maps: data.maps?.map((m) => ({ ...m, imageKey: map(m.imageKey) })),
+    scenes: data.scenes?.map((sc) => ({ ...sc, imageKey: map(sc.imageKey) })),
     encounters: data.encounters?.map((e) => ({
       ...e,
       combatants: e.combatants.map((c) => ({ ...c, imageKey: map(c.imageKey) })),
@@ -419,6 +425,7 @@ export function remapImageKeys(data: ImportData, keyMap: Record<string, string>)
     battle: data.battle && {
       ...data.battle,
       combatants: data.battle.combatants.map((c) => ({ ...c, imageKey: map(c.imageKey) })),
+      narration: { ...data.battle.narration, imageKey: map(data.battle.narration.imageKey) },
     },
   };
 }

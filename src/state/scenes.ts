@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { useBattle } from "./store";
+import { deleteImage } from "./images";
 import type { Narration, Scene } from "./types";
 
 export const MAX_SCENES = 100;
@@ -14,7 +15,19 @@ export function defaultSceneName(n: Narration): string {
 }
 
 /** ¿La narración actual es exactamente esta escena? (si el DM la ha tocado después, ya no lo es) */
-export const matchesScene = (scene: Scene | undefined, n: Narration) => !!scene && scene.title === n.title && scene.text === n.text;
+export const matchesScene = (scene: Scene | undefined, n: Narration) => !!scene && scene.title === n.title && scene.text === n.text && (scene.imageKey ?? null) === (n.imageKey ?? null);
+
+const img = (n: Narration) => (n.imageKey ? { imageKey: n.imageKey } : {});
+
+const withoutImage = (sc: Scene): Scene => { const { imageKey: _i, ...rest } = sc; void _i; return rest; };
+
+/** Borra la imagen de una escena si ya no la usa nada: ni la narración actual ni ninguna escena guardada. */
+export function releaseSceneImage(key: string | null | undefined) {
+  if (!key) return;
+  if (useBattle.getState().narration.imageKey === key) return;
+  if (useScenes.getState().scenes.some((s) => s.imageKey === key)) return;
+  void deleteImage(key);
+}
 
 interface SceneState {
   scenes: Scene[];
@@ -41,12 +54,16 @@ export const useScenes = create<SceneState>()(
       add: (name, n) => {
         if (get().scenes.length >= MAX_SCENES) return null;
         const id = uid();
-        set((s) => ({ scenes: [...s.scenes, { id, name: clean(name.trim() || defaultSceneName(n), 80), title: clean(n.title, 200), text: clean(n.text, 5000) }], currentId: id }));
+        set((s) => ({ scenes: [...s.scenes, { id, name: clean(name.trim() || defaultSceneName(n), 80), title: clean(n.title, 200), text: clean(n.text, 5000), ...img(n) }], currentId: id }));
         return id;
       },
-      update: (id, n) => set((s) => ({ scenes: s.scenes.map((x) => (x.id === id ? { ...x, title: clean(n.title, 200), text: clean(n.text, 5000) } : x)), currentId: id })),
+      update: (id, n) => set((s) => ({ scenes: s.scenes.map((x) => (x.id === id ? { ...withoutImage(x), title: clean(n.title, 200), text: clean(n.text, 5000), ...img(n) } : x)), currentId: id })),
       rename: (id, name) => set((s) => ({ scenes: s.scenes.map((x) => (x.id === id ? { ...x, name: clean(name.trim() || x.name, 80) } : x)) })),
-      remove: (id) => set((s) => ({ scenes: s.scenes.filter((x) => x.id !== id), currentId: s.currentId === id ? null : s.currentId })),
+      remove: (id) => {
+        const gone = get().scenes.find((x) => x.id === id);
+        set((s) => ({ scenes: s.scenes.filter((x) => x.id !== id), currentId: s.currentId === id ? null : s.currentId }));
+        releaseSceneImage(gone?.imageKey);
+      },
       move: (id, delta) => set((s) => {
         const i = s.scenes.findIndex((x) => x.id === id);
         const j = i + delta;
@@ -58,7 +75,7 @@ export const useScenes = create<SceneState>()(
       show: (id) => {
         const scene = get().scenes.find((x) => x.id === id);
         if (!scene) return;
-        useBattle.getState().setNarration({ title: scene.title, text: scene.text });
+        useBattle.getState().setNarration({ title: scene.title, text: scene.text, ...(scene.imageKey ? { imageKey: scene.imageKey } : {}) });
         set({ currentId: id });
       },
       step: (delta) => {

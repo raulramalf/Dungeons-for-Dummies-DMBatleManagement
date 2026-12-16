@@ -46,6 +46,22 @@ export async function makePortrait(file: Blob, size = 256): Promise<Blob> {
 }
 
 /** Procesa y guarda un retrato; devuelve su clave. */
+/**
+ * Imagen de una escena: se reduce a 1600 px de lado como máximo y se guarda en WebP (los GIF se dejan como están,
+ * para no perder la animación). Así viaja rápido a los dispositivos de los jugadores.
+ */
+export async function makeSceneImage(file: Blob, side = 1600): Promise<Blob> {
+  if (file.type === "image/gif") return file;
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); if (!g) { bmp.close?.(); return file; }
+  g.drawImage(bmp, 0, 0, w, h); bmp.close?.();
+  const out = await new Promise<Blob | null>((r) => c.toBlob(r, "image/webp", 0.88));
+  return out && out.size > 0 ? out : file;
+}
+
 export async function savePortrait(file: Blob): Promise<string> {
   return saveImage(await makePortrait(file), "portrait");
 }

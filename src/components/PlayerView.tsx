@@ -7,6 +7,7 @@ import { Portrait } from "./Portrait";
 import { SketchBar } from "./SketchBar";
 import { useSketch } from "../state/sketch";
 import { Icon } from "./Icon";
+import { SceneArt } from "./NarrationPanel";
 import { RemoteJoin } from "./RemoteJoin";
 import { PlayerHud } from "./PlayerHud";
 import { useViewer } from "../remote/viewer";
@@ -88,7 +89,8 @@ export function PlayerView() {
         <>
           {hasMap && <section className="players-map" aria-hidden="true"><MapPanel presenting /></section>}
           <div className="players-narration" role="dialog" aria-modal="true" aria-label={narration.title || "Escena"}>
-            <div className="pn-card">
+            <div className="pn-card" key={`${narration.title}|${narration.imageKey ?? ""}`}>
+              <SceneArt imageKey={narration.imageKey} alt={narration.title} />
               {narration.title && <h1>{narration.title}</h1>}
               {narration.text && <p>{narration.text}</p>}
             </div>

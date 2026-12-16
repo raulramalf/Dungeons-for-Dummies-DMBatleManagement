@@ -1,11 +1,54 @@
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { useBattle } from "../state/store";
-import { useScenes } from "../state/scenes";
+import { releaseSceneImage, useScenes } from "../state/scenes";
+import { makeSceneImage, saveImage } from "../state/images";
+import { usePortraitUrl } from "./Portrait";
 import { SceneDialog, SceneNav } from "./SceneDialog";
 import { DEFAULT_READ_SIZE, READ_SIZES, parseReadSize, stepReadSize } from "../state/presets";
 import { Icon } from "./Icon";
 import { useScreen } from "../sync";
 import type { Narration } from "../state/types";
+
+/** La imagen de una escena, con su animación de aparición (se repite cada vez que cambia la imagen). */
+export function SceneArt({ imageKey, alt = "" }: { imageKey?: string | null; alt?: string }) {
+  const url = usePortraitUrl(imageKey);
+  if (!imageKey || !url) return null;
+  return <figure className="scene-art" key={imageKey}><img src={url} alt={alt} draggable={false} /></figure>;
+}
+
+/** Elegir, cambiar o quitar la imagen de la escena actual. */
+function SceneImagePicker() {
+  const key = useBattle((s) => s.narration.imageKey ?? null);
+  const setNarration = useBattle((s) => s.setNarration);
+  const url = usePortraitUrl(key);
+  const file = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState("");
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    setError("");
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type)) { setError("Usa una imagen PNG, JPG, WebP o GIF."); return; }
+    try {
+      const newKey = await saveImage(await makeSceneImage(f), "scene");
+      const old = useBattle.getState().narration;
+      setNarration({ ...old, imageKey: newKey });
+      releaseSceneImage(old.imageKey);
+    } catch { setError("No se pudo leer la imagen."); }
+  };
+  const remove = () => {
+    const old = useBattle.getState().narration;
+    setNarration({ ...old, imageKey: null });
+    releaseSceneImage(old.imageKey);
+  };
+  return (
+    <div className="scene-image">
+      {key && url && <img className="si-thumb" src={url} alt="Imagen de la escena" />}
+      <button type="button" className="btn" onClick={() => file.current?.click()}><Icon n="image" /> {key ? "Cambiar imagen" : "Añadir imagen"}</button>
+      {key && <button type="button" className="btn" onClick={remove}><Icon n="close" size={16} /> Quitar imagen</button>}
+      <input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+      {error && <p role="alert" className="error">{error}</p>}
+    </div>
+  );
+}
 
 /**
  * «Quitar la escena»: los jugadores dejan de ver el texto y el título de la escena y vuelven al mapa.
@@ -16,7 +59,7 @@ export function ClearSceneButton() {
   const setNarration = useBattle((s) => s.setNarration);
   const mode = useScreen((s) => s.mode);
   const [prev, setPrev] = useState<Narration | null>(null);
-  const has = !!(narration.title.trim() || narration.text.trim());
+  const has = !!(narration.title.trim() || narration.text.trim() || narration.imageKey);
   if (!has && !prev && mode !== "narration") return null;
   if (!has && prev) {
     return (
@@ -29,7 +72,7 @@ export function ClearSceneButton() {
   return (
     <button type="button" className="btn btn-danger scene-clear-btn" title="Quita el título y el texto de la escena de la pantalla de jugadores y vuelve al mapa" onClick={() => {
       if (has) setPrev(narration);
-      setNarration({ title: "", text: "" });
+      setNarration({ title: "", text: "", imageKey: null });
       useScreen.getState().setMode("live");
     }}>
       <Icon n="close" size={16} /> Quitar la escena
@@ -72,6 +115,7 @@ export function NarrationPanel() {
         value={narration.text}
         onChange={(e) => setNarration({ ...narration, text: e.target.value })}
       />
+      <SceneImagePicker />
     </div>
   );
 }
@@ -86,7 +130,7 @@ const loadSize = () => {
  * o enseñarlos en pantalla. «Editar» vuelve al panel de edición y «Listo» a la lectura.
  */
 export function NarrationView() {
-  const { title, text } = useBattle((s) => s.narration);
+  const { title, text, imageKey } = useBattle((s) => s.narration);
   const [editing, setEditing] = useState(false);
   const [size, setSize] = useState(loadSize);
 
@@ -105,7 +149,7 @@ export function NarrationView() {
     );
   }
 
-  const empty = !title.trim() && !text.trim();
+  const empty = !title.trim() && !text.trim() && !imageKey;
   return (
     <article className="narr-read" style={{ "--read-size": `${READ_SIZES[size]}rem` } as CSSProperties} aria-label="Narración">
       <div className="narr-tools">
@@ -119,6 +163,7 @@ export function NarrationView() {
         <p className="narr-empty">Sin narración. Pulsa «Editar» para escribir la escena.</p>
       ) : (
         <>
+          <SceneArt imageKey={imageKey} alt={title} />
           {title.trim() && <h2 className="narr-title">{title}</h2>}
           {text.trim() && <p className="narr-text">{text}</p>}
         </>
