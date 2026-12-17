@@ -247,7 +247,7 @@ dialog .table-wrap, dialog pre { overflow-x: auto; }
 .quick-dice .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: .35rem; }
 .quick-dice .chip { justify-content: center; }
 /* Aviso flotante más discreto */
-.toast { border-radius: 4px; padding: .45rem 1rem; font-size: .85rem; border: 1px solid var(--linea-fuerte); background: rgba(16,17,22,.94); box-shadow: var(--sombra-2); pointer-events: none; }
+.toast { border-radius: 4px; padding: .45rem 1rem; font-size: .85rem; border: 1px solid var(--linea-fuerte); background: rgba(16,17,22,.94); box-shadow: var(--sombra-2); }
 /* Menú del móvil: sombras que indican desplazamiento lateral */
 @media (max-width: 1199px) {
   .menubar {
@@ -267,6 +267,8 @@ dialog .table-wrap, dialog pre { overflow-x: auto; }
 .quick-dice .chips { display: flex; flex-wrap: wrap; }
 .quick-dice .chip { flex: 1 1 0; min-width: 2.6rem; padding-inline: .2rem; }
 .toast { white-space: nowrap; }
+/* El aviso de versión nueva lleva botones: debe poder pulsarse. */
+.toast:has(button) { pointer-events: auto; white-space: normal; }
 .add-form > label.chk { justify-content: flex-start; align-self: center; text-align: left; } .add-form > label.chk input { flex: 0 0 auto; }
 /* Pantalla de jugadores: el tablero queda centrado en el hueco libre */
 .app.players .players-map .board-wrap { display: flex; }
