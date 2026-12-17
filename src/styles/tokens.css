@@ -1,4 +1,4 @@
-/* Tokens alineados con la web (paleta «Carmesí y oro», ver docs/paleta-sugerida.md de la web). */
+/* Tokens alineados con la web (paleta «Grafito y verdín», ver docs/paleta-sugerida.md de la web). */
 :root {
   color-scheme: dark;
   --c-fondo: #17181c;
@@ -9,8 +9,8 @@
   --c-rojo: #d6403f;
   --c-rojo-osc: #b53433;
   --c-rojo-claro: #ff7b78;
-  --c-oro: #e5504d;
-  --c-oro-claro: #ff9a97;
+  --c-oro: #2bb39a;
+  --c-oro-claro: #7fe0cc;
   --c-verde-claro: #7fcf8a;
   --c-arcano-claro: #8fb0f0;
   --c-peligro: #ff7a7a;

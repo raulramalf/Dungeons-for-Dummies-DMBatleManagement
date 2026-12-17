@@ -25,12 +25,12 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  accent: "#e5504d", theme: "dark", ui: 1, tokenShape: "disc", tokenScale: 1, tokenName: true, tokenHp: true, railSide: "left", sidePanel: "right",
+  accent: "#2bb39a", theme: "dark", ui: 1, tokenShape: "disc", tokenScale: 1, tokenName: true, tokenHp: true, railSide: "left", sidePanel: "right",
   gridOpacity: 0.22, gridColor: "#f4ece6", heightNumbers: true, featureStyle: "icon", dmFog: 0.62,
 };
 
 export const ACCENTS: { name: string; color: string }[] = [
-  { name: "Rojo", color: "#e5504d" }, { name: "Naranja", color: "#e5822f" }, { name: "Ámbar", color: "#d9a53a" },
+  { name: "Verdín", color: "#2bb39a" }, { name: "Rojo", color: "#e04a48" }, { name: "Naranja", color: "#e5822f" }, { name: "Ámbar", color: "#d9a53a" },
   { name: "Verde", color: "#3fae6a" }, { name: "Cian", color: "#2fb5c9" }, { name: "Azul", color: "#4d8be5" }, { name: "Violeta", color: "#8b6be5" },
 ];
 export const UI_SIZES: { label: string; value: number }[] = [{ label: "Compacta", value: 0.9 }, { label: "Normal", value: 1 }, { label: "Grande", value: 1.15 }, { label: "Muy grande", value: 1.3 }];
@@ -45,7 +45,8 @@ export function cleanSettings(raw: unknown): Settings {
   const d = DEFAULT_SETTINGS;
   const num = (v: unknown, lo: number, hi: number, def: number) => (typeof v === "number" && Number.isFinite(v) ? clamp(v, lo, hi) : def);
   return {
-    accent: isHex(r.accent) ? r.accent.toLowerCase() : d.accent,
+    // El carmesí era el acento por defecto anterior: pasa a la paleta nueva.
+    accent: isHex(r.accent) && r.accent.toLowerCase() !== "#e5504d" ? r.accent.toLowerCase() : d.accent,
     theme: r.theme === "night" ? "night" : "dark",
     ui: num(r.ui, 0.9, 1.3, d.ui),
     tokenShape: r.tokenShape === "rounded" || r.tokenShape === "frame" ? r.tokenShape : "disc",
@@ -87,7 +88,7 @@ export const useSettings = create<Settings & { set(p: Partial<Settings>): void; 
 /** Aplica los ajustes al documento: variables de color, tamaño y datos que usa el CSS. */
 export function applySettings(s: Settings, root: HTMLElement = document.documentElement) {
   const a = accentVars(s.accent);
-  root.style.setProperty("--c-oro", a.base); root.style.setProperty("--c-oro-claro", a.light); root.style.setProperty("--c-rojo-osc", a.dark);
+  root.style.setProperty("--c-oro", a.base); root.style.setProperty("--c-oro-claro", a.light); root.style.setProperty("--c-acento-osc", a.dark);
   root.style.setProperty("--c-sobre-acento", onAccent(s.accent));
   root.style.setProperty("--ui", String(s.ui)); root.style.fontSize = `${16 * s.ui}px`;
   root.style.setProperty("--tok", String(s.tokenScale));
