@@ -232,3 +232,39 @@ dialog .table-wrap, dialog pre { overflow-x: auto; }
 
 @keyframes sheet-up { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .mb-pop, dialog { animation: none !important; } }
+
+/* ── Pulido v3.1 ─────────────────────────────────────────── */
+/* Formulario de añadir combatiente: rejilla ordenada */
+.add-form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; align-items: end; }
+.add-form > * { min-width: 0; }
+.add-form > input[type="text"], .add-form > input:not([type]) { grid-column: span 4; }
+.add-form > select:first-of-type { grid-column: span 2; }
+.add-form > label { grid-column: span 2; display: flex; align-items: center; gap: .35rem; }
+.add-form > label input { flex: 1; min-width: 0; }
+.add-form > label.chk { grid-column: span 4; }
+.add-form > button { grid-column: span 3; }
+/* Dados rápidos: rejilla pareja */
+.quick-dice .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: .35rem; }
+.quick-dice .chip { justify-content: center; }
+/* Aviso flotante más discreto */
+.toast { border-radius: 999px; padding: .45rem 1rem; font-size: .85rem; border: 1px solid var(--linea-fuerte); background: rgba(16,17,22,.94); box-shadow: var(--sombra-2); pointer-events: none; }
+/* Menú del móvil: sombras que indican desplazamiento lateral */
+@media (max-width: 1199px) {
+  .menubar {
+    background:
+      linear-gradient(90deg, #0c0d11 30%, transparent) left / 1.5rem 100% no-repeat local,
+      linear-gradient(270deg, #0c0d11 30%, transparent) right / 1.5rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(226,71,74,.35), transparent) left / .6rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(226,71,74,.35), transparent) right / .6rem 100% no-repeat scroll;
+  }
+}
+@media (max-width: 600px) {
+  .map3d-hud { flex-wrap: nowrap; max-width: calc(100vw - 1rem); overflow-x: auto; }
+}
+.add-form > label:has(select) { grid-column: 1 / -1; }
+.add-form > label:has(select) select { flex: 1; min-width: 0; }
+.add-form > label.chk { grid-column: 1 / span 4; }
+.quick-dice .chips { display: flex; flex-wrap: wrap; }
+.quick-dice .chip { flex: 1 1 0; min-width: 2.6rem; padding-inline: .2rem; }
+.toast { white-space: nowrap; }
+.add-form > label.chk { justify-content: flex-start; align-self: center; text-align: left; } .add-form > label.chk input { flex: 0 0 auto; }
