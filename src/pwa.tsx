@@ -63,6 +63,7 @@ export function PwaToasts() {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW();
+  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     if (!offlineReady) return;
@@ -76,7 +77,13 @@ export function PwaToasts() {
       {needRefresh ? (
         <>
           <span>Hay una versión nueva. Tu batalla no se pierde al actualizar.</span>
-          <button className="btn btn-primary" onClick={() => updateServiceWorker(true)}>Actualizar</button>
+          <button className="btn btn-primary" disabled={updating} onClick={() => {
+            setUpdating(true);
+            // Pide al service worker nuevo que tome el control y recarga. Si el navegador no
+            // lo hace (worker atascado o ya reemplazado), se recarga igualmente a los 3 s.
+            updateServiceWorker(true).catch(() => {});
+            setTimeout(() => window.location.reload(), 3000);
+          }}>{updating ? "Actualizando…" : "Actualizar"}</button>
           <button className="btn" onClick={() => setNeedRefresh(false)}>Luego</button>
         </>
       ) : (
