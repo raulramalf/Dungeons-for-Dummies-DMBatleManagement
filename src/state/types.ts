@@ -48,6 +48,12 @@ export interface Combatant {
   uses?: import("./rules").Use[];
   legendary?: { max: number; used: number };
   inspiration?: boolean;
+  /** Dados de golpe: tipo de dado, cuántos tiene y cuántos ha gastado (se recuperan en el descanso largo). */
+  hitDice?: { die: number; max: number; used: number };
+  /** Modificador de Constitución (para curarse con los dados de golpe). */
+  conMod?: number;
+  /** Ataques y conjuros para usar sobre el mapa (bonificador, daño, alcance, área). */
+  attacks?: import("./attacks").Attack[];
   /** Dirección pública de su foto en la web cuando no se pudo copiar: se muestra tal cual (sin copiarla). */
   imageUrl?: string;
 }
@@ -191,6 +197,7 @@ export interface EncounterCombatant {
   initMod?: number;
   speed?: number;
   resist?: string[]; vuln?: string[]; immune?: string[];
+  attacks?: import("./attacks").Attack[];
   slots?: number[]; uses?: import("./rules").Use[]; legendary?: { max: number; used: number }; conSave?: number;
   imageUrl?: string;
 }

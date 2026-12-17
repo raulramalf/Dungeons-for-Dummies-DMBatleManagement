@@ -73,6 +73,7 @@ export function RollTray() {
               <small>{last.who ? `${last.who} · ` : ""}{title(last)} · {last.expr}{last.nat === 20 ? " · ¡20 natural!" : last.nat === 1 ? " · 1 natural" : ""}</small>
               <small className="num">{detail(last)}</small>
               {last.outcome && last.target && <strong className={`hit-${last.outcome}`}>{OUT[last.outcome]} contra {last.target.name} (CA {last.target.ac})</strong>}
+              {last.note && <small className="roll-note">{last.note}</small>}
               {canApply && (
                 <div className="apply">
                   {last.applied

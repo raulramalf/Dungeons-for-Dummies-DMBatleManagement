@@ -12,7 +12,7 @@ import { brushCells, cellKey } from "./geometry";
 import { clampVision, discoveredIds, withVision } from "./vision";
 import type { Instance } from "./encounters";
 import { FRESH_TURN, STANDARD_ACTIONS, stepFeet, turnOf } from "./turn";
-import { adjustDamage, deathSave, healUp, rest as restRule, startTurn, takeDamage } from "./rules";
+import { adjustDamage, deathSave, healUp, opportunityAttackers, rest as restRule, startTurn, takeDamage } from "./rules";
 import type { ImportData } from "./transfer";
 import { convertedPatch, type Editable } from "./sampleToEditable";
 import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
@@ -126,6 +126,9 @@ interface Actions {
   setCondRounds(id: string, cond: string, rounds: number | null): void;
   /** Descanso corto o largo para un combatiente, o para todos los personajes si no se da id. */
   rest(kind: "short" | "long", id?: string): void;
+  setAttacks(id: string, attacks: import("./attacks").Attack[]): void;
+  /** Gasta un dado de golpe: tira el dado + CON y cura eso. */
+  spendHitDie(id: string): void;
   resetTurn(id: string): void;
   /** Ajusta a mano lo que ha recorrido (pies). */
   setMoved(id: string, feet: number): void;
@@ -656,7 +659,14 @@ export const useBattle = create<BattleStore>()(
             const ft = stepFeet(map, tok, { x: clamp01(x), y: clamp01(y) });
             if (!ft) return { tokens };
             const combatants = s.combatants.map((c) => c.id === active.id ? { ...c, turn: { ...turnOf(c), moved: turnOf(c).moved + ft } } : c);
-            return { tokens, combatants };
+            // Aviso de ataques de oportunidad (el DM decide si los hacen): una entrada por enemigo y movimiento.
+            const cell = (t: { x: number; y: number }) => ({ cx: Math.floor(t.x * map.cols), cy: Math.floor(t.y * map.rows) });
+            const others = s.tokens.filter((t) => t.mapId === map.id && t.id !== id).flatMap((t) => { const c = s.combatants.find((k) => k.id === t.combatantId); return c ? [{ c, ...cell(t) }] : []; });
+            const oa = opportunityAttackers(active, cell(tok), cell({ x: clamp01(x), y: clamp01(y) }), others);
+            if (!oa.length) return { tokens, combatants };
+            const text = `⚠ ${active.name} sale del alcance de ${oa.map((c) => c.name).join(", ")}: ${oa.length > 1 ? "pueden" : "puede"} hacerle un ataque de oportunidad (reacción).`;
+            const log = s.log[0]?.text === text ? s.log : [{ id: uid(), round: s.round, text }, ...s.log].slice(0, 200);
+            return { tokens, combatants, log };
           }),
 
         spendTurn: (id, slot, label, on) =>
@@ -676,7 +686,7 @@ export const useBattle = create<BattleStore>()(
           set((s) => ({
             combatants: s.combatants.map((x) => x.id !== id ? x : {
               ...x,
-              turn: { ...turnOf(x), action: true, last: a.label, ...(actionId === "dash" ? { dash: true } : {}) },
+              turn: { ...turnOf(x), action: true, last: a.label, ...(actionId === "dash" ? { dash: true } : {}), ...(actionId === "disengage" ? { disengaged: true } : {}) },
               ...(actionId === "dodge" && !x.conditions.includes("Esquivando") ? { conditions: [...x.conditions, "Esquivando"] } : {}),
             }),
           }));
@@ -714,6 +724,15 @@ export const useBattle = create<BattleStore>()(
           const who = id ? find(id)?.name : "El grupo";
           commit((s) => ({ combatants: s.combatants.map((c) => ids.includes(c.id) ? restRule(c, kind) : c) }),
             `${who} hace un descanso ${kind === "short" ? "corto" : "largo"}`);
+        },
+        setAttacks: (id, attacks) => set((s) => ({ combatants: s.combatants.map((c) => c.id === id ? { ...c, attacks: attacks.slice(0, 20) } : c) })),
+        spendHitDie: (id) => {
+          const c = find(id);
+          const h = c?.hitDice;
+          if (!c || !h || h.used >= h.max || c.hp >= c.maxHp || c.death?.dead) return;
+          const r = 1 + Math.floor(Math.random() * h.die), gain = Math.max(0, r + (c.conMod ?? 0));
+          commit((s) => ({ combatants: s.combatants.map((x) => x.id === id ? { ...healUp(x, gain), hitDice: { ...h, used: h.used + 1 } } : x) }),
+            `${c.name} gasta un dado de golpe: d${h.die}${(c.conMod ?? 0) ? ((c.conMod ?? 0) > 0 ? `+${c.conMod}` : `${c.conMod}`) : ""} = ${gain} PG (${r} en el dado)`);
         },
         setSpeed: (id, feet) => set((s) => ({ combatants: s.combatants.map((c) => c.id === id ? { ...c, speed: Math.max(0, Math.min(300, Math.round(feet))) } : c) })),
         resetTurn: (id) => set((s) => ({ combatants: s.combatants.map((c) => c.id === id ? { ...c, turn: { ...FRESH_TURN } } : c) })),

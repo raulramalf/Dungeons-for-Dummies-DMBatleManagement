@@ -9,6 +9,8 @@ export interface TurnUse {
   moved: number;
   /** Ha usado Correr: dobla el movimiento. */
   dash: boolean;
+  /** Ha usado Destrabarse: su movimiento no provoca ataques de oportunidad este turno. */
+  disengaged?: boolean;
   /** Última acción usada (para mostrarla). */
   last?: string;
 }

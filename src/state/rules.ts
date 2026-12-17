@@ -117,6 +117,7 @@ export function rest(c: Combatant, kind: "short" | "long"): Combatant {
     next.conditions = c.conditions.filter((k) => k !== "Inconsciente");
     if (c.slotsUsed) next.slotsUsed = c.slotsUsed.map(() => 0);
     if (c.exhaustion) next.exhaustion = c.exhaustion - 1;
+    if (c.hitDice) next.hitDice = { ...c.hitDice, used: 0 };     // 2024: el descanso largo devuelve todos los dados de golpe
   }
   return next;
 }
@@ -146,5 +147,26 @@ export function rulesProp(src: object): Partial<Combatant> {
   const conSave = int(raw.conSave, -10, 20); if (conSave) out.conSave = conSave;
   const ex = int(raw.exhaustion, 0, 6); if (ex) out.exhaustion = ex;
   if (raw.inspiration === true) out.inspiration = true;
+  if (raw.hitDice && typeof raw.hitDice === "object") {
+    const h = raw.hitDice as Record<string, unknown>; const die = [6, 8, 10, 12].includes(h.die as number) ? (h.die as number) : 0; const max = int(h.max, 0, 30);
+    if (die && max) out.hitDice = { die, max, used: int(h.used, 0, max) };
+  }
+  const conMod = int(raw.conMod, -5, 10); if (conMod) out.conMod = conMod;
   return out;
+}
+
+/** Estados con los que no se puede reaccionar (ni hacer ataques de oportunidad). */
+const NO_REACT = ["Incapacitado", "Paralizado", "Aturdido", "Inconsciente", "Petrificado"];
+const hostile = (a: Combatant, b: Combatant) => (a.kind === "enemy") !== (b.kind === "enemy");
+
+/**
+ * Quién podría hacer un ataque de oportunidad a `mover` al pasar de `from` a `to` (casillas): un enemigo en pie, que pueda
+ * reaccionar, que lo tuviera a su alcance (1,5 m) y deje de tenerlo. Destrabarse lo evita. Es un aviso: decide el DM.
+ */
+export function opportunityAttackers(mover: Combatant, from: { cx: number; cy: number }, to: { cx: number; cy: number },
+  others: { c: Combatant; cx: number; cy: number }[]): Combatant[] {
+  if (mover.turn?.disengaged) return [];
+  const d = (a: { cx: number; cy: number }, b: { cx: number; cy: number }) => Math.max(Math.abs(a.cx - b.cx), Math.abs(a.cy - b.cy));
+  return others.filter(({ c, cx, cy }) => c.id !== mover.id && hostile(c, mover) && c.hp > 0 && !c.turn?.reaction
+    && !c.conditions.some((k) => NO_REACT.includes(k)) && d(from, { cx, cy }) <= 1 && d(to, { cx, cy }) > 1).map((o) => o.c);
 }

@@ -51,7 +51,7 @@ export function RulesAlerts({ c }: { c: Combatant }) {
 
 /** Defensas, duraciones, agotamiento, inspiración, espacios de conjuro, usos y descansos. */
 export function RulesPanel({ c }: { c: Combatant }) {
-  const { setRules, setCondRounds, rest } = useBattle(useShallow((s) => ({ setRules: s.setRules, setCondRounds: s.setCondRounds, rest: s.rest })));
+  const { setRules, setCondRounds, rest, spendHitDie } = useBattle(useShallow((s) => ({ setRules: s.setRules, setCondRounds: s.setCondRounds, rest: s.rest, spendHitDie: s.spendHitDie })));
   const [newUse, setNewUse] = useState({ name: "", max: 1, recharge: "long" as Recharge });
   const slots = c.slots ?? Array(9).fill(0);
   const used = c.slotsUsed ?? Array(9).fill(0);
@@ -170,6 +170,26 @@ export function RulesPanel({ c }: { c: Combatant }) {
           </div>
           <small>Las legendarias y los usos «cada turno» se recuperan al empezar su turno; las recargas 5–6 se tiran solas.</small>
         </div>
+      </details>
+
+      <details>
+        <summary>Dados de golpe{c.hitDice ? ` · ${c.hitDice.max - c.hitDice.used}/${c.hitDice.max} d${c.hitDice.die}` : ""}</summary>
+        <div className="rule-row wrap">
+          <label className="rule-inline">Dado
+            <select value={c.hitDice?.die ?? 8} onChange={(e) => setRules(c.id, { hitDice: { die: Number(e.target.value), max: c.hitDice?.max ?? 1, used: c.hitDice?.used ?? 0 } })} aria-label="Tipo de dado de golpe">
+              {[6, 8, 10, 12].map((d) => <option key={d} value={d}>d{d}</option>)}
+            </select>
+          </label>
+          <label className="rule-inline">Cuántos
+            <NumInput className="num" int min={0} max={30} value={c.hitDice?.max ?? 0} onValue={(v) => setRules(c.id, { hitDice: v ? { die: c.hitDice?.die ?? 8, max: v, used: Math.min(c.hitDice?.used ?? 0, v) } : undefined })} aria-label="Número de dados de golpe" />
+          </label>
+          <label className="rule-inline">Mod. CON
+            <NumInput className="num" int min={-5} max={10} value={c.conMod ?? 0} onValue={(v) => setRules(c.id, { conMod: v })} aria-label="Modificador de Constitución" />
+          </label>
+          <button className="btn" onClick={() => spendHitDie(c.id)} disabled={!c.hitDice || c.hitDice.used >= c.hitDice.max || c.hp >= c.maxHp}
+            title="En un descanso corto: tira el dado + CON y cura eso">Gastar un dado</button>
+        </div>
+        <small className="hint">Se gastan en el descanso corto, de uno en uno. El descanso largo los devuelve todos.</small>
       </details>
 
       <div className="rule-row">

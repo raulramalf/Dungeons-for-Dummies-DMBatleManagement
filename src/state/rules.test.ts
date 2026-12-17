@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjustDamage, deathSave, healUp, rest, rulesProp, startTurn, takeDamage } from "./rules";
+import { adjustDamage, deathSave, healUp, rest, rulesProp, startTurn, takeDamage, opportunityAttackers } from "./rules";
 import type { Combatant } from "./types";
 
 const c = (p: Partial<Combatant> = {}): Combatant => ({ id: "1", name: "A", kind: "pc", initiative: 1, hp: 10, maxHp: 20, tempHp: 0, ac: 10, conditions: [], revealed: true, ...p });
@@ -44,5 +44,25 @@ describe("reglas", () => {
   it("valida lo importado", () => {
     expect(rulesProp({ resist: ["Fuego", "Lava", 3], slots: [4, 99], uses: [{ name: "  Furia ", max: 3, used: 9, recharge: "rara" }], legendary: { max: 9 } }))
       .toMatchObject({ resist: ["Fuego"], slots: [4, 9], uses: [{ name: "Furia", max: 3, used: 3, recharge: "long" }], legendary: { max: 5, used: 0 } });
+  });
+});
+
+describe("ataques de oportunidad", () => {
+  const mk = (id: string, kind: "pc" | "enemy", over: Partial<Combatant> = {}) => ({ id, name: id, kind, initiative: 10, hp: 10, maxHp: 10, tempHp: 0, ac: 12, conditions: [], revealed: true, ...over } as unknown as Combatant);
+  const orco = { c: mk("Orco", "enemy"), cx: 5, cy: 5 };
+  it("salir del alcance de un enemigo lo provoca; quedarse a su lado o alejarse desde lejos, no", () => {
+    expect(opportunityAttackers(mk("Ana", "pc"), { cx: 6, cy: 5 }, { cx: 8, cy: 5 }, [orco]).map((c) => c.id)).toEqual(["Orco"]);
+    expect(opportunityAttackers(mk("Ana", "pc"), { cx: 6, cy: 5 }, { cx: 6, cy: 6 }, [orco])).toEqual([]);
+    expect(opportunityAttackers(mk("Ana", "pc"), { cx: 8, cy: 5 }, { cx: 9, cy: 5 }, [orco])).toEqual([]);
+  });
+  it("Destrabarse, la reacción gastada o un enemigo aturdido lo evitan; los aliados nunca", () => {
+    expect(opportunityAttackers(mk("Ana", "pc", { turn: { action: true, bonus: false, reaction: false, moved: 0, dash: false, disengaged: true } }), { cx: 6, cy: 5 }, { cx: 8, cy: 5 }, [orco])).toEqual([]);
+    expect(opportunityAttackers(mk("Ana", "pc"), { cx: 6, cy: 5 }, { cx: 8, cy: 5 }, [{ ...orco, c: mk("Orco", "enemy", { conditions: ["Aturdido"] }) }])).toEqual([]);
+    expect(opportunityAttackers(mk("Ana", "pc"), { cx: 6, cy: 5 }, { cx: 8, cy: 5 }, [{ ...orco, c: mk("Orco", "enemy", { turn: { action: false, bonus: false, reaction: true, moved: 0, dash: false } }) }])).toEqual([]);
+    expect(opportunityAttackers(mk("Ana", "pc"), { cx: 6, cy: 5 }, { cx: 8, cy: 5 }, [{ ...orco, c: mk("Beto", "pc") }])).toEqual([]);
+  });
+  it("el descanso largo devuelve los dados de golpe", () => {
+    expect(rest(mk("Ana", "pc", { hitDice: { die: 10, max: 3, used: 2 } }), "long").hitDice).toEqual({ die: 10, max: 3, used: 0 });
+    expect(rest(mk("Ana", "pc", { hitDice: { die: 10, max: 3, used: 2 } }), "short").hitDice).toEqual({ die: 10, max: 3, used: 2 });
   });
 });

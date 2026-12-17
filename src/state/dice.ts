@@ -2,7 +2,7 @@
 
 /** attack: d20 + bonificador contra CA · damage: dados de daño · check: salvación o habilidad · dice: tirada libre. */
 export type RollKind = "attack" | "damage" | "check" | "dice";
-export interface RollSpec { kind: RollKind; n: number; d: number; mod: number; label?: string }
+export interface RollSpec { kind: RollKind; n: number; d: number; mod: number; label?: string; /** Tipo de daño (para resistencias). */ dtype?: string }
 export type Seg = { text: string; roll?: RollSpec };
 export type AdvMode = "normal" | "adv" | "dis";
 

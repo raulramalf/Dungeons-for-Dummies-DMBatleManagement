@@ -22,6 +22,8 @@ interface Ui {
   gridPanel: boolean;
   /** Combatiente elegido al pulsar su icono: el panel de la derecha enseña su ficha en vez de la del turno. */
   selectedId: string | null;
+  /** Alcance que se enseña en el mapa alrededor de un combatiente (solo en la pantalla del DM). */
+  rangeRing: { combatantId: string; feet: number; long?: number } | null;
   /** Contadores para pedirle al mapa que abra el selector de archivos o cree un tablero vacío. */
   uploadTick: number; blankTick: number;
   set: (p: Partial<Omit<Ui, "set">>) => void;
@@ -39,7 +41,7 @@ export const useUi = create<Ui>()((set) => ({
   brush: 2,
   walls: ((v) => (v === "low" || v === "off" ? v : "high"))(read("dfd-walls")),
   measureMode: read("dfd-measure") === "radius" ? "radius" : "line",
-  zoom: 1, fitTick: 0, newMap: false, samples: false, gridPanel: false, selectedId: null, uploadTick: 0, blankTick: 0,
+  zoom: 1, fitTick: 0, newMap: false, samples: false, gridPanel: false, selectedId: null, rangeRing: null, uploadTick: 0, blankTick: 0,
   set: (p) => {
     if (p.view && !isPlayerView) write("dfd-map-view", p.view);
     if (p.walls) write("dfd-walls", p.walls);
