@@ -47,6 +47,8 @@ export interface Combatant {
   uses?: import("./rules").Use[];
   legendary?: { max: number; used: number };
   inspiration?: boolean;
+  /** Dirección pública de su foto en la web cuando no se pudo copiar: se muestra tal cual (sin copiarla). */
+  imageUrl?: string;
 }
 
 export type ModuleId = "map" | "initiative" | "active" | "narration" | "log";
@@ -187,6 +189,7 @@ export interface EncounterCombatant {
   speed?: number;
   resist?: string[]; vuln?: string[]; immune?: string[];
   slots?: number[]; uses?: import("./rules").Use[]; legendary?: { max: number; used: number }; conSave?: number;
+  imageUrl?: string;
 }
 export type EncounterMap = Omit<MapDef, "id"> & {
   /** Fichas: índice en `combatants` y posición (fracción 0–1). */

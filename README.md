@@ -445,3 +445,7 @@ En la pestaña **Ficha**, el panel **Su turno** muestra la acción, la acción a
 ## Reglas de la batalla
 
 La ficha aplica las reglas de 2024: tipo de daño con resistencias, vulnerabilidades e inmunidades; críticos; salvaciones de muerte a 0 PV (con fallos por daño, daño masivo, estabilizar y curar para levantarse); salvación de concentración al recibir daño (CD 10 o la mitad); duración de condiciones en rondas; agotamiento (−2 a las pruebas d20 y −5 pies por nivel); inspiración heroica; espacios de conjuro; usos con recuperación (descanso corto, largo, cada turno, recarga 5–6 o 6, que se tiran solas al empezar su turno); acciones legendarias; y descansos corto y largo. Agarrado, Restringido, Paralizado, Petrificado e Inconsciente dejan la velocidad a 0. Todo viaja en las exportaciones; los encuentros guardan defensas, espacios, usos, legendarias y salvación de CON.
+
+## Fotos de personajes que no se pueden copiar
+
+Los avatares de los personajes de la web suelen ser direcciones de otros sitios (Pinterest, Imgur…) que no dejan que la app los descargue (CORS). La app intenta copiarlos directamente y, si no puede, a través de `/api/v1/imagen` de la web. Si ninguna de las dos funciona, guarda la dirección y muestra la foto tal cual en la lista, la ficha, el mapa 2D y la pantalla de jugadores (para verse no hace falta CORS). En el mapa 3D sale con las iniciales, porque una textura sí necesita poder leer la imagen. Los personajes importados antes de este cambio hay que volver a importarlos.

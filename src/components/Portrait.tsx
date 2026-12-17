@@ -52,12 +52,16 @@ export function useImageState(key?: string | null) {
 const initials = (name: string) => name.trim().slice(0, 2) || "?";
 
 /** Retrato (imagen) o, si no hay, las iniciales. Un combatiente oculto nunca enseña su imagen. */
-export function Portrait({ c }: { c: Pick<Combatant, "name" | "imageKey" | "revealed"> & Partial<Pick<Combatant, "imgScale" | "imgX" | "imgY">> }) {
-  const url = usePortraitUrl(c.revealed ? c.imageKey : null);
+export function Portrait({ c }: { c: Pick<Combatant, "name" | "imageKey" | "revealed"> & Partial<Pick<Combatant, "imgScale" | "imgX" | "imgY" | "imageUrl">> }) {
+  const stored = usePortraitUrl(c.revealed ? c.imageKey : null);
+  const [broken, setBroken] = useState<string | null>(null);
+  // Sin copia en el dispositivo, la foto se enseña desde su dirección en la web (no necesita CORS para verse).
+  const remote = !c.imageKey && c.imageUrl && broken !== c.imageUrl ? c.imageUrl : null;
+  const url = stored ?? remote;
   if (!c.revealed) return <span className="portrait-text">?</span>;
   const sc = imgScaleOf(c), dx = imgXOf(c), dy = imgYOf(c);
   const style = sc !== 1 || dx !== 0 || dy !== 0 ? { transform: `translate(${dx * 50}%, ${dy * 50}%) scale(${sc})` } : undefined;
-  return url ? <img className="portrait-img" style={style} src={url} alt="" draggable={false} /> : <span className="portrait-text">{initials(c.name)}</span>;
+  return url ? <img className="portrait-img" style={style} src={url} alt="" draggable={false} referrerPolicy="no-referrer" onError={remote ? () => setBroken(remote) : undefined} /> : <span className="portrait-text">{initials(c.name)}</span>;
 }
 
 /** Avatar clicable que abre el selector de archivos y guarda el retrato en el combatiente. */

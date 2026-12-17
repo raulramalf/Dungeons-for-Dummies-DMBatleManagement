@@ -31,6 +31,10 @@ export const initModProp = (raw: unknown): { initMod?: number } => {
 };
 
 /** Velocidad en pies validada (solo se guarda si no es la de por defecto). */
+/** Dirección https de una foto externa, validada. */
+export const imageUrlProp = (raw: unknown): { imageUrl?: string } =>
+  typeof raw === "string" && /^https:\/\/[^\s"'<>]+$/i.test(raw) && raw.length <= 800 ? { imageUrl: raw } : {};
+
 export const speedProp = (raw: unknown): { speed?: number } => {
   const n = typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, Math.min(300, Math.round(raw))) : 30;
   return n !== 30 ? { speed: n } : {};

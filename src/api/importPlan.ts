@@ -67,6 +67,8 @@ export function planCombatants(
         name, kind: it.kind, initiative: Math.min(99, Math.max(-99, rollInitiative(mode, it.initMod, rng))),
         hp: it.hp, maxHp: it.maxHp, tempHp: it.tempHp, ac: it.ac,
         imageKey: it.imageUrl ? (imageKeys[it.imageUrl] ?? null) : null,
+        // Si no se pudo copiar, se guarda la dirección para mostrarla directamente.
+        ...(it.imageUrl && !imageKeys[it.imageUrl] && /^https:\/\//i.test(it.imageUrl) ? { imageUrl: it.imageUrl.slice(0, 800) } : {}),
         ...(it.web ? { web: it.web } : {}),
         ...(it.sheet?.length ? { sheet: it.sheet } : {}),
         ...(it.initMod ? { initMod: Math.max(-20, Math.min(20, it.initMod)) } : {}),

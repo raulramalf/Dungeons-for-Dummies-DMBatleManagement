@@ -21,7 +21,7 @@ export function filterCombatant(c: Combatant): Combatant {
   // La ficha (ataques, rasgos) y el vínculo con la web son del DM: no salen de su dispositivo.
   let out: Combatant = c.web || c.sheet ? { ...c, web: null, sheet: undefined } : c;
   if (c.kind === "enemy") out = { ...out, hp: c.hp > 0 ? 1 : 0, maxHp: 1, tempHp: 0, ac: 0 };
-  if (!c.revealed) out = { ...out, name: "???", imageKey: null };
+  if (!c.revealed) out = { ...out, name: "???", imageKey: null, imageUrl: undefined };
   return out;
 }
 
