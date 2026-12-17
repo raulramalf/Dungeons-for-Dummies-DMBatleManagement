@@ -424,3 +424,7 @@ El botón **«Quitar la escena»** (en **Jugadores** y en el panel de Narración
 ## Guía del DM dentro de la app
 
 **Ayuda → Guía del DM**, el botón **?** de la barra superior o `Ctrl + K` → «Guía» abren una guía con capítulos (primeros pasos, combate, dados, mapas, niebla y muros, medir y áreas, lo que ven los jugadores, narración, web, copias y ajustes, problemas frecuentes y atajos) y un buscador que no distingue tildes ni mayúsculas. La tecla `?` abre directamente los atajos. Se abre sola la primera vez que alguien usa la app en un navegador sin mapas ni combatientes. El texto está en `src/guide/guide.ts`, como datos, para corregirlo sin tocar el diálogo.
+
+## Ocultar o eliminar mapas de golpe
+
+**Mapa → Gestionar mapas…** lista todos los mapas con su tipo, tamaño y fichas. Cada uno se puede abrir, ocultar o eliminar, y con las casillas (o «Marcar todos») se hace con varios a la vez. En el menú **Mapa** también están **Ocultar todos los mapas**, **Mostrar todos los mapas** y **Eliminar todos los mapas…**. Un mapa oculto (`shelved`) no sale en el selector, en la paleta ni a los jugadores, pero conserva fichas, niebla y áreas y viaja en la exportación; abrirlo lo vuelve a mostrar. Al eliminar, las imágenes se borran del navegador solo si ningún otro mapa, encuentro guardado o escena las usa.

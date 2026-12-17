@@ -55,6 +55,8 @@ export interface ImageAdjust { rot: 0 | 1 | 2 | 3; dx: number; dy: number; zoom:
 export interface MapDef {
   id: string;
   name: string;
+  /** Oculto: no sale en el selector ni a los jugadores, pero se conserva para volver a usarlo. */
+  shelved?: boolean;
   /** Clave en IndexedDB de la imagen de fondo (null = tablero vacío). */
   imageKey: string | null;
   cols: number;

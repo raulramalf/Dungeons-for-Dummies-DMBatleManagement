@@ -24,6 +24,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { QuickBar } from "./components/QuickBar";
 import { useShortcuts } from "./components/Shortcuts";
 import { GuideDialog } from "./components/GuideDialog";
+import { MapsDialog } from "./components/MapsDialog";
 import { CommandPalette } from "./components/CommandPalette";
 
 export function App() {
@@ -67,6 +68,7 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showEnc, setShowEnc] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [showMaps, setShowMaps] = useState(false);
   const [guideAt, setGuideAt] = useState<string | undefined>();
   const openGuide = (chapter?: string) => { setGuideAt(chapter); setShowHelp(true); };
   // Primera vez en este navegador y sin nada creado: se abre la guía una sola vez.
@@ -106,7 +108,7 @@ export function App() {
   const mapVisible = (modules.map || mapOnlyNow) && !(presentingNow && !hasMap);
   const showSide = !mapOnlyNow && (modules.active || tabs.length > 0);
 
-  const menuActions: MenuActions = { guide: openGuide, presentable: cinematic, hasMap, present: () => setPresenting(true), mapOnly: () => setMapOnly(true), settings: () => setShowSettings(true), encounters: () => setShowEnc(true), web: () => setShowWeb(true), data: () => setShowData(true), fullscreen: fs };
+  const menuActions: MenuActions = { guide: openGuide, maps: () => setShowMaps(true), presentable: cinematic, hasMap, present: () => setPresenting(true), mapOnly: () => setMapOnly(true), settings: () => setShowSettings(true), encounters: () => setShowEnc(true), web: () => setShowWeb(true), data: () => setShowData(true), fullscreen: fs };
 
   return (
     <div className={`app${presentingNow ? " presenting" : ""}${mapOnlyNow ? " map-only" : ""}`}>
@@ -153,6 +155,7 @@ export function App() {
       {showWeb && <WebDialog onClose={() => setShowWeb(false)} />}
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
       {showEnc && <EncounterDialog onClose={() => setShowEnc(false)} />}
+      {showMaps && <MapsDialog onClose={() => setShowMaps(false)} />}
       {showHelp && <GuideDialog start={guideAt} onClose={() => setShowHelp(false)} />}
       {showPalette && <CommandPalette a={menuActions} onClose={() => setShowPalette(false)} />}
       {presentingNow && <div className="present-nav"><SceneNav compact /></div>}

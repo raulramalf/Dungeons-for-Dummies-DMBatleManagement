@@ -233,3 +233,39 @@ describe("importData", () => {
     expect(s().tokens).toHaveLength(0);
   });
 });
+
+describe("ocultar y eliminar mapas en bloque", () => {
+  const nuevo = (name: string) => s().addMap({ name, imageKey: null, cols: 8, rows: 8 });
+  it("ocultar todos deja sin mapa activo; mostrar los recupera", () => {
+    const a = nuevo("A"), b = nuevo("B");
+    s().shelveMaps([a, b], true);
+    expect(s().maps.every((m) => m.shelved)).toBe(true);
+    expect(s().activeMapId).toBeNull();
+    s().shelveMaps([a, b], false);
+    expect(s().maps.some((m) => "shelved" in m)).toBe(false);
+    expect(s().activeMapId).toBe(a);
+  });
+  it("ocultar el activo pasa a otro visible; abrir uno oculto lo muestra", () => {
+    const a = nuevo("A"), b = nuevo("B");
+    s().setActiveMap(b);
+    s().shelveMaps([b], true);
+    expect(s().activeMapId).toBe(a);
+    s().setActiveMap(b);
+    expect(s().activeMapId).toBe(b);
+    expect(s().maps.find((m) => m.id === b)?.shelved).toBeUndefined();
+  });
+  it("eliminar varios quita sus fichas y elige un mapa visible", () => {
+    const a = nuevo("A"), b = nuevo("B"), c = nuevo("C");
+    s().addCombatant({ name: "Orco", kind: "enemy", initiative: 10, hp: 15, maxHp: 15, ac: 13, imageKey: null });
+    const id = s().combatants.at(-1)!.id;
+    s().placeToken(id, a);
+    s().shelveMaps([c], true);
+    s().setActiveMap(a);
+    s().removeMaps([a, b]);
+    expect(s().maps.map((m) => m.id)).toEqual([c]);
+    expect(s().tokens).toHaveLength(0);
+    expect(s().activeMapId).toBeNull();
+    s().removeMaps([c]);
+    expect(s().maps).toHaveLength(0);
+  });
+});

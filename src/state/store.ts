@@ -98,6 +98,10 @@ interface Actions {
   /** Añade una planta (arriba +1 o sótano -1) al edificio del mapa, del mismo tamaño y vacía. Devuelve su id. */
   addFloor(mapId: string, dir: 1 | -1): string | null;
   removeMap(id: string): void;
+  /** Elimina varios mapas de golpe (con sus fichas y plantillas). */
+  removeMaps(ids: string[]): void;
+  /** Oculta o vuelve a mostrar varios mapas a la vez. */
+  shelveMaps(ids: string[], shelved: boolean): void;
   setActiveMap(id: string): void;
   /** Coloca una ficha; con `at` (fracciones del tablero) aparece donde se suelta, y si está ocupado, en la casilla libre más cercana. */
   placeToken(combatantId: string, mapId?: string, at?: { x: number; y: number }): void;
@@ -548,18 +552,41 @@ export const useBattle = create<BattleStore>()(
             }),
           })),
 
-        removeMap: (id) =>
+        removeMap: (id) => get().removeMaps([id]),
+
+        removeMaps: (ids) =>
           set((s) => {
-            const maps = s.maps.filter((m) => m.id !== id);
+            const gone = new Set(ids);
+            const maps = s.maps.filter((m) => !gone.has(m.id));
             return {
               maps,
-              tokens: s.tokens.filter((t) => t.mapId !== id),
-              templates: s.templates.filter((t) => t.mapId !== id),
-              activeMapId: s.activeMapId === id ? (maps[0]?.id ?? null) : s.activeMapId,
+              tokens: s.tokens.filter((t) => !gone.has(t.mapId)),
+              templates: s.templates.filter((t) => !gone.has(t.mapId)),
+              activeMapId: s.activeMapId && !gone.has(s.activeMapId) ? s.activeMapId : (maps.find((m) => !m.shelved)?.id ?? null),
             };
           }),
 
-        setActiveMap: (id) => set({ activeMapId: id }),
+        shelveMaps: (ids, shelved) =>
+          set((s) => {
+            const pick = new Set(ids);
+            const maps = s.maps.map((m): MapDef => {
+              if (!pick.has(m.id) || !!m.shelved === shelved) return m;
+              if (shelved) return { ...m, shelved: true };
+              const { shelved: _s, ...rest } = m;
+              return rest;
+            });
+            const cur = maps.find((m) => m.id === s.activeMapId);
+            const activeMapId = cur && !cur.shelved ? cur.id : (maps.find((m) => !m.shelved)?.id ?? null);
+            return { maps, activeMapId };
+          }),
+
+        setActiveMap: (id) => set((s) => {
+          const m = s.maps.find((x) => x.id === id);
+          if (!m) return {};
+          // Elegir un mapa oculto lo vuelve a mostrar.
+          if (!m.shelved) return { activeMapId: id };
+          return { activeMapId: id, maps: s.maps.map((x): MapDef => { if (x.id !== id) return x; const { shelved: _s, ...r } = x; return r; }) };
+        }),
 
         placeToken: (combatantId, mapId, at) =>
           set((s) => {

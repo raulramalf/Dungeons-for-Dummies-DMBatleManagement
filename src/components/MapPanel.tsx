@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
 import { useBattle } from "../state/store";
-import { deleteImage, imageSize, loadImage, saveImage } from "../state/images";
+import { imageSize, loadImage, saveImage } from "../state/images";
+import { releaseMapImages } from "../state/mapImages";
 import {
   AREA_COLORS, PRESETS, areaInCells, brushCells, cellAt, formatDistance, fromFeet, handlePos, pointInArea,
   type Area, type Cell,
@@ -164,8 +165,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
 
   const onRemoveMap = (m: MapDef) => {
     if (!confirm(`¿Eliminar el mapa «${m.name}» y sus fichas?`)) return;
-    if (m.imageKey) deleteImage(m.imageKey);
     removeMap(m.id);
+    releaseMapImages([m.imageKey]);
   };
 
   const mapTokens = tokens.filter((t) => t.mapId === map?.id);
@@ -290,9 +291,9 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
     <div className="map-panel">
       {ghost && <div className={`tray-ghost kind-${ghost.kind}`} style={{ left: ghost.x, top: ghost.y }} aria-hidden="true">{ghost.name}</div>}
       {!presenting && <div className="map-header">
-        {maps.length > 0 && (
+        {maps.some((m) => !m.shelved) && (
           <select value={map?.id ?? ""} onChange={(e) => setActiveMap(e.target.value)} aria-label="Mapa activo">
-            {maps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            {maps.filter((m) => !m.shelved || m.id === map?.id).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         )}
         {map?.terrain && !map.overlay && <FloorsBar map={map} />}
@@ -363,6 +364,10 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
           <div className="map-empty">
             <h3>Empieza con un mapa</h3>
             <p className="hint">Elige cómo quieres tu primer mapa. Después podrás colocar fichas, abrir puertas y enseñarlo a los jugadores.</p>
+            {maps.some((m) => m.shelved) && (
+              <p className="map-shelved-note">Tienes {maps.length} mapa{maps.length === 1 ? "" : "s"} oculto{maps.length === 1 ? "" : "s"}.{" "}
+                <button className="btn" onClick={() => useBattle.getState().shelveMaps(maps.map((m) => m.id), false)}><Icon n="eye" /> Mostrar todos</button></p>
+            )}
             <div className="map-empty-cards">
               <button className="empty-card primary" onClick={() => setNewMap(true)}><span aria-hidden><Icon n="wand" size={30} /></span><strong>Crear un mapa</strong><small>Mazmorra, cueva, bosque, taberna… con suelos, alturas y objetos que tú editas</small></button>
               <button className="empty-card" onClick={() => setSamples(true)}><span aria-hidden><Icon n="map" size={30} /></span><strong>Mapa de ejemplo</strong><small>Cuatro mapas listos para jugar en un toque</small></button>

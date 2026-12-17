@@ -1,3 +1,4 @@
+import { releaseMapImages } from "../state/mapImages";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useBattle } from "../state/store";
 import { useUi, type Tool } from "../state/ui";
@@ -20,6 +21,7 @@ export interface MenuActions {
   presentable: boolean; hasMap: boolean;
   present: () => void; mapOnly: () => void; settings: () => void; encounters: () => void; web: () => void; data: () => void;
   guide: (chapter?: string) => void;
+  maps: () => void;
   fullscreen: { supported: boolean; active: boolean; toggle: () => void };
 }
 
@@ -72,7 +74,11 @@ export function useMenus(a: MenuActions): Menu[] {
       { label: "Planta arriba", icon: "up", disabled: !map?.terrain || !!map.overlay, run: () => map && b.addFloor(map.id, 1) },
       { label: "Sótano", icon: "down", disabled: !map?.terrain || !!map.overlay, run: () => map && b.addFloor(map.id, -1) },
       { sep: true },
-      { label: "Eliminar este mapa", icon: "trash", disabled: !hasMap, run: () => { if (map && confirm(`¿Eliminar «${map.name}»?`)) b.removeMap(map.id); } },
+      { label: "Eliminar este mapa", icon: "trash", disabled: !hasMap, run: () => { if (map && confirm(`¿Eliminar «${map.name}»?`)) { b.removeMap(map.id); releaseMapImages([map.imageKey]); } } },
+      { label: "Gestionar mapas…", icon: "layers", disabled: b.maps.length === 0, run: a.maps, hint: "Ocultar, mostrar o eliminar varios mapas a la vez" },
+      { label: "Ocultar todos los mapas", icon: "eyeoff", disabled: !b.maps.some((m) => !m.shelved), run: () => b.shelveMaps(b.maps.map((m) => m.id), true), hint: "Se guardan; vuelven con «Mostrar todos los mapas»" },
+      { label: "Mostrar todos los mapas", icon: "eye", disabled: !b.maps.some((m) => m.shelved), run: () => b.shelveMaps(b.maps.map((m) => m.id), false) },
+      { label: "Eliminar todos los mapas…", icon: "trash", disabled: b.maps.length === 0, run: () => { if (confirm(`¿Eliminar los ${b.maps.length} mapas con sus fichas, áreas y niebla? No se puede deshacer.`)) { const keys = b.maps.map((m) => m.imageKey); b.removeMaps(b.maps.map((m) => m.id)); releaseMapImages(keys); } } },
     ] },
     { id: "tools", label: "Herramientas", icon: "hand", items: [
       tool("move", "Mover fichas", "hand"),

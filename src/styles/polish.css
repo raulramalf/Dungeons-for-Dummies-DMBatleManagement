@@ -403,3 +403,19 @@ dialog .dialog-head { margin-bottom: .25rem; }
   .guide-ch { flex: none; }
   .guide-body { padding: 1rem; }
 }
+
+/* Gestionar mapas */
+.maps-dialog { width: min(40rem, 96vw); }
+.maps-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem 0; border-bottom: 1px solid var(--c-superficie-3); }
+.maps-all { display: flex; align-items: center; gap: .4rem; margin-right: auto; }
+.maps-scope { color: var(--t-secundario); font-size: .9rem; }
+.maps-ask { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .6rem 0; padding: .6rem .7rem; border-radius: 8px; background: rgba(229, 80, 77, .12); box-shadow: inset 0 0 0 1px rgba(229, 80, 77, .4); }
+.maps-ask span { flex: 1 1 16rem; }
+.maps-list { list-style: none; margin: .4rem 0 0; padding: 0; max-height: min(26rem, 55vh); overflow-y: auto; }
+.maps-list li { display: flex; align-items: center; gap: .6rem; padding: .5rem .2rem; border-bottom: 1px solid var(--c-superficie-3); }
+.maps-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.maps-info strong { overflow-wrap: anywhere; }
+.maps-info small { color: var(--t-secundario); }
+.maps-list li.is-shelved .maps-info { opacity: .55; }
+.maps-list li.is-active strong { color: var(--c-oro-claro); }
+.map-shelved-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; margin: 0 0 1rem; color: var(--t-secundario); }

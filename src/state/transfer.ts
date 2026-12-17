@@ -212,6 +212,7 @@ function cleanMapDef(r: Obj, imageKeys: Set<string>): Omit<MapDef, "id"> {
     ...cleanRooms(r, cols, rows),
     ...(isObj(r.vision) ? { vision: { radius: clampVision(num(r.vision.radius, 1, 30, 6)) } } : {}),
     ...(cleanAdj(r.imgAdj) ? { imgAdj: cleanAdj(r.imgAdj) } : {}),
+    ...(r.shelved === true ? { shelved: true } : {}),
     ...(typeof r.underlay === "number" && Number.isFinite(r.underlay) ? { underlay: Math.min(1, Math.max(0, r.underlay)) } : {}),
   };
 }

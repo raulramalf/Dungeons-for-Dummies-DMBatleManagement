@@ -134,6 +134,15 @@ export const GUIDE: GuideChapter[] = [
           "Pulsa un objeto colocado para girarlo, abrirlo o cerrarlo, cambiar su tamaño u **ocultarlo** (puerta secreta, cofre escondido: tú lo ves en fantasma; los jugadores, no).",
         ],
       },
+      {
+        h: "Ocultar o eliminar mapas",
+        steps: [
+          "**Mapa → Gestionar mapas…** lista todos tus mapas. Desde ahí puedes ocultar, mostrar, abrir o eliminar cada uno, o marcar varios y hacerlo de golpe.",
+          "Un mapa **oculto** desaparece del selector y de la pantalla de los jugadores, pero se guarda con sus fichas y su niebla. Abrirlo lo vuelve a mostrar.",
+          "Atajos en el menú **Mapa**: **Ocultar todos los mapas**, **Mostrar todos los mapas** y **Eliminar todos los mapas…**.",
+        ],
+        tips: ["Eliminar un mapa no se puede deshacer. Si dudas, ocúltalo o exporta una copia antes con **Archivo → Exportar / importar…**."],
+      },
     ],
   },
   {
