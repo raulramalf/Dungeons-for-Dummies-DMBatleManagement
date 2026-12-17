@@ -441,3 +441,7 @@ El botón **«Quitar la escena»** (en **Jugadores** y en el panel de Narración
 ## Economía del turno
 
 En la pestaña **Ficha**, el panel **Su turno** muestra la acción, la acción adicional, la reacción y el movimiento del combatiente (reglas de 2024). Se recuperan al empezar su turno. Las acciones estándar (Atacar, Magia, Correr, Destrabarse, Esquivar, Ayudar, Esconderse, Influir, Buscar, Estudiar, Usar objeto y Preparar) gastan la acción y se anotan en el registro; Correr dobla el movimiento y Esquivar dura hasta su siguiente turno. Mover su ficha durante su turno descuenta el movimiento (diagonal = 1 casilla, 5 pies = 1,5 m). La velocidad es de 30 pies por defecto y se cambia en el panel; viaja en las exportaciones y en los encuentros.
+
+## Reglas de la batalla
+
+La ficha aplica las reglas de 2024: tipo de daño con resistencias, vulnerabilidades e inmunidades; críticos; salvaciones de muerte a 0 PV (con fallos por daño, daño masivo, estabilizar y curar para levantarse); salvación de concentración al recibir daño (CD 10 o la mitad); duración de condiciones en rondas; agotamiento (−2 a las pruebas d20 y −5 pies por nivel); inspiración heroica; espacios de conjuro; usos con recuperación (descanso corto, largo, cada turno, recarga 5–6 o 6, que se tiran solas al empezar su turno); acciones legendarias; y descansos corto y largo. Agarrado, Restringido, Paralizado, Petrificado e Inconsciente dejan la velocidad a 0. Todo viaja en las exportaciones; los encuentros guardan defensas, espacios, usos, legendarias y salvación de CON.

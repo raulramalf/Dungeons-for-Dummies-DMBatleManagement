@@ -11,6 +11,7 @@ import { brushCells, cellKey } from "./geometry";
 import { clampVision, discoveredIds, withVision } from "./vision";
 import type { Instance } from "./encounters";
 import { FRESH_TURN, STANDARD_ACTIONS, stepFeet, turnOf } from "./turn";
+import { adjustDamage, deathSave, healUp, rest as restRule, startTurn, takeDamage } from "./rules";
 import type { ImportData } from "./transfer";
 import { convertedPatch, type Editable } from "./sampleToEditable";
 import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
@@ -37,7 +38,8 @@ interface Actions {
   addCombatant(c: Omit<Combatant, "id" | "tempHp" | "conditions" | "revealed"> & Partial<Pick<Combatant, "tempHp" | "conditions" | "revealed" | "hidden" | "imageKey" | "web" | "sheet" | "initMod">>): void;
   removeCombatant(id: string): void;
   setInitiative(id: string, value: number): void;
-  damage(id: string, amount: number): void;
+  /** Daño con tipo opcional (aplica resistencias…) y crítico (dos fallos de muerte a 0 PV). */
+  damage(id: string, amount: number, type?: string, crit?: boolean): void;
   heal(id: string, amount: number): void;
   setTempHp(id: string, amount: number): void;
   toggleCondition(id: string, condition: string): void;
@@ -112,6 +114,17 @@ interface Actions {
   /** Usa una acción estándar: gasta la acción y aplica su efecto (Correr dobla el movimiento). */
   standardAction(id: string, actionId: string): void;
   setSpeed(id: string, feet: number): void;
+  /** Tira la salvación de muerte (d20) de quien está a 0 PV. */
+  rollDeathSave(id: string): void;
+  stabilize(id: string): void;
+  /** Resuelve la salvación de concentración pendiente: la mantiene o la pierde. */
+  resolveConcentration(id: string, kept: boolean): void;
+  /** Cambia campos de reglas (defensas, recursos, agotamiento…). */
+  setRules(id: string, patch: Partial<Combatant>): void;
+  /** Rondas que dura una condición (null = indefinida). */
+  setCondRounds(id: string, cond: string, rounds: number | null): void;
+  /** Descanso corto o largo para un combatiente, o para todos los personajes si no se da id. */
+  rest(kind: "short" | "long", id?: string): void;
   resetTurn(id: string): void;
   /** Ajusta a mano lo que ha recorrido (pies). */
   setMoved(id: string, feet: number): void;
@@ -226,14 +239,14 @@ export const useBattle = create<BattleStore>()(
             return { combatants, turnIndex: s.started && idx >= 0 ? idx : 0 };
           }),
 
-        damage: (id, amount) => {
+        damage: (id, amount, type, crit) => {
           const target = find(id);
           if (!target || amount <= 0) return;
-          const absorbed = Math.min(target.tempHp, amount);
-          const real = amount - absorbed;
+          const adj = adjustDamage(target, amount, type);
+          const res = takeDamage(target, adj.amount, crit);
           commit(
-            update(id, (c) => ({ ...c, tempHp: c.tempHp - absorbed, hp: Math.max(0, c.hp - real) })),
-            `${target.name} recibe ${amount} de daño`,
+            update(id, () => res.c),
+            `${target.name} recibe ${adj.amount} de daño${type ? ` ${type.toLowerCase()}` : ""}${crit ? " (crítico)" : ""}${adj.note}${res.notes.length ? `: ${res.notes.join(", ")}` : ""}`,
           );
         },
 
@@ -241,7 +254,7 @@ export const useBattle = create<BattleStore>()(
           const target = find(id);
           if (!target || amount <= 0) return;
           commit(
-            update(id, (c) => ({ ...c, hp: Math.min(c.maxHp, c.hp + amount) })),
+            update(id, (c) => healUp(c, amount)),
             `${target.name} recupera ${amount} PV`,
           );
         },
@@ -286,12 +299,21 @@ export const useBattle = create<BattleStore>()(
             const n = s.combatants.length;
             if (n === 0) return {};
             // Primera pulsación: empieza el combate en el de mayor iniciativa.
-            const fresh = (list: Combatant[], i: number) => list.map((c, j) => j === i ? {
-              ...c, turn: { ...FRESH_TURN },
-              // Esquivar dura hasta el inicio de su siguiente turno.
-              conditions: c.conditions.filter((k) => k !== "Esquivando"),
-            } : c);
-            if (!s.started) return { started: true, turnIndex: 0, combatants: fresh(s.combatants, 0) };
+            const notes: string[] = [];
+            const fresh = (list: Combatant[], i: number) => list.map((c, j) => {
+              if (j !== i) return c;
+              const st = startTurn(c);
+              if (st.notes.length) notes.push(`${c.name}: ${st.notes.join(", ")}`);
+              return {
+                ...st.c, turn: { ...FRESH_TURN },
+                // Esquivar dura hasta el inicio de su siguiente turno.
+                conditions: st.c.conditions.filter((k) => k !== "Esquivando"),
+              };
+            });
+            const withNotes = (p: Partial<Battle>) => notes.length
+              ? { ...p, log: [...notes.map((text) => ({ id: uid(), round: p.round ?? s.round, text })), ...s.log].slice(0, 200) }
+              : p;
+            if (!s.started) { const combatants = fresh(s.combatants, 0); return withNotes({ started: true, turnIndex: 0, combatants }); }
             let idx = s.turnIndex;
             let round = s.round;
             for (let i = 0; i < n; i++) {
@@ -299,7 +321,8 @@ export const useBattle = create<BattleStore>()(
               if (idx >= n) { idx = 0; round += 1; }
               if (!isOut(s.combatants[idx])) break;
             }
-            return { turnIndex: idx, round, combatants: fresh(s.combatants, idx) };
+            const combatants = fresh(s.combatants, idx);
+            return withNotes({ turnIndex: idx, round, combatants });
           }),
 
         prevTurn: () =>
@@ -659,6 +682,38 @@ export const useBattle = create<BattleStore>()(
           get().addLog(`${c.name}: ${a.label}.`);
         },
 
+        rollDeathSave: (id) => {
+          const c = find(id);
+          if (!c) return;
+          const d20 = Math.floor(Math.random() * 20) + 1;
+          const r = deathSave(c, d20);
+          if (!r.text) return;
+          commit(update(id, () => r.c), `${c.name} ${r.text}`);
+        },
+        stabilize: (id) => {
+          const c = find(id);
+          if (!c || c.hp > 0 || c.death?.dead) return;
+          commit(update(id, (x) => ({ ...x, death: { s: 0, f: 0, stable: true } })), `${c.name} queda estable`);
+        },
+        resolveConcentration: (id, kept) => {
+          const c = find(id);
+          if (!c) return;
+          commit(update(id, (x) => ({ ...x, concDC: null, conditions: kept ? x.conditions : x.conditions.filter((k) => k !== "Concentración") })),
+            `${c.name} ${kept ? "mantiene" : "pierde"} la concentración`);
+        },
+        setRules: (id, patch) => commit(update(id, (c) => ({ ...c, ...patch }))),
+        setCondRounds: (id, cond, rounds) => commit(update(id, (c) => {
+          const r = { ...(c.condRounds ?? {}) };
+          if (rounds && rounds > 0) r[cond] = Math.min(100, Math.round(rounds)); else delete r[cond];
+          return { ...c, condRounds: r };
+        })),
+        rest: (kind, id) => {
+          const ids = id ? [id] : get().combatants.filter((c) => c.kind !== "enemy").map((c) => c.id);
+          if (!ids.length) return;
+          const who = id ? find(id)?.name : "El grupo";
+          commit((s) => ({ combatants: s.combatants.map((c) => ids.includes(c.id) ? restRule(c, kind) : c) }),
+            `${who} hace un descanso ${kind === "short" ? "corto" : "largo"}`);
+        },
         setSpeed: (id, feet) => set((s) => ({ combatants: s.combatants.map((c) => c.id === id ? { ...c, speed: Math.max(0, Math.min(300, Math.round(feet))) } : c) })),
         resetTurn: (id) => set((s) => ({ combatants: s.combatants.map((c) => c.id === id ? { ...c, turn: { ...FRESH_TURN } } : c) })),
         setMoved: (id, feet) => set((s) => ({ combatants: s.combatants.map((c) => c.id === id ? { ...c, turn: { ...turnOf(c), moved: Math.max(0, Math.round(feet)) } } : c) })),

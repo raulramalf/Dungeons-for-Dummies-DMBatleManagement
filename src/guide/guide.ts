@@ -54,6 +54,19 @@ export const GUIDE: GuideChapter[] = [
         tips: ["Si tiene más de una acción (Oleada de acción), vuelve a pulsar **Acción** para liberarla.", "**Reiniciar** le devuelve todo el turno."],
       },
       {
+        h: "Reglas de la batalla",
+        p: "La ficha aplica las reglas de 2024 por ti; tú siempre puedes corregirlo a mano.",
+        steps: [
+          "**Tipo de daño y crítico**: elige el tipo junto a la cantidad. Se aplican solas las **resistencias** (mitad), **vulnerabilidades** (doble) e **inmunidades** que pongas en **Defensas**.",
+          "**A 0 PV** un personaje cae inconsciente y aparece el recuadro de **salvaciones de muerte**: tira el d20 (10+ éxito, 1 = dos fallos, 20 = 1 PV) o **Estabilizar**. Cada golpe a 0 PV suma un fallo (dos si es crítico) y el daño que iguala sus PV máximos lo mata. Curarle lo levanta.",
+          "**Concentración**: si tiene la condición y recibe daño, aparece la salvación con su CD (10 o la mitad del daño). Tírala con su salvación de CON y pulsa **La mantiene** o **La pierde**.",
+          "**Duración de condiciones**: pon las rondas y se quitan solas al empezar su turno.",
+          "**Agotamiento** (−2 a las pruebas d20 y −5 pies por nivel) e **Inspiración heroica**.",
+          "**Espacios de conjuro**, **usos** (Furia, Aliento…) con su recuperación, recargas 5–6 que se tiran solas y **acciones legendarias**.",
+          "**Descanso corto** y **largo** en cada ficha; el largo devuelve PV, espacios y usos y quita un nivel de agotamiento.",
+        ],
+      },
+      {
         h: "Añadir combatientes",
         steps: [
           "En **Iniciativa**, rellena el formulario de abajo y pulsa **Añadir**. Con **Copias** creas varios iguales (Goblin 1, Goblin 2…).",

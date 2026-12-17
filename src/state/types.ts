@@ -30,6 +30,23 @@ export interface Combatant {
   speed?: number;
   /** Lo gastado en su turno actual. */
   turn?: import("./turn").TurnUse;
+  /** Salvaciones de muerte (solo a 0 PV). */
+  death?: import("./rules").DeathSaves;
+  /** CD de la salvación de concentración pendiente tras recibir daño. */
+  concDC?: number | null;
+  /** Bonificador de salvación de Constitución (para la concentración). */
+  conSave?: number;
+  resist?: string[]; vuln?: string[]; immune?: string[];
+  /** Rondas que le quedan a cada condición (sin entrada: indefinida). */
+  condRounds?: Record<string, number>;
+  /** Agotamiento 0–6 (2024: −2 a las pruebas d20 y −5 pies de velocidad por nivel). */
+  exhaustion?: number;
+  /** Espacios de conjuro por nivel (1–9) y cuántos ha gastado. */
+  slots?: number[]; slotsUsed?: number[];
+  /** Usos de rasgos y objetos (Furia, Aliento…). */
+  uses?: import("./rules").Use[];
+  legendary?: { max: number; used: number };
+  inspiration?: boolean;
 }
 
 export type ModuleId = "map" | "initiative" | "active" | "narration" | "log";
@@ -168,6 +185,8 @@ export interface EncounterCombatant {
   sheet?: import("./sheet").Section[];
   initMod?: number;
   speed?: number;
+  resist?: string[]; vuln?: string[]; immune?: string[];
+  slots?: number[]; uses?: import("./rules").Use[]; legendary?: { max: number; used: number }; conSave?: number;
 }
 export type EncounterMap = Omit<MapDef, "id"> & {
   /** Fichas: índice en `combatants` y posición (fracción 0–1). */

@@ -10,12 +10,16 @@ import { SheetDialog, SheetView } from "./SheetView";
 import { QuickDice } from "./RollTray";
 import { NumInput } from "./NumInput";
 import { TurnPanel } from "./TurnPanel";
+import { RulesAlerts, RulesPanel } from "./RulesPanel";
+import { DAMAGE_TYPES } from "../state/rules";
 
 export function ActiveCombatant() {
   const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait, spendTurn } = useBattle();
   const [amount, setAmount] = useState(5);
   const [look, setLook] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [dmgType, setDmgType] = useState("");
+  const [crit, setCrit] = useState(false);
   const selectedId = useUi((s) => s.selectedId);
   const active = combatants[turnIndex];
   const picked = selectedId ? combatants.find((x) => x.id === selectedId) : undefined;
@@ -48,6 +52,7 @@ export function ActiveCombatant() {
         </button>
       )}
       <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
+      <RulesAlerts c={c} />
       <TurnPanel c={c} isTurn={!other} />
       <SheetView sheet={c.sheet} who={c.name} onAttack={() => spendTurn(c.id, "action", "Atacar", true)} />
       <button className="btn-link" onClick={() => setSheetOpen(true)}><Icon n="edit" size={14} /> {c.sheet?.length ? "Editar ataques y rasgos" : "Añadir ataques y rasgos"}</button>
@@ -61,8 +66,15 @@ export function ActiveCombatant() {
           ))}
           <NumInput className="amount num" int inputMode="numeric" min={1} value={amount} onValue={setAmount} aria-label="Cantidad" />
         </div>
+        <div className="quick dmg-kind">
+          <select value={dmgType} onChange={(e) => setDmgType(e.target.value)} aria-label="Tipo de daño">
+            <option value="">Daño sin tipo</option>
+            {DAMAGE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <label className="chk"><input type="checkbox" checked={crit} onChange={(e) => setCrit(e.target.checked)} /> Crítico</label>
+        </div>
         <div className="quick">
-          <button className="btn btn-danger btn-lg" onClick={() => damage(c.id, amount)}>− Daño {amount}</button>
+          <button className="btn btn-danger btn-lg" onClick={() => { damage(c.id, amount, dmgType || undefined, crit); setCrit(false); }}>− Daño {amount}</button>
           <button className="btn btn-heal btn-lg" onClick={() => heal(c.id, amount)}>+ Curar {amount}</button>
           <button className="btn" onClick={() => setTempHp(c.id, amount)}>PV temp = {amount}</button>
         </div>
@@ -81,6 +93,7 @@ export function ActiveCombatant() {
           </button>
         ))}
       </div>
+      <RulesPanel c={c} />
     </div>
   );
 }

@@ -19,7 +19,11 @@ export const DEFAULT_SPEED = 30;
 export const turnOf = (c: Combatant): TurnUse => c.turn ?? FRESH_TURN;
 export const speedOf = (c: Combatant): number => c.speed ?? DEFAULT_SPEED;
 /** Movimiento total disponible este turno, en pies. */
-export const moveBudget = (c: Combatant): number => speedOf(c) * (turnOf(c).dash ? 2 : 1);
+export const moveBudget = (c: Combatant): number => {
+  const base = Math.max(0, speedOf(c) - 5 * (c.exhaustion ?? 0));
+  const stuck = c.conditions.some((k) => ["Agarrado", "Restringido", "Paralizado", "Petrificado", "Inconsciente"].includes(k));
+  return stuck ? 0 : base * (turnOf(c).dash ? 2 : 1);
+};
 export const moveLeft = (c: Combatant): number => Math.max(0, moveBudget(c) - turnOf(c).moved);
 
 /** Pies ↔ unidades del mapa (5 pies = 1,5 m). */
