@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { isConnected, login, logout, useWeb } from "../api/connection";
 import { DEFAULT_WEB, normalizeBaseUrl } from "../api/url";
@@ -76,27 +76,113 @@ function LoginView({ onEnter }: { onEnter: () => void }) {
     finally { setBusy(false); }
   };
 
+  const loginRef = useRef<HTMLFormElement>(null);
+  const goLogin = () => { loginRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); loginRef.current?.querySelector("input")?.focus({ preventScroll: true }); };
+
   return (
-    <div className="home-login">
-      <form className="home-card home-form" onSubmit={submit}>
-        <h2><Icon n="link" /> Entra con tu cuenta</h2>
-        <p className="hint">Usa el correo y la contraseña de <strong>Dungeons for Dummies</strong>. Tendrás tus carpetas con partidas, mapas, encuentros y escenas en cualquier dispositivo, y podrás importar tus personajes, enemigos y campañas.</p>
-        <label>Correo<input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-        <details className="home-url">
-          <summary>Dirección de la web</summary>
-          <input value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Dirección de la web" />
-        </details>
-        {msg && <p className={`msg ${msg.kind}`} role="alert">{msg.text}</p>}
-        <button className="btn btn-primary btn-lg" disabled={busy}>{busy ? "Entrando…" : "Iniciar sesión"}</button>
-        <p className="hint">La contraseña no se guarda: la app recibe un permiso de la web que caduca y que puedes cerrar con «Cerrar sesión».</p>
-      </form>
-      <div className="home-card home-offline">
-        <h2><Icon n="hand" /> Sin cuenta</h2>
-        <p className="hint">Todo funciona sin iniciar sesión, pero lo guardado se queda solo en este dispositivo.</p>
-        <button className="btn btn-lg" onClick={onEnter}>
-          <Icon n="swords" /> {hasBattle ? `Seguir con la batalla (${counts.c} ${counts.c === 1 ? "combatiente" : "combatientes"} · ${counts.m} ${counts.m === 1 ? "mapa" : "mapas"})` : "Empezar una batalla"}
-        </button>
+    <div className="landing">
+      <section className="lp-hero">
+        <div className="lp-hero-copy">
+          <span className="lp-eyebrow"><Icon n="d20" size={14} /> Para DMs de D&amp;D 5.5e (reglas de 2024)</span>
+          <h2>Tu mesa de juego, <span>en una sola pantalla</span></h2>
+          <p className="lp-lead">Lleva la iniciativa, el mapa con niebla de guerra, la vida de cada personaje y la narración desde tu tablet o portátil. Los jugadores lo ven en la tele o en sus móviles, en tiempo real.</p>
+          <div className="lp-cta">
+            <button className="btn btn-primary btn-lg" onClick={goLogin}><Icon n="link" /> Entrar con mi cuenta</button>
+            <button className="btn btn-lg" onClick={onEnter}><Icon n="swords" /> {hasBattle ? "Seguir con mi batalla" : "Probar sin cuenta"}</button>
+          </div>
+          <ul className="lp-proof">
+            <li><Icon n="check" size={14} /> Funciona sin conexión</li>
+            <li><Icon n="check" size={14} /> Tablet, portátil y móvil</li>
+            <li><Icon n="check" size={14} /> Tus personajes de Dungeons for Dummies</li>
+          </ul>
+        </div>
+        <HeroMock />
+      </section>
+
+      <section className="lp-section" aria-labelledby="lp-feat-h">
+        <h2 id="lp-feat-h" className="lp-h">Todo lo que pasa en un combate</h2>
+        <p className="lp-sub">Pensado para la mesa real: menos papeles, menos cuentas y más partida.</p>
+        <ul className="lp-features">
+          {FEATURES.map((f) => (
+            <li key={f.t} className="lp-feature">
+              <span className="lp-ico"><Icon n={f.i} size={22} /></span>
+              <h3>{f.t}</h3>
+              <p>{f.d}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="lp-section" aria-labelledby="lp-steps-h">
+        <h2 id="lp-steps-h" className="lp-h">Así se juega</h2>
+        <ol className="lp-steps">
+          <li><strong>Prepara</strong><p>Crea un mapa (o sube el tuyo), importa tus personajes y enemigos desde la web y guarda el encuentro en una carpeta de la campaña.</p></li>
+          <li><strong>Comparte</strong><p>Abre la pantalla de jugadores en la tele o pásales un enlace: cada uno mueve su ficha desde el móvil en su turno.</p></li>
+          <li><strong>Juega</strong><p>Tira dados, aplica daño, marca condiciones y narra escenas con imagen. Al terminar, los PG vuelven a la ficha de la web.</p></li>
+        </ol>
+      </section>
+
+      <section className="lp-section lp-access" aria-labelledby="lp-access-h">
+        <h2 id="lp-access-h" className="lp-h">Empieza ahora</h2>
+        <div className="home-login">
+          <form ref={loginRef} className="home-card home-form" onSubmit={submit}>
+            <h3><Icon n="link" /> Entra con tu cuenta</h3>
+            <p className="hint">El correo y la contraseña de <strong>Dungeons for Dummies</strong>. Tendrás tu biblioteca con carpetas de partidas, mapas, encuentros y escenas en cualquier dispositivo.</p>
+            <label>Correo<input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            <label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+            <details className="home-url">
+              <summary>Dirección de la web</summary>
+              <input value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Dirección de la web" />
+            </details>
+            {msg && <p className={`msg ${msg.kind}`} role="alert">{msg.text}</p>}
+            <button className="btn btn-primary btn-lg" disabled={busy}>{busy ? "Entrando…" : "Iniciar sesión"}</button>
+            <p className="hint">La contraseña no se guarda: la app recibe un permiso que caduca y que cierras con «Cerrar sesión».</p>
+          </form>
+          <div className="home-card home-offline">
+            <h3><Icon n="hand" /> Sin cuenta</h3>
+            <p className="hint">Todo funciona sin iniciar sesión, pero lo que guardes se queda solo en este dispositivo.</p>
+            <button className="btn btn-lg" onClick={onEnter}>
+              <Icon n="swords" /> {hasBattle ? `Seguir con la batalla (${counts.c} ${counts.c === 1 ? "combatiente" : "combatientes"} · ${counts.m} ${counts.m === 1 ? "mapa" : "mapas"})` : "Empezar una batalla"}
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+const FEATURES = [
+  { i: "swords", t: "Iniciativa y turnos", d: "Orden de turnos, acción, adicional, reacción y movimiento de cada combatiente, con el turno siempre a la vista." },
+  { i: "shield", t: "Vida y reglas", d: "Daño con resistencias, PG temporales, concentración, salvaciones de muerte, condiciones con duración y descansos." },
+  { i: "map", t: "Mapas en 2D y 3D", d: "Mazmorras, cuevas, bosques o tu propia imagen, con plantas, puertas, cofres, trampillas y cuadrícula en metros." },
+  { i: "cloud", t: "Niebla de guerra", d: "Revela a pincel o deja que la visión de los personajes la abra al moverse; los muros invisibles tapan lo que no deben ver." },
+  { i: "d20", t: "Dados con todo calculado", d: "Ataques con ventaja o desventaja por condiciones, críticos, daño aplicado al objetivo y áreas de conjuro sobre el mapa." },
+  { i: "film", t: "Narración y escenas", d: "Texto e imagen a pantalla completa con animaciones de entrada, escenas guardadas y una vista de lectura para ti." },
+  { i: "monitor", t: "Pantalla de jugadores", d: "En la tele o en sus móviles: ven lo que tú decides, mueven su ficha en su turno, miden y dibujan." },
+  { i: "skull", t: "Bestiario y campañas", d: "Importa personajes, enemigos y campañas de Dungeons for Dummies con sus ataques y rasgos." },
+  { i: "book", t: "Biblioteca en tu cuenta", d: "Carpetas por campaña con partidas, mapas, encuentros y escenas para abrirlas desde cualquier dispositivo." },
+];
+
+/** Una vista en miniatura de la app (dibujada con CSS) para la portada. */
+function HeroMock() {
+  return (
+    <div className="lp-mock" aria-hidden="true">
+      <div className="lp-mock-bar"><i /><i /><i /><span>Ronda 3 · Turno de Lyra</span></div>
+      <div className="lp-mock-body">
+        <div className="lp-mock-map">
+          <span className="lp-fog" />
+          <span className="lp-area" />
+          <span className="lp-tok pc" style={{ left: "22%", top: "58%" }}>T</span>
+          <span className="lp-tok pc on" style={{ left: "38%", top: "40%" }}>L</span>
+          <span className="lp-tok en" style={{ left: "62%", top: "30%" }}>O</span>
+          <span className="lp-tok en" style={{ left: "70%", top: "52%" }}>G</span>
+          <span className="lp-ruler"><b>9 m</b></span>
+        </div>
+        <ul className="lp-mock-init">
+          {[["Lyra", 80, "pc", true], ["Orco", 45, "en", false], ["Thordak", 100, "pc", false], ["Goblin", 20, "en", false]].map(([n, hp, k, on]) => (
+            <li key={String(n)} className={on ? "on" : ""}><span className={`dot ${k}`} /><span className="nm">{n}</span><span className="hp"><span style={{ width: `${hp}%` }} className={Number(hp) < 30 ? "low" : ""} /></span></li>
+          ))}
+        </ul>
       </div>
     </div>
   );
