@@ -23,7 +23,7 @@ export const GUIDE: GuideChapter[] = [
       },
       {
         h: "La pantalla de inicio",
-        p: "Al abrir la app sale el **inicio**: entra con tu cuenta de Dungeons for Dummies para tener tu **biblioteca** con carpetas, o pulsa **Probar sin cuenta** para jugar solo en este dispositivo. Todo lo explica el capítulo **Inicio, cuenta y biblioteca**.",
+        p: "Al abrir la app sale el **inicio**: la app se abre desde una campaña de la web con **Abrir en el Gestor de batalla**, y entonces ves tu **biblioteca** con carpetas. Todo lo explica el capítulo **Inicio, cuenta y biblioteca**.",
       },
       {
         h: "Cómo está organizada la pantalla",
