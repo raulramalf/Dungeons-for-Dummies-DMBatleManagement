@@ -268,3 +268,10 @@ dialog .table-wrap, dialog pre { overflow-x: auto; }
 .quick-dice .chip { flex: 1 1 0; min-width: 2.6rem; padding-inline: .2rem; }
 .toast { white-space: nowrap; }
 .add-form > label.chk { justify-content: flex-start; align-self: center; text-align: left; } .add-form > label.chk input { flex: 0 0 auto; }
+/* Pantalla de jugadores: el tablero queda centrado en el hueco libre */
+.app.players .players-map .board-wrap { display: flex; }
+.app.players .players-map .board { margin: auto; flex: 0 0 auto; }
+@media (max-width: 600px) {
+  .map3d-hud { left: .35rem; right: .35rem; max-width: none; justify-content: flex-start; scrollbar-width: none; }
+  .toast { bottom: calc(env(safe-area-inset-bottom) + 4.5rem); }
+}
