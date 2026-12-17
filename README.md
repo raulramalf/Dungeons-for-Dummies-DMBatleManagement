@@ -28,9 +28,13 @@ npm run build      # typecheck + build de producción
 
 ## Inicio y biblioteca
 
-Al abrir la app sale una pantalla de inicio. Con la cuenta de Dungeons for Dummies (la misma de la web) se entra a la **biblioteca**:
-carpetas (opcionalmente ligadas a una campaña) con partidas, mapas, encuentros y escenas guardados en la cuenta, que se abren desde
-cualquier dispositivo. Sin cuenta, todo sigue funcionando solo en el dispositivo. Se vuelve con **Archivo → Inicio y biblioteca**.
+**Acceso:** la app del DM solo se abre desde una campaña de la web. En la página de la campaña, su DM pulsa **«Abrir en el Gestor de batalla»**:
+la web crea un código de un solo uso (2 minutos) y abre la app con `#lanzar=<código>&campana=<id>`; la app lo canjea en `POST /api/v1/lanzar`
+por un token de 30 días y abre (o crea) la carpeta de esa campaña. Sin sesión, la app muestra solo la portada. La ventana de jugadores
+(`?view=players`) y los enlaces de invitación no necesitan sesión. La web necesita la migración `create_gestor_lanzamientos_table`.
+
+Con la sesión se entra a la **biblioteca**: carpetas (opcionalmente ligadas a una campaña) con partidas, mapas, encuentros y escenas guardados
+en la cuenta, que se abren desde cualquier dispositivo. Se vuelve con **Archivo → Inicio y biblioteca**.
 
 Cada elemento lleva una miniatura (el mapa o la primera escena con imagen); los guardados antes de que existieran la reciben solos al abrir la biblioteca. Para las miniaturas la web necesita también la migración `add_miniatura_to_biblioteca_elementos`.
 

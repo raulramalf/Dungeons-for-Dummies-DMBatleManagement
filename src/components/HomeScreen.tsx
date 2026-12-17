@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
-import { isConnected, login, logout, useWeb } from "../api/connection";
-import { DEFAULT_WEB, normalizeBaseUrl } from "../api/url";
+import { isConnected, logout, useWeb } from "../api/connection";
+import { campaignsUrl, useLaunch } from "../api/launch";
 import {
   createFolder, deleteFolder, deleteItem, fetchLibrary, fmtBytes, ITEM_KINDS, KIND_LABEL, openItem, saveItem, updateFolder, updateItem,
   type ItemKind, type LibItem, type Library,
 } from "../api/library";
 import { nothingToSave, packItem, unpackItem } from "../state/libraryIO";
-import { useShallow } from "zustand/react/shallow";
 import { useBattle } from "../state/store";
 import { imageSize, saveImage } from "../state/images";
 import { thumbFromFile } from "../state/thumbnail";
@@ -30,7 +29,8 @@ export function HomeScreen({ onEnter }: { onEnter: () => void }) {
   const web = useWeb();
   const connected = isConnected(web);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onEnter(); };
+    // Sin sesión la app está cerrada: solo se entra desde una campaña de la web.
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && isConnected(useWeb.getState())) onEnter(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onEnter]);
@@ -46,14 +46,14 @@ export function HomeScreen({ onEnter }: { onEnter: () => void }) {
           <div className="home-head-actions">
             {connected && <span className="home-user"><Icon n="ally" size={16} /> {web.usuario}</span>}
             {connected && <button className="btn" onClick={() => void logout()}>Cerrar sesión</button>}
-            <button className="btn btn-primary" onClick={onEnter}><Icon n="prev" /> Volver a la batalla</button>
+            {connected && <button className="btn btn-primary" onClick={onEnter}><Icon n="prev" /> Volver a la batalla</button>}
           </div>
         </header>
-        {connected ? <LibraryView onEnter={onEnter} /> : <LoginView onEnter={onEnter} />}
-        <label className="home-skip">
+        {connected ? <LibraryView onEnter={onEnter} /> : <LoginView />}
+        {connected && <label className="home-skip">
           <input type="checkbox" defaultChecked={!homeOnStart()} onChange={(e) => localStorage.setItem(SKIP_KEY, e.target.checked ? "1" : "0")} />
           No mostrar esta pantalla al abrir la app (se abre desde <strong>Archivo → Inicio y biblioteca</strong>)
-        </label>
+        </label>}
       </div>
     </div>
   );
@@ -61,28 +61,10 @@ export function HomeScreen({ onEnter }: { onEnter: () => void }) {
 
 // ------------------------------------------------------------------ entrar
 
-function LoginView({ onEnter }: { onEnter: () => void }) {
-  const web = useWeb();
-  const [url, setUrl] = useState(web.baseUrl || DEFAULT_WEB);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<Msg>(null);
-  const counts = useBattle(useShallow((s) => ({ c: s.combatants.length, m: s.maps.length })));
-  const hasBattle = counts.c > 0 || counts.m > 0;
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const base = normalizeBaseUrl(url);
-    if (!base) { setMsg({ kind: "error", text: "La dirección de la web no es válida (usa https://)." }); return; }
-    setBusy(true); setMsg(null);
-    try { await login(base, email.trim(), password); setPassword(""); }
-    catch (err) { setMsg({ kind: "error", text: errText(err) }); }
-    finally { setBusy(false); }
-  };
-
-  const loginRef = useRef<HTMLFormElement>(null);
-  const goLogin = () => { loginRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); loginRef.current?.querySelector("input")?.focus({ preventScroll: true }); };
+function LoginView() {
+  const launch = useLaunch();
+  const accessRef = useRef<HTMLElement>(null);
+  const goAccess = () => accessRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
 
   return (
     <div className="landing">
@@ -92,8 +74,8 @@ function LoginView({ onEnter }: { onEnter: () => void }) {
           <h2>Tu mesa de juego, <span>en una sola pantalla</span></h2>
           <p className="lp-lead">Lleva la iniciativa, el mapa con niebla de guerra, la vida de cada personaje y la narración desde tu tablet o portátil. Los jugadores lo ven en la tele o en sus móviles, en tiempo real.</p>
           <div className="lp-cta">
-            <button className="btn btn-primary btn-lg" onClick={goLogin}><Icon n="link" /> Entrar con mi cuenta</button>
-            <button className="btn btn-lg" onClick={onEnter}><Icon n="swords" /> {hasBattle ? "Seguir con mi batalla" : "Probar sin cuenta"}</button>
+            <a className="btn btn-primary btn-lg" href={campaignsUrl()}><Icon n="link" /> Ir a mis campañas</a>
+            <button className="btn btn-lg" onClick={goAccess}><Icon n="book" /> Cómo se entra</button>
           </div>
           <ul className="lp-proof">
             <li><Icon n="check" size={14} /> Funciona sin conexión</li>
@@ -127,28 +109,32 @@ function LoginView({ onEnter }: { onEnter: () => void }) {
         </ol>
       </section>
 
-      <section className="lp-section lp-access" aria-labelledby="lp-access-h">
-        <h2 id="lp-access-h" className="lp-h">Empieza ahora</h2>
+      <section ref={accessRef} className="lp-section lp-access" aria-labelledby="lp-access-h">
+        <h2 id="lp-access-h" className="lp-h">Se entra desde tu campaña</h2>
         <div className="home-login">
-          <form ref={loginRef} className="home-card home-form" onSubmit={submit}>
-            <h3><Icon n="link" /> Entra con tu cuenta</h3>
-            <p className="hint">El correo y la contraseña de <strong>Dungeons for Dummies</strong>. Tendrás tu biblioteca con carpetas de partidas, mapas, encuentros y escenas en cualquier dispositivo.</p>
-            <label>Correo<input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-            <label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-            <details className="home-url">
-              <summary>Dirección de la web</summary>
-              <input value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Dirección de la web" />
-            </details>
-            {msg && <p className={`msg ${msg.kind}`} role="alert">{msg.text}</p>}
-            <button className="btn btn-primary btn-lg" disabled={busy}>{busy ? "Entrando…" : "Iniciar sesión"}</button>
-            <p className="hint">La contraseña no se guarda: la app recibe un permiso que caduca y que cierras con «Cerrar sesión».</p>
-          </form>
+          <div className="home-card home-form">
+            {launch.status === "busy" ? (
+              <>
+                <h3><Icon n="link" /> Abriendo tu campaña…</h3>
+                <p className="hint">Comprobando el acceso con Dungeons for Dummies.</p>
+              </>
+            ) : (
+              <>
+                <h3><Icon n="link" /> Abre la app desde Dungeons for Dummies</h3>
+                {launch.error && <p className="msg error" role="alert">{launch.error}</p>}
+                <ol className="lp-launch-steps">
+                  <li>Entra en la web con tu cuenta y abre <strong>Campañas</strong>.</li>
+                  <li>Entra en una campaña <strong>de la que seas DM</strong> (o créala).</li>
+                  <li>Pulsa <strong>«Abrir en el Gestor de batalla»</strong>, arriba a la derecha.</li>
+                </ol>
+                <p className="hint">La app se abre con tu sesión iniciada y con la carpeta de esa campaña en tu biblioteca. El acceso es de un solo uso y dura dos minutos; la sesión de la app dura 30 días.</p>
+                <a className="btn btn-primary btn-lg" href={campaignsUrl()}><Icon n="link" /> Ir a mis campañas</a>
+              </>
+            )}
+          </div>
           <div className="home-card home-offline">
-            <h3><Icon n="hand" /> Sin cuenta</h3>
-            <p className="hint">Todo funciona sin iniciar sesión, pero lo que guardes se queda solo en este dispositivo.</p>
-            <button className="btn btn-lg" onClick={onEnter}>
-              <Icon n="swords" /> {hasBattle ? `Seguir con la batalla (${counts.c} ${counts.c === 1 ? "combatiente" : "combatientes"} · ${counts.m} ${counts.m === 1 ? "mapa" : "mapas"})` : "Empezar una batalla"}
-            </button>
+            <h3><Icon n="monitor" /> ¿Eres jugador?</h3>
+            <p className="hint">No necesitas entrar aquí: tu DM te pasa un enlace o un código QR desde la partida, y con él ves el mapa y mueves tu ficha.</p>
           </div>
         </div>
       </section>
@@ -229,6 +215,22 @@ function LibraryView({ onEnter }: { onEnter: () => void }) {
     try { setLib(await fetchLibrary()); setLoadErr(null); } catch (e) { setLoadErr(errText(e)); }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+
+  // Abierta desde una campaña: se abre su carpeta, y si aún no tiene, se crea con su nombre.
+  const launched = useLaunch((s) => s.campaign);
+  useEffect(() => {
+    if (!lib || !launched) return;
+    useLaunch.getState().clearCampaign();
+    const found = lib.carpetas.find((c) => c.campanaId === launched.id);
+    if (found) { setSel(found.id); return; }
+    void (async () => {
+      try {
+        const c = await createFolder(launched.nombre.slice(0, 80) || "Campaña", launched.id);
+        await reload(); setSel(c.id);
+        setMsg({ kind: "ok", text: `Carpeta «${c.nombre}» creada para tu campaña. Guarda aquí sus mapas, encuentros y escenas.` });
+      } catch (e) { setMsg({ kind: "error", text: errText(e) }); }
+    })();
+  }, [lib, launched, reload]);
 
   // Los elementos guardados sin miniatura (de antes de que existieran) la reciben aquí, de uno en uno y una sola vez.
   useEffect(() => {

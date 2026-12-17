@@ -558,3 +558,7 @@ dialog .table-wrap, dialog pre { overflow-x: auto; }
 .home-thumb:hover img { transform: scale(1.04); }
 .home-thumb:disabled { cursor: wait; }
 @media (prefers-reduced-motion: reduce) { .home-thumb img { transition: none; } }
+
+/* Acceso solo desde la campaña de la web */
+.lp-launch-steps { margin: .2rem 0 .4rem; padding-left: 1.3rem; display: grid; gap: .35rem; color: var(--t-principal); line-height: 1.45; }
+.lp-access a.btn { justify-content: center; text-decoration: none; }

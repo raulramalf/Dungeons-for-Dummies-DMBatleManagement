@@ -26,6 +26,8 @@ import { QuickBar } from "./components/QuickBar";
 import { useShortcuts } from "./components/Shortcuts";
 import { GuideDialog } from "./components/GuideDialog";
 import { HomeScreen, homeOnStart } from "./components/HomeScreen";
+import { isConnected, useWeb } from "./api/connection";
+import { launchFromHash, readLaunchHash } from "./api/launch";
 import { UserChip } from "./components/UserChip";
 import { MapsDialog } from "./components/MapsDialog";
 import { CommandPalette } from "./components/CommandPalette";
@@ -72,16 +74,24 @@ export function App() {
   const [showEnc, setShowEnc] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showMaps, setShowMaps] = useState(false);
-  const [showHome, setShowHome] = useState(homeOnStart);
+  const [showHome, setShowHome] = useState(() => homeOnStart() || !!readLaunchHash(location.hash));
+  // Solo se entra desde una campaña de la web: sin sesión, la app queda cerrada tras la pantalla de inicio.
+  const locked = !useWeb((s) => isConnected(s));
+  useEffect(() => {
+    const go = () => { if (readLaunchHash(location.hash)) { setShowHome(true); void launchFromHash(); } };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, []);
   const [guideAt, setGuideAt] = useState<string | undefined>();
   const openGuide = (chapter?: string) => { setGuideAt(chapter); setShowHelp(true); };
   // Primera vez en este navegador y sin nada creado: se abre la guía una sola vez.
   useEffect(() => {
-    if (showHome || localStorage.getItem("dfd-guide-seen")) return;
+    if (showHome || locked || localStorage.getItem("dfd-guide-seen")) return;
     localStorage.setItem("dfd-guide-seen", "1");
     const b = useBattle.getState();
     if (b.combatants.length === 0 && b.maps.length === 0) openGuide("start");
-  }, [showHome]);
+  }, [showHome, locked]);
   const [showPalette, setShowPalette] = useState(false);
   useShortcuts({ enabled: !presentingNow, help: () => openGuide("keys"), palette: () => setShowPalette((v) => !v) });
   // Altura real de la barra superior (con el menú puede ocupar 2-3 filas): el panel lateral la descuenta para no desbordar.
@@ -167,7 +177,7 @@ export function App() {
       {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}><Icon n="close" /> Salir de la presentación</button>}
       {mapOnlyNow && <button className="btn map-only-exit" onClick={() => setMapOnly(false)}><Icon n="close" /> Salir de «Solo mapa»</button>}
       {!presentingNow && <RollTray />}
-      {showHome && <HomeScreen onEnter={() => setShowHome(false)} />}
+      {(showHome || locked) && <HomeScreen onEnter={() => setShowHome(false)} />}
       <PwaToasts />
     </div>
   );

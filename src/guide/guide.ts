@@ -43,15 +43,16 @@ export const GUIDE: GuideChapter[] = [
   },
   {
     id: "library", title: "Inicio, cuenta y biblioteca", icon: "home",
-    intro: "Con tu cuenta de Dungeons for Dummies guardas partidas, mapas, encuentros y escenas en carpetas que tienes en cualquier dispositivo. Sin cuenta, la app funciona igual, pero todo se queda en este navegador.",
+    intro: "Con tu cuenta de Dungeons for Dummies guardas partidas, mapas, encuentros y escenas en carpetas que tienes en cualquier dispositivo. La app solo se abre desde una campaña de la web, de la que seas DM.",
     sections: [
       {
-        h: "Entrar con tu cuenta",
+        h: "Entrar desde tu campaña",
         steps: [
-          "Abre la app: sale la portada. Pulsa **Entrar con mi cuenta** (o baja hasta **Empieza ahora**).",
-          "Escribe el **correo** y la **contraseña** de la web de Dungeons for Dummies y pulsa **Iniciar sesión**.",
-          "Si usas otra web (una copia de pruebas, por ejemplo), cámbiala en **Dirección de la web** antes de entrar.",
-          "Ya dentro ves tu **biblioteca**. Tu nombre sale arriba a la derecha y en la barra de la batalla.",
+          "En la web de Dungeons for Dummies, entra con tu cuenta y abre **Campañas**.",
+          "Entra en una campaña **de la que seas DM** (o créala).",
+          "Pulsa **Abrir en el Gestor de batalla**, arriba a la derecha. La app se abre en otra pestaña con tu sesión iniciada.",
+          "Ves tu **biblioteca** con la carpeta de esa campaña abierta. Si aún no tenía, se crea con su nombre. Tu nombre sale arriba a la derecha y en la barra de la batalla.",
+          "Es la única forma de entrar: sin sesión, la app solo muestra la portada. El acceso del botón vale una vez y dos minutos; la sesión de la app dura 30 días en ese dispositivo.",
         ],
         tips: [
           "La contraseña no se guarda: la app recibe un permiso que caduca. **Cerrar sesión** lo anula en este dispositivo.",
@@ -109,8 +110,8 @@ export const GUIDE: GuideChapter[] = [
         ],
       },
       {
-        h: "Sin cuenta",
-        p: "**Probar sin cuenta** (o **Seguir con mi batalla**) entra directo. Todo funciona, pero lo guardado vive solo en este navegador: para llevarlo a otro dispositivo usa **Archivo → Exportar / importar…**, o entra con tu cuenta y súbelo a la biblioteca.",
+        h: "Jugadores y sesión caducada",
+        p: "Los jugadores no entran por aquí: usan el enlace o el QR que les pasas desde **Jugadores**, y la ventana para la tele tampoco pide sesión. Si tu sesión caduca o la cierras, vuelve a pulsar **Abrir en el Gestor de batalla** en tu campaña; la batalla de este navegador sigue guardada.",
       },
       {
         h: "Si la biblioteca da un error",

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api/client";
-import { diagnose, type ProbeRow, fetchBestiary, fetchCampaign, fetchCharacters, fetchCampaigns, isConnected, login, logout, createSession, appendChronicle, pushHp, useWeb } from "../api/connection";
+import { diagnose, type ProbeRow, fetchBestiary, fetchCampaign, fetchCharacters, fetchCampaigns, isConnected, logout, createSession, appendChronicle, pushHp, useWeb } from "../api/connection";
 import { duplicateCharacters, hpPayload, linkedPcs } from "../api/hpSync";
-import { normalizeBaseUrl, resolveImageUrl } from "../api/url";
+import { resolveImageUrl } from "../api/url";
+import { campaignsUrl } from "../api/launch";
 import { buildChronicle } from "../api/chronicle";
 import { characterItem, enemyItem, planCombatants, type ImportItem, type InitiativeMode } from "../api/importPlan";
 import { copyPortraitsReport, explainFails } from "../api/portraits";
@@ -61,7 +62,7 @@ export function WebDialog({ onClose }: { onClose: () => void }) {
           ))}
         </div>
 
-        {tab === "connection" && <ConnectionTab onConnected={() => setTab("import")} />}
+        {tab === "connection" && <ConnectionTab />}
         {tab === "import" && connected && <ImportTab campaigns={campaigns} campaignsError={campaignsError} onReload={loadCampaigns} />}
         {tab === "chronicle" && connected && <ChronicleTab campaigns={campaigns} />}
       </div>
@@ -71,28 +72,13 @@ export function WebDialog({ onClose }: { onClose: () => void }) {
 
 // ------------------------------------------------------------------ Conexión
 
-function ConnectionTab({ onConnected }: { onConnected: () => void }) {
+function ConnectionTab() {
   const web = useWeb();
   const connected = isConnected(web);
-  const [url, setUrl] = useState(web.baseUrl);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const [probe, setProbe] = useState<ProbeRow[] | null>(null);
   const [probing, setProbing] = useState(false);
-
-  const doLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const base = normalizeBaseUrl(url);
-    if (!base) { setMsg({ kind: "error", text: "La dirección no es válida. Usa https:// (http solo en localhost)." }); return; }
-    setBusy(true); setMsg(null);
-    try {
-      await login(base, email.trim(), password);
-      setPassword("");
-      onConnected();
-    } catch (err) { setMsg({ kind: "error", text: errText(err) }); } finally { setBusy(false); }
-  };
 
   if (connected) {
     return (
@@ -119,22 +105,11 @@ function ConnectionTab({ onConnected }: { onConnected: () => void }) {
   }
 
   return (
-    <form className="web-form" onSubmit={doLogin}>
-      <p className="hint">Conecta con tu cuenta de la web para importar tu bestiario y tus campañas, y devolver la crónica de los combates.</p>
-      <label>Dirección de la web
-        <input className="full" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://mi-web.com"
-          value={url} onChange={(e) => setUrl(e.target.value)} required />
-      </label>
-      <label>Correo
-        <input className="full" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      </label>
-      <label>Contraseña
-        <input className="full" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-      </label>
-      <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? "Conectando…" : "Conectar"}</button>
-      <p className="hint">La contraseña solo se envía a tu web para obtener un acceso; no se guarda.</p>
+    <section className="web-form">
+      <p className="hint">La app se abre con tu sesión desde una campaña de Dungeons for Dummies: entra en la web, abre una campaña de la que seas DM y pulsa <strong>«Abrir en el Gestor de batalla»</strong>.</p>
+      <a className="btn btn-primary" href={campaignsUrl()}>Ir a mis campañas</a>
       <Message msg={msg} />
-    </form>
+    </section>
   );
 }
 
