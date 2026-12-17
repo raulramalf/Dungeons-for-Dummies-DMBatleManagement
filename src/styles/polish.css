@@ -81,7 +81,8 @@ kbd { background: rgba(255, 255, 255, .07); border: 1px solid var(--linea); bord
 @keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  /* Las escenas de narración quedan fuera: su animación la elige el DM a propósito (incluida «Sin animación»). */
+  :not(.players-narration, .players-narration *), :not(.players-narration *)::before, :not(.players-narration *)::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
 /* --- Diálogos: misma cabecera en todos y márgenes interiores coherentes --- */
@@ -361,7 +362,7 @@ dialog .dialog-head { margin-bottom: .25rem; }
 @keyframes scene-reveal { from { opacity: 0; transform: scale(1.07); filter: blur(10px) brightness(1.4); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes scene-line { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .players-narration, .players-narration .pn-card, .players-narration .scene-art img, .players-narration h1, .players-narration p, .narr-read .scene-art img, .players-caption { animation: none; }
+  .narr-read .scene-art img, .players-caption { animation: none; }
 }
 .scene-art.scene-wait { min-height: 9rem; min-width: min(28rem, 80vw); display: grid; place-content: center; gap: .6rem; text-align: center; border-radius: 4px; background: rgba(255, 255, 255, .05); box-shadow: 0 0 0 1px rgba(255, 255, 255, .1); color: #d8cfc0; font-size: 1rem; }
 .scene-art.scene-wait:not(.failed) span { animation: scene-pulse 1.4s ease-in-out infinite; }
