@@ -26,6 +26,7 @@ import { QuickBar } from "./components/QuickBar";
 import { useShortcuts } from "./components/Shortcuts";
 import { GuideDialog } from "./components/GuideDialog";
 import { HomeScreen, homeOnStart } from "./components/HomeScreen";
+import { UserChip } from "./components/UserChip";
 import { MapsDialog } from "./components/MapsDialog";
 import { CommandPalette } from "./components/CommandPalette";
 
@@ -127,6 +128,7 @@ export function App() {
           <button className="btn find-btn" onClick={() => setShowPalette(true)} title="Buscar cualquier acción (Ctrl+K)"><Icon n="target" size={16} /> Buscar <kbd>Ctrl K</kbd></button>
           <button className="btn-icon" onClick={() => openGuide()} title="Guía del DM (?)" aria-label="Guía del DM">?</button>
           <PlayersControl />
+          <UserChip onOpen={() => setShowHome(true)} />
         </div>
         <MenuBar a={menuActions} />
       </header>}

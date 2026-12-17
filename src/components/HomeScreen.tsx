@@ -9,6 +9,7 @@ import {
 import { nothingToSave, packItem, unpackItem } from "../state/libraryIO";
 import { useShallow } from "zustand/react/shallow";
 import { useBattle } from "../state/store";
+import { imageSize, saveImage } from "../state/images";
 import { Icon } from "./Icon";
 
 const errText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : "Ocurrió un error inesperado.");
@@ -41,7 +42,7 @@ export function HomeScreen({ onEnter }: { onEnter: () => void }) {
           <div className="home-head-actions">
             {connected && <span className="home-user"><Icon n="ally" size={16} /> {web.usuario}</span>}
             {connected && <button className="btn" onClick={() => void logout()}>Cerrar sesión</button>}
-            <button className="btn btn-primary" onClick={onEnter}>Ir a la batalla <Icon n="next" /></button>
+            <button className="btn btn-primary" onClick={onEnter}><Icon n="prev" /> Volver a la batalla</button>
           </div>
         </header>
         {connected ? <LibraryView onEnter={onEnter} /> : <LoginView onEnter={onEnter} />}
@@ -200,6 +201,24 @@ function LibraryView({ onEnter }: { onEnter: () => void }) {
   const [newFolder, setNewFolder] = useState<{ nombre: string; campana: string } | null>(null);
   const [saving, setSaving] = useState<{ tipo: ItemKind; nombre: string; mapId: string | null } | null>(null);
   const maps = useBattle((s) => s.maps);
+  const fileRef = useRef<HTMLInputElement>(null);
+  /** Sube una imagen como mapa nuevo: se crea en la app y se guarda en la carpeta abierta. */
+  const onMapFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    void run("upload", async () => {
+      const { width, height } = await imageSize(file).catch(() => { throw new Error("No se pudo leer la imagen."); });
+      const key = await saveImage(file);
+      const cols = 24;
+      const name = file.name.replace(/\.[^.]+$/, "").slice(0, 80) || "Mapa";
+      const id = useBattle.getState().addMap({ name, imageKey: key, cols, rows: Math.round((cols * height) / width) });
+      const { datos, resumen } = await packItem("mapa", id);
+      if (lib && datos.length > lib.maxDatos) throw new Error(`La imagen pesa demasiado (${fmtBytes(datos.length)}; máximo ${fmtBytes(lib.maxDatos)}). El mapa se ha creado en la app, pero no se ha subido: usa una imagen más ligera (JPG o WebP).`);
+      await saveItem({ tipo: "mapa", nombre: name, resumen, carpetaId: folderId, datos });
+      return `Mapa «${name}» subido a ${folder ? `«${folder.nombre}»` : "«Sin carpeta»"} y abierto en la app. Ajusta su cuadrícula en Mapa → Ajustar la cuadrícula.`;
+    });
+  };
   const activeMapId = useBattle((s) => s.activeMapId);
 
   const reload = useCallback(async () => {
@@ -322,6 +341,9 @@ function LibraryView({ onEnter }: { onEnter: () => void }) {
       </nav>
 
       <section className="home-main">
+        {sel !== "all" && (
+          <button className="btn home-back" onClick={() => setSel("all")}><Icon n="prev" /> Todas las carpetas</button>
+        )}
         <div className="home-main-head">
           <h2>{sel === "all" ? "Todo" : sel === "none" ? "Sin carpeta" : folder?.nombre}{folder?.campana && <span className="chip">{folder.campana}</span>}</h2>
           {folder && (
@@ -338,9 +360,13 @@ function LibraryView({ onEnter }: { onEnter: () => void }) {
 
         <div className="home-save" role="group" aria-label="Guardar en esta carpeta">
           <span>Guardar aquí:</span>
+          <button className="btn btn-primary" onClick={() => fileRef.current?.click()} disabled={!!busy}>
+            <Icon n="image" /> {busy === "upload" ? "Subiendo…" : "Subir imagen de mapa"}
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={onMapFile} />
           {ITEM_KINDS.map((t) => (
             <button key={t} className="btn" onClick={() => startSave(t)} disabled={!!busy}>
-              <Icon n={KIND_ICON[t]} /> {t === "partida" ? "Partida actual" : t === "mapa" ? "Un mapa" : `Mis ${t}`}
+              <Icon n={KIND_ICON[t]} /> {t === "partida" ? "Partida actual" : t === "mapa" ? "Un mapa de la app" : `Mis ${t}`}
             </button>
           ))}
         </div>

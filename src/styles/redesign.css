@@ -545,3 +545,11 @@ dialog .table-wrap, dialog pre { overflow-x: auto; }
   .lp-mock-init { grid-template-columns: 1fr 1fr; border-left: 0; border-top: 1px solid var(--linea); }
 }
 @media (prefers-reduced-motion: reduce) { .lp-area { animation: none; } .lp-feature { transition: none; } }
+
+/* Usuario en la barra superior y «volver» en la biblioteca */
+.user-chip { gap: .45rem; padding-inline: .35rem .7rem; max-width: 14rem; }
+.user-chip .user-avatar { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--c-superficie-3); color: var(--t-secundario); font-weight: 700; font-size: .85rem; }
+.user-chip.on .user-avatar { background: var(--c-oro); color: #06201b; }
+.user-chip .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-back { justify-self: start; }
+@media (max-width: 720px) { .user-chip .user-name { display: none; } .user-chip { padding-inline: .35rem; } }
