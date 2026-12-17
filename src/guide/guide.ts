@@ -278,6 +278,7 @@ export const GUIDE: GuideChapter[] = [
         steps: [
           "Pestaña **Narración**: escribe un título y el texto. Puedes **Añadir imagen** (un lugar, un monstruo, una carta…).",
           "Pon a los jugadores en **Narración** (botón **Jugadores**) y la escena aparecerá en su pantalla con una animación.",
+          "En **Animación al mostrarla** eliges cómo aparece: Elevar, Fundido lento, Acercamiento, Desde un lado, Telón, Pergamino, Destello o Sin animación. **Probar** te la enseña solo a ti; cada escena guardada recuerda la suya.",
           "Guarda las escenas que prepares en **Escenas** para mostrarlas con un toque durante la sesión.",
         ],
       },

@@ -351,3 +351,61 @@ dialog .table-wrap, dialog pre { overflow-x: auto; }
 /* Foto enseñada desde su dirección web (sin copia): sin recortar a cuadrado, se encuadra hacia arriba
    como los retratos copiados, para que en las imágenes verticales salga la cara y no el cuerpo. */
 .portrait-img.portrait-remote { object-position: 50% 20%; }
+
+/* ===== Animaciones de entrada de la escena (elegibles por el DM) =====
+   «rise» es la de siempre (polish.css). Las demás la sustituyen en la tarjeta y en sus partes. */
+.scene-anim { display: grid; grid-template-columns: 1fr auto; gap: .35rem .5rem; align-items: end; margin-top: .6rem; }
+.scene-anim label { display: grid; gap: .25rem; }
+.scene-anim .hint { grid-column: 1 / -1; }
+.scene-preview { cursor: pointer; z-index: 120; }
+
+.players-narration[data-anim="fade"] { animation: scene-veil 1.6s ease-out both; }
+.players-narration[data-anim="fade"] .pn-card { animation: scene-fade 2s ease-out both; }
+.players-narration[data-anim="fade"] .scene-art img,
+.players-narration[data-anim="fade"] h1,
+.players-narration[data-anim="fade"] p { animation: scene-fade 2s ease-out .4s both; }
+
+.players-narration[data-anim="zoom"] .pn-card { animation: scene-zoom 1.1s cubic-bezier(.16, .9, .3, 1) both; }
+.players-narration[data-anim="zoom"] .scene-art img { animation: scene-reveal 1.3s ease-out .15s both; }
+.players-narration[data-anim="zoom"] h1, .players-narration[data-anim="zoom"] p { animation: scene-fade .9s ease-out .7s both; }
+
+.players-narration[data-anim="slide"] .pn-card { animation: scene-slide .9s cubic-bezier(.2, .85, .25, 1) both; }
+.players-narration[data-anim="slide"] .scene-art img { animation: scene-fade .8s ease-out .3s both; }
+.players-narration[data-anim="slide"] h1 { animation: scene-slide-line .7s ease-out .45s both; }
+.players-narration[data-anim="slide"] p { animation: scene-slide-line .8s ease-out .65s both; }
+
+.players-narration[data-anim="curtain"] .pn-card { animation: scene-curtain 1.2s cubic-bezier(.65, 0, .35, 1) both; }
+.players-narration[data-anim="curtain"] .scene-art img,
+.players-narration[data-anim="curtain"] h1,
+.players-narration[data-anim="curtain"] p { animation: scene-fade .8s ease-out .9s both; }
+
+.players-narration[data-anim="scroll"] .pn-card { animation: scene-scroll 1.4s cubic-bezier(.4, 0, .2, 1) both; }
+.players-narration[data-anim="scroll"] .scene-art img,
+.players-narration[data-anim="scroll"] h1,
+.players-narration[data-anim="scroll"] p { animation: scene-fade .7s ease-out 1s both; }
+
+.players-narration[data-anim="flash"] { animation: scene-flash .9s ease-out both; }
+.players-narration[data-anim="flash"] .pn-card { animation: scene-pop .5s cubic-bezier(.2, 1.4, .4, 1) .15s both; }
+.players-narration[data-anim="flash"] .scene-art img,
+.players-narration[data-anim="flash"] h1,
+.players-narration[data-anim="flash"] p { animation: none; }
+
+.players-narration[data-anim="none"],
+.players-narration[data-anim="none"] .pn-card,
+.players-narration[data-anim="none"] .scene-art img,
+.players-narration[data-anim="none"] h1,
+.players-narration[data-anim="none"] p { animation: none; }
+
+@keyframes scene-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scene-zoom { from { opacity: 0; transform: scale(.55); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes scene-slide { from { opacity: 0; transform: translateX(-18vw); } to { opacity: 1; transform: none; } }
+@keyframes scene-slide-line { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes scene-curtain { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes scene-scroll { from { clip-path: inset(0 0 100% 0); transform: translateY(-12px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes scene-flash { 0% { background-color: rgba(255, 248, 225, .95); } 100% { background-color: rgba(3, 7, 7, .66); } }
+@keyframes scene-pop { from { opacity: 0; transform: scale(1.12); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .players-narration[data-anim], .players-narration[data-anim] .pn-card, .players-narration[data-anim] .scene-art img,
+  .players-narration[data-anim] h1, .players-narration[data-anim] p { animation: none !important; }
+}

@@ -1,4 +1,5 @@
 import { CONDITIONS } from "./types";
+import { animProp } from "./sceneAnim";
 import { cleanLook } from "./look";
 import { imageUrlProp, initModProp, sheetProp, speedProp } from "./sheet";
 import { rulesProp } from "./rules";
@@ -270,7 +271,7 @@ function parseScenes(raw: unknown, imageKeys: Set<string>): Scene[] {
     const title = str(r.title, 200), text = str(r.text, 5000);
     const imageKey = typeof r.imageKey === "string" && imageKeys.has(r.imageKey) ? r.imageKey : null;
     if (!title.trim() && !text.trim() && !imageKey) continue; // una escena vacía no sirve para nada
-    out.push({ id: fresh(), name: str(r.name, 80).trim() || title.trim().slice(0, 80) || "Escena", title, text, ...(imageKey ? { imageKey } : {}) });
+    out.push({ id: fresh(), name: str(r.name, 80).trim() || title.trim().slice(0, 80) || "Escena", title, text, ...(imageKey ? { imageKey } : {}), ...animProp(r.anim) });
   }
   return out;
 }
@@ -347,7 +348,7 @@ function parseBattle(raw: unknown, mapIds: Set<string>, imageKeys: Set<string>):
     round: int(raw.round, 1, 9999, 1),
     started: bool(raw.started, false),
     log, tokens, templates,
-    narration: { title: str(n.title, 200), text: str(n.text, 5000), ...(typeof n.imageKey === "string" && imageKeys.has(n.imageKey) ? { imageKey: n.imageKey } : {}) },
+    narration: { title: str(n.title, 200), text: str(n.text, 5000), ...(typeof n.imageKey === "string" && imageKeys.has(n.imageKey) ? { imageKey: n.imageKey } : {}), ...animProp(n.anim) },
   };
 }
 

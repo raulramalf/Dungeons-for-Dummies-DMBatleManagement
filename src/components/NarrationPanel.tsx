@@ -1,4 +1,5 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { SCENE_ANIMS, animOf, animProp, type SceneAnim } from "../state/sceneAnim";
 import { useBattle } from "../state/store";
 import { releaseSceneImage, useScenes } from "../state/scenes";
 import { makeSceneImage, saveImage } from "../state/images";
@@ -125,6 +126,48 @@ export function NarrationPanel() {
         onChange={(e) => setNarration({ ...narration, text: e.target.value })}
       />
       <SceneImagePicker />
+      <SceneAnimPicker />
+    </div>
+  );
+}
+
+/** Elegir la animación con la que aparece la escena a los jugadores, y verla antes en la pantalla del DM. */
+function SceneAnimPicker() {
+  const narration = useBattle((s) => s.narration);
+  const setNarration = useBattle((s) => s.setNarration);
+  const [preview, setPreview] = useState(0);
+  const anim = animOf(narration);
+  const info = SCENE_ANIMS.find((a) => a.id === anim)!;
+  useEffect(() => {
+    if (!preview) return;
+    const t = setTimeout(() => setPreview(0), 4500);
+    return () => clearTimeout(t);
+  }, [preview]);
+  const pick = (id: SceneAnim) => {
+    const { anim: _old, ...rest } = narration; void _old;
+    setNarration({ ...rest, ...animProp(id) });
+  };
+  return (
+    <div className="scene-anim">
+      <label>Animación al mostrarla
+        <select value={anim} onChange={(e) => pick(e.target.value as SceneAnim)} aria-describedby="scene-anim-hint">
+          {SCENE_ANIMS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+        </select>
+      </label>
+      <button type="button" className="btn" onClick={() => setPreview((n) => n + 1)} disabled={!narration.title.trim() && !narration.text.trim() && !narration.imageKey}>
+        <Icon n="eye" /> Probar
+      </button>
+      <small id="scene-anim-hint" className="hint">{info.hint} Se ve al pasar a los jugadores a «Narración» o al cambiar de escena.</small>
+      {preview > 0 && (
+        <div className="players-narration scene-preview" data-anim={anim} role="dialog" aria-label="Vista previa de la escena" onClick={() => setPreview(0)}>
+          <div className="pn-card" key={preview}>
+            <SceneArt imageKey={narration.imageKey} alt={narration.title} />
+            {narration.title && <h1>{narration.title}</h1>}
+            {narration.text && <p>{narration.text}</p>}
+            <small className="hint">Vista previa: solo la ves tú. Toca para cerrar.</small>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

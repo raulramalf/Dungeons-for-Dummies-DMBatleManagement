@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import { useBattle } from "./store";
 import { deleteImage } from "./images";
 import type { Narration, Scene } from "./types";
+import { animOf, animProp } from "./sceneAnim";
 
 export const MAX_SCENES = 100;
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -15,11 +16,11 @@ export function defaultSceneName(n: Narration): string {
 }
 
 /** ¿La narración actual es exactamente esta escena? (si el DM la ha tocado después, ya no lo es) */
-export const matchesScene = (scene: Scene | undefined, n: Narration) => !!scene && scene.title === n.title && scene.text === n.text && (scene.imageKey ?? null) === (n.imageKey ?? null);
+export const matchesScene = (scene: Scene | undefined, n: Narration) => !!scene && scene.title === n.title && scene.text === n.text && (scene.imageKey ?? null) === (n.imageKey ?? null) && animOf(scene) === animOf(n);
 
-const img = (n: Narration) => (n.imageKey ? { imageKey: n.imageKey } : {});
+const img = (n: Narration) => ({ ...(n.imageKey ? { imageKey: n.imageKey } : {}), ...animProp(n.anim) });
 
-const withoutImage = (sc: Scene): Scene => { const { imageKey: _i, ...rest } = sc; void _i; return rest; };
+const withoutImage = (sc: Scene): Scene => { const { imageKey: _i, anim: _a, ...rest } = sc; void _i; void _a; return rest; };
 
 /** Borra la imagen de una escena si ya no la usa nada: ni la narración actual ni ninguna escena guardada. */
 export function releaseSceneImage(key: string | null | undefined) {
@@ -75,7 +76,7 @@ export const useScenes = create<SceneState>()(
       show: (id) => {
         const scene = get().scenes.find((x) => x.id === id);
         if (!scene) return;
-        useBattle.getState().setNarration({ title: scene.title, text: scene.text, ...(scene.imageKey ? { imageKey: scene.imageKey } : {}) });
+        useBattle.getState().setNarration({ title: scene.title, text: scene.text, ...(scene.imageKey ? { imageKey: scene.imageKey } : {}), ...animProp(scene.anim) });
         set({ currentId: id });
       },
       step: (delta) => {

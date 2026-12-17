@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { animOf } from "../state/sceneAnim";
 import { useBattle } from "../state/store";
 import { useUi } from "../state/ui";
 import { useScreen } from "../sync";
@@ -89,8 +90,8 @@ export function PlayerView() {
       {mode === "narration" && (
         <>
           {hasMap && <section className="players-map" aria-hidden="true"><MapPanel presenting /></section>}
-          <div className="players-narration" role="dialog" aria-modal="true" aria-label={narration.title || "Escena"}>
-            <div className="pn-card" key={`${narration.title}|${narration.imageKey ?? ""}`}>
+          <div className="players-narration" data-anim={animOf(narration)} role="dialog" aria-modal="true" aria-label={narration.title || "Escena"}>
+            <div className="pn-card" key={`${narration.title}|${narration.imageKey ?? ""}|${animOf(narration)}`}>
               <SceneArt imageKey={narration.imageKey} alt={narration.title} />
               {narration.title && <h1>{narration.title}</h1>}
               {narration.text && <p>{narration.text}</p>}

@@ -420,6 +420,7 @@ El botón **«Quitar la escena»** (en **Jugadores** y en el panel de Narración
 - **Escenas guardadas:** la imagen va con la escena (guardar, actualizar y mostrar). Quitarla de la narración no la borra de las escenas guardadas que la usan.
 - **Exportar e importar:** las imágenes de las escenas viajan en el archivo, tanto en las escenas guardadas como en la narración de la batalla.
 - **Animación:** al aparecer la escena se desvanece el fondo, la tarjeta sube, la imagen se aclara desde un desenfoque y el título y el texto entran uno tras otro. Se repite al cambiar de escena o de imagen. Con «reducir movimiento» activado en el sistema no hay animación.
+- **Elegir la animación:** en el panel de Narración, «Animación al mostrarla» ofrece Elevar (la de siempre), Fundido lento, Acercamiento, Desde un lado, Telón, Pergamino, Destello y Sin animación. «Probar» la enseña solo en la pantalla del DM. Se guarda con cada escena y en las exportaciones.
 
 ## Guía del DM dentro de la app
 
