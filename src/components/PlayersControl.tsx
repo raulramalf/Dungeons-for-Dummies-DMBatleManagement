@@ -29,7 +29,7 @@ export function PlayersControl() {
   return (
     <>
     <details className="players-ctl">
-      <summary className="btn" title="Pantalla que ven los jugadores"><Icon n="monitor" /> Jugadores <span className={`dot ${peers || nRemote > 0 ? "on" : ""}`} aria-label={peers || nRemote > 0 ? "conectada" : "sin conexión"} /></summary>
+      <summary className="btn" title="Pantalla que ven los jugadores" aria-label="Jugadores"><Icon n="monitor" /> <span className="pc-label">Jugadores</span> <span className={`dot ${peers || nRemote > 0 ? "on" : ""}`} aria-label={peers || nRemote > 0 ? "conectada" : "sin conexión"} /></summary>
       <div className="players-pop">
         <p className="hint">
           {!syncSupported

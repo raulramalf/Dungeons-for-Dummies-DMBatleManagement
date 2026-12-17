@@ -5,6 +5,7 @@ import "@fontsource-variable/inter";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/polish.css";
+import "./styles/redesign.css";
 import { App } from "./App";
 import { requestPersistentStorage } from "./pwa";
 import { startSync } from "./sync";

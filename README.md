@@ -428,3 +428,12 @@ El botón **«Quitar la escena»** (en **Jugadores** y en el panel de Narración
 ## Ocultar o eliminar mapas de golpe
 
 **Mapa → Gestionar mapas…** lista todos los mapas con su tipo, tamaño y fichas. Cada uno se puede abrir, ocultar o eliminar, y con las casillas (o «Marcar todos») se hace con varios a la vez. En el menú **Mapa** también están **Ocultar todos los mapas**, **Mostrar todos los mapas** y **Eliminar todos los mapas…**. Un mapa oculto (`shelved`) no sale en el selector, en la paleta ni a los jugadores, pero conserva fichas, niebla y áreas y viaja en la exportación; abrirlo lo vuelve a mostrar. Al eliminar, las imágenes se borran del navegador solo si ningún otro mapa, encuentro guardado o escena las usa.
+
+## Rediseño v3 y diseño adaptable
+
+`src/styles/redesign.css` (se carga el último) redefine los colores, la tipografía (Cinzel solo en la marca), las superficies, los controles y la estructura para cada tamaño:
+
+- **Escritorio (≥1200 px):** mapa y panel lateral de 23,5 rem.
+- **Tablet horizontal (900–1199 px):** mapa y panel lado a lado (20 rem); el menú pasa a una fila desplazable con las acciones a la derecha.
+- **Tablet vertical y móvil (≤899 px):** todo en una columna sin solaparse; las pestañas del panel quedan fijas arriba al desplazar y las listas largas del mapa se desplazan dentro.
+- **Móvil (≤600 px):** barra superior compacta (ronda y turno arriba, menú y acciones debajo), menús como hoja desde abajo, diálogos a pantalla completa con cabecera fija, bandeja de dados a lo ancho y mandos del 3D abajo a la derecha.
