@@ -42,6 +42,18 @@ export const GUIDE: GuideChapter[] = [
     intro: "La pestaña Iniciativa es el corazón del combate: el orden de turnos, la vida y el estado de cada combatiente.",
     sections: [
       {
+        h: "El turno: acción, adicional, reacción y movimiento",
+        p: "En la pestaña **Ficha**, el panel **Su turno** lleva lo que le queda al combatiente, con las reglas de 2024.",
+        steps: [
+          "**Acción**, **Adicional** y **Reacción**: pulsa cada una para marcarla como usada o libre. Al empezar su turno se recuperan todas.",
+          "**Acciones estándar**: Atacar, Magia, Correr, Destrabarse, Esquivar, Ayudar, Esconderse, Influir, Buscar, Estudiar, Usar objeto y Preparar. Cada una gasta la acción y queda en el registro.",
+          "**Correr** dobla el movimiento del turno. **Esquivar** pone «Esquivando», que se quita solo al empezar su siguiente turno.",
+          "Tirar un ataque desde su ficha también gasta la acción.",
+          "**Movimiento**: al mover su ficha en el mapa durante su turno se descuenta lo recorrido (en diagonal cuenta una casilla). Si se pasa, la barra se pone roja. La velocidad se cambia en el mismo panel.",
+        ],
+        tips: ["Si tiene más de una acción (Oleada de acción), vuelve a pulsar **Acción** para liberarla.", "**Reiniciar** le devuelve todo el turno."],
+      },
+      {
         h: "Añadir combatientes",
         steps: [
           "En **Iniciativa**, rellena el formulario de abajo y pulsa **Añadir**. Con **Copias** creas varios iguales (Goblin 1, Goblin 2…).",

@@ -6,14 +6,14 @@ import { MAX_SECTIONS, MAX_TEXT, MAX_TITLE, cleanSheet, type Section } from "../
 import { Icon } from "./Icon";
 
 /** Ataques, rasgos, reacciones… de un combatiente, como secciones plegables. Es texto plano, nunca HTML. */
-export function SheetView({ sheet, open = false, who = "" }: { sheet?: Section[]; open?: boolean; who?: string }) {
+export function SheetView({ sheet, open = false, who = "", onAttack }: { sheet?: Section[]; open?: boolean; who?: string; onAttack?: (section: string) => void }) {
   if (!sheet?.length) return null;
   return (
     <div className="sheet">
       {sheet.map((s, i) => (
         <details key={i} open={open || /caracter|salvaci|habilidad|combate|acciones|ataques/i.test(s.t)}>
           <summary>{s.t}</summary>
-          <DiceText text={s.x} who={who} />
+          <DiceText text={s.x} who={who} onAttack={onAttack && (() => onAttack(s.t))} />
         </details>
       ))}
     </div>
@@ -21,12 +21,12 @@ export function SheetView({ sheet, open = false, who = "" }: { sheet?: Section[]
 }
 
 /** Texto con las tiradas («+5», «2d8+4») convertidas en botones que tiran el dado. */
-export function DiceText({ text, who }: { text: string; who: string }) {
+export function DiceText({ text, who, onAttack }: { text: string; who: string; onAttack?: () => void }) {
   const roll = useRolls((s) => s.roll);
   return (
     <p>
       {tokenize(text).map((seg, i) => seg.roll ? (
-        <button key={i} className={`dice-btn ${seg.roll.kind}`} onClick={() => roll(who, seg.roll!)}
+        <button key={i} className={`dice-btn ${seg.roll.kind}`} onClick={() => { roll(who, seg.roll!); if (seg.roll!.kind === "attack") onAttack?.(); }}
           title={seg.roll.kind === "attack" ? "Tirar el ataque (d20)" : seg.roll.kind === "check" ? `Tirar ${seg.roll.label ?? "la habilidad"} (d20)` : "Tirar el daño"}>
           <Icon n="d20" size={13} /> {seg.text.trim()}
         </button>

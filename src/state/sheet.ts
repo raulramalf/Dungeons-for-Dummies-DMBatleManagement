@@ -29,3 +29,9 @@ export const initModProp = (raw: unknown): { initMod?: number } => {
   const n = typeof raw === "number" && Number.isFinite(raw) ? Math.max(-20, Math.min(20, Math.round(raw))) : 0;
   return n ? { initMod: n } : {};
 };
+
+/** Velocidad en pies validada (solo se guarda si no es la de por defecto). */
+export const speedProp = (raw: unknown): { speed?: number } => {
+  const n = typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, Math.min(300, Math.round(raw))) : 30;
+  return n !== 30 ? { speed: n } : {};
+};

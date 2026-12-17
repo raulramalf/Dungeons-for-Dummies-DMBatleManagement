@@ -269,3 +269,38 @@ describe("ocultar y eliminar mapas en bloque", () => {
     expect(s().maps).toHaveLength(0);
   });
 });
+
+describe("economía del turno", () => {
+  it("al empezar su turno recupera acción, adicional, reacción y movimiento", () => {
+    add("A", 20); add("B", 10);
+    s().nextTurn();
+    const a = s().combatants[0];
+    s().spendTurn(a.id, "action"); s().spendTurn(a.id, "reaction");
+    expect(s().combatants[0].turn).toMatchObject({ action: true, reaction: true, bonus: false });
+    s().nextTurn(); s().nextTurn();
+    expect(s().combatants[0].turn).toMatchObject({ action: false, reaction: false, moved: 0 });
+  });
+  it("mover la ficha del que tiene el turno descuenta movimiento (diagonal = 1 casilla)", () => {
+    add("A", 20);
+    const id = s().addMap({ name: "M", imageKey: null, cols: 10, rows: 10 });
+    s().updateMap(id, { unit: "ft", cellDist: 5 });
+    const c = s().combatants[0];
+    s().placeToken(c.id, undefined, { x: 0.05, y: 0.05 });
+    s().nextTurn();
+    const t = s().tokens[0];
+    s().moveToken(t.id, 0.35, 0.25);             // 3 casillas en x, 2 en y → 3 casillas
+    expect(s().combatants[0].turn!.moved).toBe(15);
+  });
+  it("Correr dobla el movimiento y gasta la acción; Esquivar dura hasta su turno", () => {
+    add("A", 20); add("B", 10);
+    s().nextTurn();
+    const a = s().combatants[0];
+    s().standardAction(a.id, "dash");
+    expect(s().combatants[0].turn).toMatchObject({ action: true, dash: true });
+    s().resetTurn(a.id);
+    s().standardAction(a.id, "dodge");
+    expect(s().combatants[0].conditions).toContain("Esquivando");
+    s().nextTurn(); expect(s().combatants[0].conditions).toContain("Esquivando");
+    s().nextTurn(); expect(s().combatants[0].conditions).not.toContain("Esquivando");
+  });
+});

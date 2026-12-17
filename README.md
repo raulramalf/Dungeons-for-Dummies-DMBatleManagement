@@ -437,3 +437,7 @@ El botón **«Quitar la escena»** (en **Jugadores** y en el panel de Narración
 - **Tablet horizontal (900–1199 px):** mapa y panel lado a lado (20 rem); el menú pasa a una fila desplazable con las acciones a la derecha.
 - **Tablet vertical y móvil (≤899 px):** todo en una columna sin solaparse; las pestañas del panel quedan fijas arriba al desplazar y las listas largas del mapa se desplazan dentro.
 - **Móvil (≤600 px):** barra superior compacta (ronda y turno arriba, menú y acciones debajo), menús como hoja desde abajo, diálogos a pantalla completa con cabecera fija, bandeja de dados a lo ancho y mandos del 3D abajo a la derecha.
+
+## Economía del turno
+
+En la pestaña **Ficha**, el panel **Su turno** muestra la acción, la acción adicional, la reacción y el movimiento del combatiente (reglas de 2024). Se recuperan al empezar su turno. Las acciones estándar (Atacar, Magia, Correr, Destrabarse, Esquivar, Ayudar, Esconderse, Influir, Buscar, Estudiar, Usar objeto y Preparar) gastan la acción y se anotan en el registro; Correr dobla el movimiento y Esquivar dura hasta su siguiente turno. Mover su ficha durante su turno descuenta el movimiento (diagonal = 1 casilla, 5 pies = 1,5 m). La velocidad es de 30 pies por defecto y se cambia en el panel; viaja en las exportaciones y en los encuentros.

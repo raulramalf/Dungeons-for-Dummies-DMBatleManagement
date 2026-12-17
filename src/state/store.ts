@@ -10,6 +10,7 @@ import { mapFeatures } from "./features";
 import { brushCells, cellKey } from "./geometry";
 import { clampVision, discoveredIds, withVision } from "./vision";
 import type { Instance } from "./encounters";
+import { FRESH_TURN, STANDARD_ACTIONS, stepFeet, turnOf } from "./turn";
 import type { ImportData } from "./transfer";
 import { convertedPatch, type Editable } from "./sampleToEditable";
 import { FEATURE_KINDS, FEATURE_LABEL, MAX_FEATURES, fitRect } from "./features";
@@ -106,6 +107,14 @@ interface Actions {
   /** Coloca una ficha; con `at` (fracciones del tablero) aparece donde se suelta, y si está ocupado, en la casilla libre más cercana. */
   placeToken(combatantId: string, mapId?: string, at?: { x: number; y: number }): void;
   moveToken(id: string, x: number, y: number): void;
+  /** Gasta (o devuelve) la acción, la adicional o la reacción de un combatiente. */
+  spendTurn(id: string, slot: "action" | "bonus" | "reaction", label?: string, on?: boolean): void;
+  /** Usa una acción estándar: gasta la acción y aplica su efecto (Correr dobla el movimiento). */
+  standardAction(id: string, actionId: string): void;
+  setSpeed(id: string, feet: number): void;
+  resetTurn(id: string): void;
+  /** Ajusta a mano lo que ha recorrido (pies). */
+  setMoved(id: string, feet: number): void;
   addTemplate(t: Omit<Template, "id" | "mapId">, mapId?: string): string | null;
   updateTemplate(id: string, patch: Partial<Omit<Template, "id" | "mapId">>): void;
   removeTemplate(id: string): void;
@@ -277,7 +286,12 @@ export const useBattle = create<BattleStore>()(
             const n = s.combatants.length;
             if (n === 0) return {};
             // Primera pulsación: empieza el combate en el de mayor iniciativa.
-            if (!s.started) return { started: true, turnIndex: 0 };
+            const fresh = (list: Combatant[], i: number) => list.map((c, j) => j === i ? {
+              ...c, turn: { ...FRESH_TURN },
+              // Esquivar dura hasta el inicio de su siguiente turno.
+              conditions: c.conditions.filter((k) => k !== "Esquivando"),
+            } : c);
+            if (!s.started) return { started: true, turnIndex: 0, combatants: fresh(s.combatants, 0) };
             let idx = s.turnIndex;
             let round = s.round;
             for (let i = 0; i < n; i++) {
@@ -285,7 +299,7 @@ export const useBattle = create<BattleStore>()(
               if (idx >= n) { idx = 0; round += 1; }
               if (!isOut(s.combatants[idx])) break;
             }
-            return { turnIndex: idx, round };
+            return { turnIndex: idx, round, combatants: fresh(s.combatants, idx) };
           }),
 
         prevTurn: () =>
@@ -609,9 +623,45 @@ export const useBattle = create<BattleStore>()(
           }),
 
         moveToken: (id, x, y) =>
+          set((s) => {
+            const tok = s.tokens.find((t) => t.id === id);
+            const tokens = s.tokens.map((t) => (t.id === id ? { ...t, x: clamp01(x), y: clamp01(y) } : t));
+            const active = s.started ? s.combatants[s.turnIndex] : undefined;
+            const map = tok && s.maps.find((m) => m.id === tok.mapId);
+            if (!tok || !active || !map || active.id !== tok.combatantId) return { tokens };
+            const ft = stepFeet(map, tok, { x: clamp01(x), y: clamp01(y) });
+            if (!ft) return { tokens };
+            const combatants = s.combatants.map((c) => c.id === active.id ? { ...c, turn: { ...turnOf(c), moved: turnOf(c).moved + ft } } : c);
+            return { tokens, combatants };
+          }),
+
+        spendTurn: (id, slot, label, on) =>
           set((s) => ({
-            tokens: s.tokens.map((t) => (t.id === id ? { ...t, x: clamp01(x), y: clamp01(y) } : t)),
+            combatants: s.combatants.map((c) => {
+              if (c.id !== id) return c;
+              const t = turnOf(c);
+              const v = on ?? !t[slot];
+              return { ...c, turn: { ...t, [slot]: v, ...(v && label ? { last: label } : {}) } };
+            }),
           })),
+
+        standardAction: (id, actionId) => {
+          const a = STANDARD_ACTIONS.find((x) => x.id === actionId);
+          const c = find(id);
+          if (!a || !c) return;
+          set((s) => ({
+            combatants: s.combatants.map((x) => x.id !== id ? x : {
+              ...x,
+              turn: { ...turnOf(x), action: true, last: a.label, ...(actionId === "dash" ? { dash: true } : {}) },
+              ...(actionId === "dodge" && !x.conditions.includes("Esquivando") ? { conditions: [...x.conditions, "Esquivando"] } : {}),
+            }),
+          }));
+          get().addLog(`${c.name}: ${a.label}.`);
+        },
+
+        setSpeed: (id, feet) => set((s) => ({ combatants: s.combatants.map((c) => c.id === id ? { ...c, speed: Math.max(0, Math.min(300, Math.round(feet))) } : c) })),
+        resetTurn: (id) => set((s) => ({ combatants: s.combatants.map((c) => c.id === id ? { ...c, turn: { ...FRESH_TURN } } : c) })),
+        setMoved: (id, feet) => set((s) => ({ combatants: s.combatants.map((c) => c.id === id ? { ...c, turn: { ...turnOf(c), moved: Math.max(0, Math.round(feet)) } } : c) })),
 
         addTemplate: (t, mapId) => {
           const target = mapId ?? get().activeMapId;

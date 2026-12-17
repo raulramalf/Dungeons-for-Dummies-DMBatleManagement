@@ -26,6 +26,10 @@ export interface Combatant {
   initMod?: number;
   /** Si viene de la ficha de una campaña en la web: permite devolverle los PG al terminar. Nunca se exporta. */
   web?: { campaignId: number; characterId: number } | null;
+  /** Velocidad en pies (30 por defecto). */
+  speed?: number;
+  /** Lo gastado en su turno actual. */
+  turn?: import("./turn").TurnUse;
 }
 
 export type ModuleId = "map" | "initiative" | "active" | "narration" | "log";
@@ -46,7 +50,7 @@ export interface Narration {
 export const CONDITIONS = [
   "Agarrado", "Asustado", "Aturdido", "Cegado", "Derribado", "Encantado",
   "Envenenado", "Ensordecido", "Incapacitado", "Inconsciente", "Invisible",
-  "Paralizado", "Petrificado", "Restringido", "Concentración",
+  "Paralizado", "Petrificado", "Restringido", "Concentración", "Esquivando",
 ] as const;
 
 /** Ajustes de la imagen de un mapa subido (giro en cuartos de vuelta, desplazamiento en casillas, zoom y brillo). */
@@ -163,6 +167,7 @@ export interface EncounterCombatant {
   size?: number; imgScale?: number; imgX?: number; imgY?: number;
   sheet?: import("./sheet").Section[];
   initMod?: number;
+  speed?: number;
 }
 export type EncounterMap = Omit<MapDef, "id"> & {
   /** Fichas: índice en `combatants` y posición (fracción 0–1). */

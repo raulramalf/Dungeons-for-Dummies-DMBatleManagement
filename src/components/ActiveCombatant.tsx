@@ -9,9 +9,10 @@ import { Icon } from "./Icon";
 import { SheetDialog, SheetView } from "./SheetView";
 import { QuickDice } from "./RollTray";
 import { NumInput } from "./NumInput";
+import { TurnPanel } from "./TurnPanel";
 
 export function ActiveCombatant() {
-  const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait } = useBattle();
+  const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait, spendTurn } = useBattle();
   const [amount, setAmount] = useState(5);
   const [look, setLook] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -47,7 +48,8 @@ export function ActiveCombatant() {
         </button>
       )}
       <HpBar hp={c.hp} maxHp={c.maxHp} tempHp={c.tempHp} />
-      <SheetView sheet={c.sheet} who={c.name} />
+      <TurnPanel c={c} isTurn={!other} />
+      <SheetView sheet={c.sheet} who={c.name} onAttack={() => spendTurn(c.id, "action", "Atacar", true)} />
       <button className="btn-link" onClick={() => setSheetOpen(true)}><Icon n="edit" size={14} /> {c.sheet?.length ? "Editar ataques y rasgos" : "Añadir ataques y rasgos"}</button>
       {sheetOpen && <SheetDialog id={c.id} edit onClose={() => setSheetOpen(false)} />}
       <QuickDice who={c.name} initMod={c.initMod} />
