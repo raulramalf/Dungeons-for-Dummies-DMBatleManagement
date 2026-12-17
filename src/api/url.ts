@@ -25,3 +25,6 @@ export function resolveImageUrl(baseUrl: string, value: string | null | undefine
     return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;
   } catch { return null; }
 }
+
+/** La web de Dungeons for Dummies (se puede cambiar al entrar). */
+export const DEFAULT_WEB = "https://dungeons-for-dummies.vercel.app";

@@ -22,6 +22,7 @@ export interface MenuActions {
   presentable: boolean; hasMap: boolean;
   present: () => void; mapOnly: () => void; settings: () => void; encounters: () => void; web: () => void; data: () => void;
   guide: (chapter?: string) => void;
+  home: () => void;
   maps: () => void;
   fullscreen: { supported: boolean; active: boolean; toggle: () => void };
 }
@@ -49,6 +50,7 @@ export function useMenus(a: MenuActions): Menu[] {
 
   const menus: Menu[] = [
     { id: "file", label: "Archivo", icon: "save", items: [
+      { label: "Inicio y biblioteca…", icon: "home", run: a.home, hint: "Entrar con tu cuenta y tus carpetas de partidas, mapas y campañas" },
       { label: "Exportar / importar…", icon: "save", run: a.data, hint: "Batalla, mapas, escenas y encuentros en un archivo" },
       { label: "Encuentros guardados…", icon: "book", run: a.encounters },
       { label: "Conectar con la web…", icon: "link", run: a.web, hint: "Importar bestiario y campañas; enviar la crónica" },

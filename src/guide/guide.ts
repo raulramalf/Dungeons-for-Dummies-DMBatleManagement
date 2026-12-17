@@ -22,6 +22,16 @@ export const GUIDE: GuideChapter[] = [
         ],
       },
       {
+        h: "La pantalla de inicio y tu biblioteca",
+        steps: [
+          "Al abrir la app sale el **inicio**: entra con el correo y la contraseña de tu cuenta de **Dungeons for Dummies**, o pulsa **Sin cuenta** para jugar solo en este dispositivo.",
+          "Con la sesión iniciada ves tu **biblioteca**: crea carpetas con **Nueva carpeta** (puedes ligarlas a una de tus campañas) y guarda en la carpeta elegida la **partida actual**, **un mapa**, **tus encuentros** o **tus escenas**.",
+          "**Abrir** una partida sustituye la batalla y los mapas de este dispositivo; un mapa, encuentros o escenas se **añaden** a lo que tienes. **Guardar encima** la actualiza con lo de ahora.",
+          "Lo guardado está en tu cuenta: entra desde otro dispositivo y lo tienes ahí. Cada elemento puede pesar hasta 4 MB (las imágenes de los mapas cuentan).",
+          "Vuelve al inicio cuando quieras con **Archivo → Inicio y biblioteca**. Si prefieres ir directo a la batalla, marca **No mostrar esta pantalla al abrir la app**.",
+        ],
+      },
+      {
         h: "Cómo está organizada la pantalla",
         steps: [
           "**Barra superior:** ronda, botones de turno, deshacer, **Buscar** (`Ctrl + K`), ayuda (`?`), **Jugadores** y el menú con todas las opciones (Archivo, Mapa, Herramientas, Vista, Pantalla, Combate, Ayuda).",

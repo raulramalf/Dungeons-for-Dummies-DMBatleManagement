@@ -26,6 +26,15 @@ npm run build      # typecheck + build de producción
   Para otra ruta, cambia `base` en `vite.config.ts` y `start_url`/`scope` del manifiesto.
 - **Probar el modo sin conexión:** `npm run build && npm run preview` (el service worker no se registra con `npm run dev`).
 
+## Inicio y biblioteca
+
+Al abrir la app sale una pantalla de inicio. Con la cuenta de Dungeons for Dummies (la misma de la web) se entra a la **biblioteca**:
+carpetas (opcionalmente ligadas a una campaña) con partidas, mapas, encuentros y escenas guardados en la cuenta, que se abren desde
+cualquier dispositivo. Sin cuenta, todo sigue funcionando solo en el dispositivo. Se vuelve con **Archivo → Inicio y biblioteca**.
+
+Lo guardado es el mismo archivo que «Exportar» (con sus imágenes dentro), hasta 4 MB por elemento. La web necesita la ruta
+`/api/v1/biblioteca` (rama de la web con la migración `create_biblioteca_tables`: hay que ejecutar `php artisan migrate`).
+
 ## Exportar e importar («💾 Datos»)
 - **Exportar** → un único `.dfd.json` con tres alcances: *Todo*, *Solo mapas* (con niebla y escala) o *Solo batalla*.
   Las imágenes de mapas y retratos van incrustadas en base64, así que el archivo es autosuficiente.

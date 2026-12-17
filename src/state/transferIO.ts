@@ -3,7 +3,7 @@ import { useBattle } from "./store";
 import { useEncounters } from "./encounters";
 import { useScenes } from "./scenes";
 import { saveImage } from "./images";
-import { buildExport, referencedImageKeys, remapImageKeys, type ImportData, type Parsed, type Scope } from "./transfer";
+import { buildExport, referencedImageKeys, remapImageKeys, type ExportSource, type ImportData, type Parsed, type Scope } from "./transfer";
 
 const blobToDataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -23,15 +23,21 @@ function dataUrlToBlob(url: string): Blob {
   return new Blob([bytes], { type: mime });
 }
 
-export async function exportToFile(scope: Scope): Promise<{ name: string; bytes: number }> {
-  const state = { ...useBattle.getState(), encounters: useEncounters.getState().encounters, scenes: useScenes.getState().scenes };
+/** Lo que hay ahora, como fuente para exportar (batalla, mapas, encuentros y escenas). */
+export const currentSource = (): ExportSource => ({ ...useBattle.getState(), encounters: useEncounters.getState().encounters, scenes: useScenes.getState().scenes });
+
+/** El archivo de la app como texto (con sus imágenes dentro), sin descargarlo. `src` permite exportar solo una parte (un mapa). */
+export async function exportText(scope: Scope, src: ExportSource = currentSource()): Promise<string> {
   const images: Record<string, string> = {};
-  for (const key of referencedImageKeys(state, scope)) {
+  for (const key of referencedImageKeys(src, scope)) {
     const blob = await get<Blob>(key);
     if (blob) images[key] = await blobToDataUrl(blob);
   }
-  const file = buildExport(state, scope, images);
-  const blob = new Blob([JSON.stringify(file)], { type: "application/json" });
+  return JSON.stringify(buildExport(src, scope, images));
+}
+
+export async function exportToFile(scope: Scope): Promise<{ name: string; bytes: number }> {
+  const blob = new Blob([await exportText(scope)], { type: "application/json" });
   const name = `batalla-${new Date().toISOString().slice(0, 10)}.dfd.json`;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -56,6 +62,9 @@ export async function applyImport(parsed: Parsed, mode: ImportMode, withLibrary 
   const portraitKeys = new Set<string>();
   if (mode === "replace-all" || mode === "add-maps") for (const m of data.maps ?? []) if (m.imageKey) mapKeys.add(m.imageKey);
   if (mode === "replace-all" || mode === "replace-battle") for (const c of data.battle?.combatants ?? []) if (c.imageKey) portraitKeys.add(c.imageKey);
+  // La imagen de la narración en curso y las de las escenas guardadas también hay que guardarlas (si no, se perdían al importar).
+  if ((mode === "replace-all" || mode === "replace-battle") && data.battle?.narration?.imageKey) portraitKeys.add(data.battle.narration.imageKey);
+  if (withLibrary) for (const sc of data.scenes ?? []) if (sc.imageKey) portraitKeys.add(sc.imageKey);
   if (withLibrary) {
     for (const e of data.encounters ?? []) {
       for (const c of e.combatants) if (c.imageKey) portraitKeys.add(c.imageKey);

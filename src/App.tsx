@@ -25,6 +25,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { QuickBar } from "./components/QuickBar";
 import { useShortcuts } from "./components/Shortcuts";
 import { GuideDialog } from "./components/GuideDialog";
+import { HomeScreen, homeOnStart } from "./components/HomeScreen";
 import { MapsDialog } from "./components/MapsDialog";
 import { CommandPalette } from "./components/CommandPalette";
 
@@ -70,15 +71,16 @@ export function App() {
   const [showEnc, setShowEnc] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showMaps, setShowMaps] = useState(false);
+  const [showHome, setShowHome] = useState(homeOnStart);
   const [guideAt, setGuideAt] = useState<string | undefined>();
   const openGuide = (chapter?: string) => { setGuideAt(chapter); setShowHelp(true); };
   // Primera vez en este navegador y sin nada creado: se abre la guía una sola vez.
   useEffect(() => {
-    if (localStorage.getItem("dfd-guide-seen")) return;
+    if (showHome || localStorage.getItem("dfd-guide-seen")) return;
     localStorage.setItem("dfd-guide-seen", "1");
     const b = useBattle.getState();
     if (b.combatants.length === 0 && b.maps.length === 0) openGuide("start");
-  }, []);
+  }, [showHome]);
   const [showPalette, setShowPalette] = useState(false);
   useShortcuts({ enabled: !presentingNow, help: () => openGuide("keys"), palette: () => setShowPalette((v) => !v) });
   // Altura real de la barra superior (con el menú puede ocupar 2-3 filas): el panel lateral la descuenta para no desbordar.
@@ -109,7 +111,7 @@ export function App() {
   const mapVisible = (modules.map || mapOnlyNow) && !(presentingNow && !hasMap);
   const showSide = !mapOnlyNow && (modules.active || tabs.length > 0);
 
-  const menuActions: MenuActions = { guide: openGuide, maps: () => setShowMaps(true), presentable: cinematic, hasMap, present: () => setPresenting(true), mapOnly: () => setMapOnly(true), settings: () => setShowSettings(true), encounters: () => setShowEnc(true), web: () => setShowWeb(true), data: () => setShowData(true), fullscreen: fs };
+  const menuActions: MenuActions = { home: () => setShowHome(true), guide: openGuide, maps: () => setShowMaps(true), presentable: cinematic, hasMap, present: () => setPresenting(true), mapOnly: () => setMapOnly(true), settings: () => setShowSettings(true), encounters: () => setShowEnc(true), web: () => setShowWeb(true), data: () => setShowData(true), fullscreen: fs };
 
   return (
     <div className={`app${presentingNow ? " presenting" : ""}${mapOnlyNow ? " map-only" : ""}`}>
@@ -163,6 +165,7 @@ export function App() {
       {presentingNow && <button className="present-exit" onClick={() => setPresenting(false)}><Icon n="close" /> Salir de la presentación</button>}
       {mapOnlyNow && <button className="btn map-only-exit" onClick={() => setMapOnly(false)}><Icon n="close" /> Salir de «Solo mapa»</button>}
       {!presentingNow && <RollTray />}
+      {showHome && <HomeScreen onEnter={() => setShowHome(false)} />}
       <PwaToasts />
     </div>
   );

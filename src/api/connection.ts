@@ -35,7 +35,7 @@ export const isConnected = (s: Pick<WebState, "token" | "expira">) =>
   !!s.token && (!s.expira || new Date(s.expira).getTime() > Date.now());
 
 /** Llamada autenticada: si la web responde 401 (token revocado o caducado) se desconecta sola. */
-async function authed<T>(fn: (baseUrl: string, token: string) => Promise<T>): Promise<T> {
+export async function authed<T>(fn: (baseUrl: string, token: string) => Promise<T>): Promise<T> {
   const s = useWeb.getState();
   if (!isConnected(s) || !s.token) {
     useWeb.getState().disconnect();
