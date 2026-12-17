@@ -48,18 +48,18 @@ export function TokenLookDialog({ id, onClose }: { id: string; onClose: () => vo
             <output className="num">{size}</output>
           </label>
           <label className="range">Escala de la imagen
-            <input type="range" min={IMG_SCALE_MIN} max={IMG_SCALE_MAX} step={0.05} value={scale} onChange={(e) => setScale(Number(e.target.value))} aria-label="Escala de la imagen" disabled={!c.imageKey} />
+            <input type="range" min={IMG_SCALE_MIN} max={IMG_SCALE_MAX} step={0.05} value={scale} onChange={(e) => setScale(Number(e.target.value))} aria-label="Escala de la imagen" disabled={!c.imageKey && !c.imageUrl} />
             <output className="num">{Math.round(scale * 100)}%</output>
           </label>
           <label className="range">Mover a los lados
-            <input type="range" min={-1} max={1} step={0.02} value={x} onChange={(e) => setX(Number(e.target.value))} aria-label="Mover la imagen a los lados" disabled={!c.imageKey} />
+            <input type="range" min={-1} max={1} step={0.02} value={x} onChange={(e) => setX(Number(e.target.value))} aria-label="Mover la imagen a los lados" disabled={!c.imageKey && !c.imageUrl} />
             <output className="num">{Math.round(x * 100)}</output>
           </label>
           <label className="range">Mover arriba o abajo
-            <input type="range" min={-1} max={1} step={0.02} value={y} onChange={(e) => setY(Number(e.target.value))} aria-label="Mover la imagen arriba o abajo" disabled={!c.imageKey} />
+            <input type="range" min={-1} max={1} step={0.02} value={y} onChange={(e) => setY(Number(e.target.value))} aria-label="Mover la imagen arriba o abajo" disabled={!c.imageKey && !c.imageUrl} />
             <output className="num">{Math.round(y * 100)}</output>
           </label>
-          {!c.imageKey && <p className="hint">Sin imagen, la ficha muestra sus iniciales. Pon una imagen para poder encuadrarla.</p>}
+          {!c.imageKey && !c.imageUrl && <p className="hint">Sin imagen, la ficha muestra sus iniciales. Pon una imagen para poder encuadrarla.</p>}
         </div>
       </div>
 

@@ -347,3 +347,7 @@ dialog .table-wrap, dialog pre { overflow-x: auto; }
 :root { --c-acento: #2bb39a; --c-acento-osc: #1f9580; }
 .adj-ask, .maps-ask { background: rgba(217, 83, 79, .12); box-shadow: inset 0 0 0 1px rgba(217, 83, 79, .45); }
 .ph-rule.locked { background: rgba(217, 83, 79, .25); }
+
+/* Foto enseñada desde su dirección web (sin copia): sin recortar a cuadrado, se encuadra hacia arriba
+   como los retratos copiados, para que en las imágenes verticales salga la cara y no el cuerpo. */
+.portrait-img.portrait-remote { object-position: 50% 20%; }

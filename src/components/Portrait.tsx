@@ -61,7 +61,7 @@ export function Portrait({ c }: { c: Pick<Combatant, "name" | "imageKey" | "reve
   if (!c.revealed) return <span className="portrait-text">?</span>;
   const sc = imgScaleOf(c), dx = imgXOf(c), dy = imgYOf(c);
   const style = sc !== 1 || dx !== 0 || dy !== 0 ? { transform: `translate(${dx * 50}%, ${dy * 50}%) scale(${sc})` } : undefined;
-  return url ? <img className="portrait-img" style={style} src={url} alt="" draggable={false} referrerPolicy="no-referrer" onError={remote ? () => setBroken(remote) : undefined} /> : <span className="portrait-text">{initials(c.name)}</span>;
+  return url ? <img className={remote ? "portrait-img portrait-remote" : "portrait-img"} style={style} src={url} alt="" draggable={false} referrerPolicy="no-referrer" onError={remote ? () => setBroken(remote) : undefined} /> : <span className="portrait-text">{initials(c.name)}</span>;
 }
 
 /** Avatar clicable que abre el selector de archivos y guarda el retrato en el combatiente. */
