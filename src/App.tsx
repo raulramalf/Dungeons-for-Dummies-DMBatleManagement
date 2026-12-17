@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useBattle } from "./state/store";
 import { useScenes } from "./state/scenes";
 import { SceneNav } from "./components/SceneDialog";
@@ -28,7 +29,7 @@ import { MapsDialog } from "./components/MapsDialog";
 import { CommandPalette } from "./components/CommandPalette";
 
 export function App() {
-  const { round, started, modules, maps, activeMapId, past, nextTurn, prevTurn, undo } = useBattle();
+  const { round, started, modules, maps, activeMapId, past, nextTurn, prevTurn, undo } = useBattle(useShallow((s) => ({ round: s.round, started: s.started, modules: s.modules, maps: s.maps, activeMapId: s.activeMapId, past: s.past, nextTurn: s.nextTurn, prevTurn: s.prevTurn, undo: s.undo })));
   const fs = useFullscreen();
   const cinematic = isCinematic(modules);
   // «Presentar» oculta los controles para enseñar la pantalla; solo tiene sentido en la vista de lectura.

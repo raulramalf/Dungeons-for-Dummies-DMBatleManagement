@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useBattle } from "../state/store";
 import { useUi } from "../state/ui";
 import { CONDITIONS } from "../state/types";
@@ -14,7 +15,7 @@ const STEPS = [1, 5, 10];
  * condiciones y quitarlo del mapa, sin bajar al panel de la derecha. Solo la ve el DM (no en presentación).
  */
 export function QuickBar() {
-  const { combatants, tokens, activeMapId, damage, heal, toggleCondition, removeToken } = useBattle();
+  const { combatants, tokens, activeMapId, damage, heal, toggleCondition, removeToken } = useBattle(useShallow((s) => ({ combatants: s.combatants, tokens: s.tokens, activeMapId: s.activeMapId, damage: s.damage, heal: s.heal, toggleCondition: s.toggleCondition, removeToken: s.removeToken })));
   const id = useUi((s) => s.selectedId);
   const c = id ? combatants.find((x) => x.id === id) : undefined;
   const [amount, setAmount] = useState(5);

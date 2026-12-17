@@ -257,7 +257,7 @@ export const GUIDE: GuideChapter[] = [
         steps: [
           "Mover **solo su ficha** (no atraviesa muros), medir, poner hasta 3 áreas de conjuro propias y dibujar si lo permites.",
           "Ve su vida arriba, la lista de jugadores y el orden de turnos, y puede hacer zoom y moverse por el mapa.",
-          "Tú decides cuándo se mueve: **Libre**, **Solo en su turno** o **Bloqueado**, en el diálogo de dispositivos.",
+          "Tú decides cuándo se mueve: **Libre**, **Solo en su turno** o **Bloqueado**, en el diálogo de dispositivos. Con **Solo en su turno** (la regla de partida), en combate cada jugador mueve solo en su turno y no puede pasarse del movimiento que le queda; su pantalla le dice cuánto le queda.",
         ],
       },
       {

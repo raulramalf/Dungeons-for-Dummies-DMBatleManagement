@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { SCENE_ANIMS, animOf, animProp, type SceneAnim } from "../state/sceneAnim";
 import { useBattle } from "../state/store";
 import { releaseSceneImage, useScenes } from "../state/scenes";
@@ -103,7 +104,7 @@ function ScenesButton() {
 }
 
 export function NarrationPanel() {
-  const { narration, setNarration } = useBattle();
+  const { narration, setNarration } = useBattle(useShallow((s) => ({ narration: s.narration, setNarration: s.setNarration })));
   return (
     <div>
       <div className="narr-head">

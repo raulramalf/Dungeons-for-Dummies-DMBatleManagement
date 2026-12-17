@@ -69,20 +69,33 @@ export function startSync() {
   if (isPlayerView) {
     ch.onmessage = (e) => {
       const m = e.data;
-      if (m?.type === "state" && m.state && typeof m.state === "object") useBattle.setState(m.state);
+      if ((m?.type === "state" || m?.type === "patch") && m.state && typeof m.state === "object") useBattle.setState(m.state);
       else if (m?.type === "mode" && (m.mode === "live" || m.mode === "narration" || m.mode === "blank")) useScreen.setState({ mode: m.mode });
       else if (m?.type === "cam" && m.cam) { lastCam = m.cam; camListeners.forEach((l) => l(m.cam)); }
     };
-    const hello = () => ch.postMessage({ type: "hello" });
-    hello(); setInterval(hello, 2000);
+    // La primera vez pide todo («fresh»); luego solo avisa de que sigue mirando.
+    ch.postMessage({ type: "hello", fresh: true });
+    setInterval(() => ch.postMessage({ type: "hello" }), 2000);
     return;
   }
   // DM
+  // Solo viaja lo que cambió (comparando por referencia): mover una ficha ya no copia todos los mapas y su niebla.
   let queued = false;
+  const sent = new Map<string, unknown>();
+  const full = () => { const st = snapshot(); sent.clear(); for (const [k, v] of Object.entries(useBattle.getState())) sent.set(k, v); return st; };
   const push = () => {
     if (queued || !useLink.getState().peers) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; ch.postMessage({ type: "state", state: snapshot() }); if (lastCam) ch.postMessage({ type: "cam", cam: lastCam }); });
+    requestAnimationFrame(() => {
+      queued = false;
+      const now = useBattle.getState() as unknown as Record<string, unknown>;
+      const changed = Object.keys(now).filter((k) => typeof now[k] !== "function" && sent.get(k) !== now[k]);
+      if (changed.length === 0) return;
+      const snap = snapshot();
+      const part: Record<string, unknown> = {};
+      for (const k of changed) { sent.set(k, now[k]); if (k in snap) part[k] = snap[k]; }
+      if (Object.keys(part).length) ch.postMessage({ type: "patch", state: part });
+    });
   };
   useBattle.subscribe(push);
   ch.onmessage = (e) => {
@@ -91,7 +104,8 @@ export function startSync() {
     lastHello = Date.now();
     if (first) useLink.setState({ peers: true });
     // Una ventana nueva (o recargada) pide todo de golpe.
-    ch.postMessage({ type: "state", state: snapshot() });
+    if (!first && !e.data.fresh) return;
+    ch.postMessage({ type: "state", state: full() });
     ch.postMessage({ type: "mode", mode: useScreen.getState().mode });
     if (lastCam) ch.postMessage({ type: "cam", cam: lastCam });
   };

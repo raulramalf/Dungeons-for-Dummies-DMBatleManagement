@@ -104,3 +104,23 @@ describe("mover la ficha propia", () => {
     expect(checkMove(blocked, "a", "free", cx(9), cx(10))).toEqual({ ok: false, why: "Un muro te lo impide." });
   });
 });
+
+describe("movimiento limitado en su turno", () => {
+  // Velocidad 30 pies = 6 casillas de 1,5 m. Está en la casilla (5,10).
+  it("no pasa de lo que le queda", () => {
+    const r = checkMove(state({ started: true, turnIndex: 0 }), "a", "turn", cx(15), cx(10));
+    expect(r).toMatchObject({ ok: true, x: cx(11), tired: true });
+  });
+  it("descuenta lo ya recorrido", () => {
+    const yaMovido = state({ started: true, turnIndex: 0, combatants: [{ ...pc("a"), turn: { action: false, bonus: false, reaction: false, moved: 20, dash: false } } as Combatant, pc("b")] });
+    expect(checkMove(yaMovido, "a", "turn", cx(15), cx(10))).toMatchObject({ ok: true, x: cx(7), tired: true });
+  });
+  it("sin movimiento no se mueve", () => {
+    const agotado = state({ started: true, turnIndex: 0, combatants: [{ ...pc("a"), turn: { action: false, bonus: false, reaction: false, moved: 30, dash: false } } as Combatant, pc("b")] });
+    expect(checkMove(agotado, "a", "turn", cx(7), cx(10))).toMatchObject({ ok: false, why: expect.stringMatching(/gastado/) });
+  });
+  it("«Libre» y fuera de combate no lo limitan", () => {
+    expect(checkMove(state({ started: true, turnIndex: 0 }), "a", "free", cx(15), cx(10))).toMatchObject({ ok: true, x: cx(15) });
+    expect(checkMove(state({ started: false }), "a", "turn", cx(15), cx(10))).toMatchObject({ ok: true, x: cx(15) });
+  });
+});

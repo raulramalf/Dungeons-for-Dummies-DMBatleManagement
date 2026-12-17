@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useBattle } from "../state/store";
 import { useUi } from "../state/ui";
 import { HpBar } from "./HpBar";
@@ -30,7 +31,7 @@ function InitiativeInput({ id, value }: { id: string; value: number }) {
 }
 
 export function InitiativeList() {
-  const { combatants, turnIndex, toggleReveal, toggleHidden, removeCombatant } = useBattle();
+  const { combatants, turnIndex, toggleReveal, toggleHidden, removeCombatant } = useBattle(useShallow((s) => ({ combatants: s.combatants, turnIndex: s.turnIndex, toggleReveal: s.toggleReveal, toggleHidden: s.toggleHidden, removeCombatant: s.removeCombatant })));
   const [lookId, setLookId] = useState<string | null>(null);
   const selectedId = useUi((s) => s.selectedId);
   // Pulsar a quien ya está elegido (o a quien tiene el turno) vuelve a la ficha del turno.

@@ -224,7 +224,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     ctx.fillStyle = opaque ? "rgb(8,4,6)" : "rgba(8,4,6,.62)";
     ctx.fillRect(0, 0, fogCv.width, fogCv.height);
     for (const k of m.revealed) { const [x, y] = k.split(",").map(Number); ctx.clearRect(x * FOG_PX, y * FOG_PX, FOG_PX, FOG_PX); }
-    fogTex.needsUpdate = true; mark();
+    fogTex.needsUpdate = true; markCam();               // la niebla no proyecta sombras
   };
 
   // ---------------------------------------------------------------- terreno editable (materiales y alturas por casilla)
@@ -688,6 +688,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
 
   // ---------------------------------------------------------------- fichas
   const tokenObjs = new Map<string, TokenObj>();
+  let tokenShape = "";
   let hitTargets: THREE.Object3D[] = [];
   let drag: { id: string; x: number; y: number; size: number } | null = null;
 
@@ -711,7 +712,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   };
 
   const redrawToken = (o: TokenObj, art: TokenArt) => {
-    drawTokenArt(o.canvas.getContext("2d")!, art, o.portrait); o.tex.needsUpdate = true; mark();
+    drawTokenArt(o.canvas.getContext("2d")!, art, o.portrait); o.tex.needsUpdate = true; markCam(); // la textura no cambia las sombras
   };
 
   const updateTokens = (p: Map3DProps) => {
@@ -751,11 +752,16 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       hitTargets.push(o.sprite, o.pedestal);
       o.sprite.userData.tokenId = t.id; o.pedestal.userData.tokenId = t.id;
     }
+    let removed = false;
     for (const [id, o] of tokenObjs) {
       if (seen.has(id)) continue;
-      tokenLayer.remove(o.group); disposeObj(o.group); o.tex.dispose(); tokenObjs.delete(id);
+      tokenLayer.remove(o.group); disposeObj(o.group); o.tex.dispose(); tokenObjs.delete(id); removed = true;
     }
-    mark();
+    // Las sombras solo se recalculan si alguna ficha se movió, cambió de tamaño, apareció o desapareció
+    // (un cambio de vida o de turno solo repinta): recalcularlas era la mitad del coste de cada clic.
+    let shape = "";
+    for (const [id, o] of tokenObjs) { const g = o.group; shape += `${id}:${g.position.x.toFixed(3)},${g.position.y.toFixed(3)},${g.position.z.toFixed(3)},${o.pedestal.scale.x},${g.visible};`; }
+    if (removed || shape !== tokenShape) { tokenShape = shape; mark(); } else markCam();
   };
 
   // ---------------------------------------------------------------- plantillas de área

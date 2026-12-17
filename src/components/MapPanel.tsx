@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useBattle } from "../state/store";
 import { imageSize, loadImage, saveImage } from "../state/images";
 import { releaseMapImages } from "../state/mapImages";
@@ -95,7 +96,7 @@ function useTerrainImage(map: MapDef | null, hideBarriers = false): string | nul
 export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const { maps, activeMapId, tokens, combatants, turnIndex,
     templates, addMap, updateMap, removeMap, setActiveMap, placeToken, moveToken, removeToken, drawOnImage, paintFog, setFogAll, setVision, setRoomVisible, toggleFeature, travelStairs, moveTokenToFloor, addFeature, updateFeature, removeFeature, clearFeatures,
-    addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle();
+    addTemplate, updateTemplate, removeTemplate, clearTemplates } = useBattle(useShallow((s) => ({ maps: s.maps, activeMapId: s.activeMapId, tokens: s.tokens, combatants: s.combatants, turnIndex: s.turnIndex, templates: s.templates, addMap: s.addMap, updateMap: s.updateMap, removeMap: s.removeMap, setActiveMap: s.setActiveMap, placeToken: s.placeToken, moveToken: s.moveToken, removeToken: s.removeToken, drawOnImage: s.drawOnImage, paintFog: s.paintFog, setFogAll: s.setFogAll, setVision: s.setVision, setRoomVisible: s.setRoomVisible, toggleFeature: s.toggleFeature, travelStairs: s.travelStairs, moveTokenToFloor: s.moveTokenToFloor, addFeature: s.addFeature, updateFeature: s.updateFeature, removeFeature: s.removeFeature, clearFeatures: s.clearFeatures, addTemplate: s.addTemplate, updateTemplate: s.updateTemplate, removeTemplate: s.removeTemplate, clearTemplates: s.clearTemplates })));
   const map = maps.find((m) => m.id === activeMapId) ?? null;
   // Pantalla de un jugador: solo mueve su ficha, y lo hace pidiéndoselo al DM (que comprueba y decide).
   const me = useViewer((s) => s.me), lastAsk = useRef(0);

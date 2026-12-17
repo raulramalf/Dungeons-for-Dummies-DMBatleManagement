@@ -1,11 +1,12 @@
 import { useBattle } from "../state/store";
+import { useShallow } from "zustand/react/shallow";
 import type { Combatant } from "../state/types";
 import { STANDARD_ACTIONS, fmtDist, fromFeet, moveBudget, speedOf, toFeet, turnOf } from "../state/turn";
 import { NumInput } from "./NumInput";
 
 /** Economía del turno: acción, acción adicional, reacción y movimiento, con las acciones estándar de 2024. */
 export function TurnPanel({ c, isTurn }: { c: Combatant; isTurn: boolean }) {
-  const { spendTurn, standardAction, setSpeed, resetTurn, setMoved, started, maps, activeMapId } = useBattle();
+  const { spendTurn, standardAction, setSpeed, resetTurn, setMoved, started, maps, activeMapId } = useBattle(useShallow((s) => ({ spendTurn: s.spendTurn, standardAction: s.standardAction, setSpeed: s.setSpeed, resetTurn: s.resetTurn, setMoved: s.setMoved, started: s.started, maps: s.maps, activeMapId: s.activeMapId })));
   const unit = maps.find((m) => m.id === activeMapId)?.unit ?? "m";
   const t = turnOf(c);
   const budget = moveBudget(c);

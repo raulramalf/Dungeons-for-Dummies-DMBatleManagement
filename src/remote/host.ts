@@ -50,10 +50,14 @@ function handleControl(p: Peer, m: Record<string, unknown>) {
     if (live && now - p.lastMove < 25) return;               // frena a quien manda demasiadas peticiones (soltar siempre pasa)
     p.lastMove = now;
     const who = p.claim;
+    // Con el movimiento contado por turno, el camino del arrastre no se aplica (ir y volver gastaría movimiento):
+    // solo cuenta donde suelta la ficha, desde donde estaba.
+    if (live && st.started && usePlay.getState().mode === "turn") return;
     if (who && live) holdVision(who, true);
     const r = checkMove(st, who, usePlay.getState().mode, m.x, m.y);
     if (!r.ok) { if (who && !live) holdVision(who, false); if (r.why) p.ch?.send({ t: "deny", why: r.why }); return; }
     st.moveToken(r.tokenId, r.x, r.y);
+    if (r.tired && !live) p.ch?.send({ t: "deny", why: "No te queda más movimiento este turno." });
     if (who && !live) holdVision(who, false);                // al soltar: se desvela lo que ve desde ahí
   } else if (m.t === "draw") {
     const sk = useSketch.getState();

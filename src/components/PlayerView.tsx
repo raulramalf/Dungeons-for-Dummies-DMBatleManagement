@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { animOf } from "../state/sceneAnim";
 import { useBattle } from "../state/store";
 import { useUi } from "../state/ui";
@@ -16,7 +17,7 @@ import { parseJoin, parseRoom } from "../remote/protocol";
 
 /** Lo que ven los jugadores: solo lectura, sin herramientas, siguiendo en vivo la consola del DM. */
 export function PlayerView() {
-  const { combatants, turnIndex, started, round, narration, maps, activeMapId } = useBattle();
+  const { combatants, turnIndex, started, round, narration, maps, activeMapId } = useBattle(useShallow((s) => ({ combatants: s.combatants, turnIndex: s.turnIndex, started: s.started, round: s.round, narration: s.narration, maps: s.maps, activeMapId: s.activeMapId })));
   const mode = useScreen((s) => s.mode);
   const hasMap = maps.some((m) => m.id === activeMapId);
   const status = useViewer((s) => s.status);

@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { cleanLook, type Look } from "./look";
 import { cleanSheet, type Section } from "./sheet";
-import { persist, createJSONStorage } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+import { deferredStorage } from "./deferredStorage";
 import { isPlayerView } from "../view";
 import { BARRIER, VOID, WALL, WALL_HEIGHT, clampSize, emptyTerrain, isWallMat, resizeTerrain } from "./terrain";
 import { generateMap, type GenKind } from "./mapGen";
@@ -832,7 +833,10 @@ export const useBattle = create<BattleStore>()(
     {
       name: "dfd-battle-v1",
       // La ventana de jugadores solo lee: nunca debe escribir en el almacenamiento del DM.
-      storage: createJSONStorage(() => (isPlayerView ? { getItem: () => null, setItem: () => {}, removeItem: () => {} } : localStorage)),
+      // Se guarda sin bloquear (ver deferredStorage) y sin el historial de deshacer, que repetía la lista de
+      // combatientes hasta 50 veces y era casi todo el tamaño guardado.
+      storage: deferredStorage<Partial<Battle>>(() => (isPlayerView ? null : localStorage)),
+      partialize: (s) => { const { past: _p, ...rest } = s; void _p; return rest as Partial<Battle>; },
       version: 4,
       // v1 no tenía mapas ni el módulo «map»; v2 no tenía niebla ni escala; v3 no tenía plantillas.
       migrate: (old: any) => ({

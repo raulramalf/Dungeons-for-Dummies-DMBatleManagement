@@ -2,6 +2,7 @@ import type { Combatant, MapDef, Token } from "../state/types";
 import { cellAt, cellKey } from "../state/geometry";
 import { blocksSight } from "../state/vision";
 import type { MoveMode } from "../state/play";
+import { moveLeft, toFeet } from "../state/turn";
 
 /**
  * Lo que un jugador puede pedirle a la consola del DM. Todo es puro y se comprueba aquí: el dispositivo del jugador
@@ -38,7 +39,7 @@ function line(x0: number, y0: number, x1: number, y1: number): [number, number][
   return out;
 }
 
-export type MoveResult = { ok: true; tokenId: string; x: number; y: number; stopped: boolean } | { ok: false; why: string };
+export type MoveResult = { ok: true; tokenId: string; x: number; y: number; stopped: boolean; tired?: boolean } | { ok: false; why: string };
 
 /**
  * Mueve la ficha de un jugador hacia (x, y) (0–1 del mapa): avanza casilla a casilla por la recta y se detiene ante un muro
@@ -57,15 +58,22 @@ export function checkMove(s: PlayState, claimed: string | null, mode: MoveMode, 
   const tok = s.tokens.find((t) => t.mapId === map.id && t.combatantId === claimed);
   if (!tok) return { ok: false, why: "Tu personaje no está en el mapa." };
 
+  // «Solo en su turno», con el combate empezado: tampoco puede pasarse del movimiento que le queda este turno.
+  const budgeted = mode === "turn" && s.started;
+  const cellFt = toFeet(map.cellDist, map.unit);
+  const maxCells = budgeted ? (cellFt > 0 ? Math.floor(moveLeft(me) / cellFt + 1e-6) : 0) : MAX_STEP;
+  if (budgeted && maxCells <= 0) return { ok: false, why: "Ya has gastado tu movimiento de este turno." };
+
   const from = cellAt(map, tok.x, tok.y), to = cellAt(map, Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y)));
-  let at = { cx: from.cx, cy: from.cy }, steps = 0, stopped = false;
+  let at = { cx: from.cx, cy: from.cy }, steps = 0, stopped = false, tired = false;
   for (const [cx, cy] of line(from.cx, from.cy, to.cx, to.cy).slice(1)) {
-    if (steps >= MAX_STEP || blocksSight(map, cx, cy)) { stopped = true; break; }
+    if (blocksSight(map, cx, cy) || steps >= MAX_STEP) { stopped = true; break; }
+    if (steps >= maxCells) { stopped = true; tired = true; break; }
     at = { cx, cy }; steps++;
   }
   // Si ya está en esa casilla (o chocó de inmediato) no hay movimiento.
   if (cellKey(at.cx, at.cy) === cellKey(from.cx, from.cy) && Math.abs(tok.x - (from.cx + 0.5) / map.cols) < 1e-6 && Math.abs(tok.y - (from.cy + 0.5) / map.rows) < 1e-6) {
-    return { ok: false, why: stopped ? "Un muro te lo impide." : "" };   // soltarla en su misma casilla no es un error: no se avisa
+    return { ok: false, why: tired ? "Ya has gastado tu movimiento de este turno." : stopped ? "Un muro te lo impide." : "" };   // soltarla en su misma casilla no es un error: no se avisa
   }
-  return { ok: true, tokenId: tok.id, x: (at.cx + 0.5) / map.cols, y: (at.cy + 0.5) / map.rows, stopped };
+  return { ok: true, tokenId: tok.id, x: (at.cx + 0.5) / map.cols, y: (at.cy + 0.5) / map.rows, stopped, ...(tired ? { tired } : {}) };
 }

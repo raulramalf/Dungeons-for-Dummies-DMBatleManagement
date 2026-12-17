@@ -1,4 +1,5 @@
 import { releaseMapImages } from "../state/mapImages";
+import { useShallow } from "zustand/react/shallow";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useBattle } from "../state/store";
 import { useUi, type Tool } from "../state/ui";
@@ -35,7 +36,7 @@ export type { Item as MenuItem };
 
 /** Todos los menús de la app como datos: los usan la barra de menús y la paleta de comandos (Ctrl+K). */
 export function useMenus(a: MenuActions): Menu[] {
-  const b = useBattle();
+  const b = useBattle(useShallow((s) => ({ activeMapId: s.activeMapId, addFloor: s.addFloor, combatants: s.combatants, convertOverlay: s.convertOverlay, drawOnImage: s.drawOnImage, maps: s.maps, modules: s.modules, nextTurn: s.nextTurn, past: s.past, prevTurn: s.prevTurn, removeMap: s.removeMap, removeMaps: s.removeMaps, resetBattle: s.resetBattle, rollInitiative: s.rollInitiative, setFogAll: s.setFogAll, setModules: s.setModules, shelveMaps: s.shelveMaps, started: s.started, toggleModule: s.toggleModule, traceImageMap: s.traceImageMap, undo: s.undo, updateMap: s.updateMap })));
   const ui = useUi();
   const pref = useSyncExternalStore(onQuality, getPref, getPref);
   const shadows = useSyncExternalStore(onQuality, shadowsOn, shadowsOn);

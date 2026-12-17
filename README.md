@@ -324,7 +324,7 @@ dispositivo, corto si el DM está conectado a la web).
    El DM también puede asignarlo o quitarlo desde la lista de dispositivos.
 2. Arrastra **solo su ficha**, en 2D o en 3D. El móvil no decide nada: pide el movimiento y el DM lo comprueba.
 3. La ficha avanza casilla a casilla por la recta y **se detiene ante un muro** (nunca lo atraviesa), a lo sumo 30 casillas por petición.
-4. El DM elige la regla: **Libre**, **Solo en su turno** (en combate; fuera de él es libre) o **Bloqueado**.
+4. El DM elige la regla: **Libre**, **Solo en su turno** (la de partida: en combate, cada jugador solo mueve en su turno y sin pasarse del movimiento que le queda; fuera de combate es libre) o **Bloqueado**.
 5. Con **Visión de los jugadores** (Ajustes del mapa, junto a la niebla) la niebla se desvela sola alrededor de cada
    personaje (alcance en casillas, sin atravesar muros). Lo desvelado queda desvelado; el DM lo vuelve a tapar con el pincel.
    Dan visión los personajes y los aliados en pie, no los enemigos. La niebla se desvela al soltar la ficha (cuando se coloca o se acaba de arrastrar), no mientras se arrastra.
@@ -450,3 +450,10 @@ La ficha aplica las reglas de 2024: tipo de daño con resistencias, vulnerabilid
 ## Fotos de personajes que no se pueden copiar
 
 Los avatares de los personajes de la web suelen ser direcciones de otros sitios (Pinterest, Imgur…) que no dejan que la app los descargue (CORS). La app intenta copiarlos directamente y, si no puede, a través de `/api/v1/imagen` de la web. Si ninguna de las dos funciona, guarda la dirección y muestra la foto tal cual en la lista, la ficha, el mapa 2D y la pantalla de jugadores (para verse no hace falta CORS). En el mapa 3D sale con las iniciales, porque una textura sí necesita poder leer la imagen. Los personajes importados antes de este cambio hay que volver a importarlos.
+
+## Rendimiento
+
+- **Guardado sin bloqueos:** la batalla se guarda en el navegador cuando la app lleva un momento quieta (y al cerrar o esconder la pestaña), no en cada clic. El historial de deshacer ya no se guarda: tras recargar se empieza con el historial vacío.
+- **Ventana de jugadores:** solo recibe lo que cambia, no la batalla entera en cada cambio ni cada 2 segundos.
+- **Menos repintado:** cada panel se actualiza solo cuando cambia lo que enseña.
+- **3D:** un cambio de vida o de turno ya no recalcula las sombras; solo al mover, añadir o quitar fichas.

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useBattle } from "../state/store";
 import { useRolls } from "../state/rolls";
 import type { Combatant } from "../state/types";
@@ -9,7 +10,7 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
 /** Muerte y concentración: avisos que mandan en el momento. */
 export function RulesAlerts({ c }: { c: Combatant }) {
-  const { rollDeathSave, stabilize, resolveConcentration } = useBattle();
+  const { rollDeathSave, stabilize, resolveConcentration } = useBattle(useShallow((s) => ({ rollDeathSave: s.rollDeathSave, stabilize: s.stabilize, resolveConcentration: s.resolveConcentration })));
   const roll = useRolls((s) => s.roll);
   const d = c.death;
   return (
@@ -50,7 +51,7 @@ export function RulesAlerts({ c }: { c: Combatant }) {
 
 /** Defensas, duraciones, agotamiento, inspiración, espacios de conjuro, usos y descansos. */
 export function RulesPanel({ c }: { c: Combatant }) {
-  const { setRules, setCondRounds, rest } = useBattle();
+  const { setRules, setCondRounds, rest } = useBattle(useShallow((s) => ({ setRules: s.setRules, setCondRounds: s.setCondRounds, rest: s.rest })));
   const [newUse, setNewUse] = useState({ name: "", max: 1, recharge: "long" as Recharge });
   const slots = c.slots ?? Array(9).fill(0);
   const used = c.slotsUsed ?? Array(9).fill(0);

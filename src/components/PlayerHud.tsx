@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useBattle } from "../state/store";
+import { fmtDist, moveLeft } from "../state/turn";
 import { claimCharacter, releaseCharacter, useViewer } from "../remote/viewer";
 import { MOVE_LABEL } from "../state/play";
 import { HpBar } from "./HpBar";
@@ -14,6 +15,7 @@ export function PlayerHud() {
   const combatants = useBattle((s) => s.combatants);
   const turnId = useBattle((s) => (s.started ? s.combatants[s.turnIndex]?.id : null));
   const mine = combatants.find((c) => c.id === me);
+  const unit = useBattle((s) => s.maps.find((m) => m.id === s.activeMapId)?.unit ?? "m");
 
   useEffect(() => {
     if (!notice) return;
@@ -62,6 +64,9 @@ export function PlayerHud() {
         <strong>{mine.name}</strong>
       </div>
       <span className={`ph-rule ${rule}`} title="Quién puede mover ahora">{rule === "turn" ? (yourTurn || turnId === null ? "Tu turno" : "Espera tu turno") : MOVE_LABEL[rule]}</span>
+      {rule === "turn" && yourTurn && turnId !== null && mine && (
+        <span className="ph-move" title="Movimiento que te queda este turno">Te quedan {fmtDist(moveLeft(mine), unit)}</span>
+      )}
       <button type="button" className="btn" onClick={releaseCharacter}>Cambiar</button>
     </div>
     {notice && <p role="status" aria-live="polite" className="ph-notice">{notice}</p>}

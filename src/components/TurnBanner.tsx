@@ -1,11 +1,12 @@
 import { useBattle } from "../state/store";
+import { useShallow } from "zustand/react/shallow";
 import { useUi } from "../state/ui";
 import { HpBar } from "./HpBar";
 import { Icon } from "./Icon";
 
 /** Resumen compacto del turno: siempre visible arriba del panel; pulsarlo abre su ficha completa. */
 export function TurnBanner({ onOpen }: { onOpen: () => void }) {
-  const { combatants, turnIndex, round, started } = useBattle();
+  const { combatants, turnIndex, round, started } = useBattle(useShallow((s) => ({ combatants: s.combatants, turnIndex: s.turnIndex, round: s.round, started: s.started })));
     const c = combatants[turnIndex];
   if (!c) return <p className="empty turn-empty">Cuando haya combatientes, aquí verás al que tiene el turno.</p>;
   return (

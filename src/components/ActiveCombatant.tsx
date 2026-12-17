@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useBattle } from "../state/store";
 import { useUi } from "../state/ui";
 import { CONDITIONS } from "../state/types";
@@ -14,7 +15,7 @@ import { RulesAlerts, RulesPanel } from "./RulesPanel";
 import { DAMAGE_TYPES } from "../state/rules";
 
 export function ActiveCombatant() {
-  const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait, spendTurn } = useBattle();
+  const { combatants, turnIndex, damage, heal, setTempHp, toggleCondition, setPortrait, spendTurn } = useBattle(useShallow((s) => ({ combatants: s.combatants, turnIndex: s.turnIndex, damage: s.damage, heal: s.heal, setTempHp: s.setTempHp, toggleCondition: s.toggleCondition, setPortrait: s.setPortrait, spendTurn: s.spendTurn })));
   const [amount, setAmount] = useState(5);
   const [look, setLook] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);

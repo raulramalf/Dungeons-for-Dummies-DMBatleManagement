@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useBattle } from "../state/store";
 import { useUi } from "../state/ui";
 import { Icon } from "./Icon";
@@ -14,7 +15,7 @@ const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
  */
 export function CommandPalette({ a, onClose }: { a: MenuActions; onClose: () => void }) {
   const menus = useMenus(a);
-  const { combatants, maps, activeMapId, setActiveMap } = useBattle();
+  const { combatants, maps, activeMapId, setActiveMap } = useBattle(useShallow((s) => ({ combatants: s.combatants, maps: s.maps, activeMapId: s.activeMapId, setActiveMap: s.setActiveMap })));
   const [q, setQ] = useState("");
   const [cur, setCur] = useState(0);
   const dlg = useRef<HTMLDialogElement>(null);
