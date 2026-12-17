@@ -7,7 +7,7 @@ export const ITEM_KINDS: ItemKind[] = ["partida", "mapa", "encuentros", "escenas
 export const KIND_LABEL: Record<ItemKind, string> = { partida: "Partida", mapa: "Mapa", encuentros: "Encuentros", escenas: "Escenas" };
 
 export interface LibFolder { id: number; nombre: string; campanaId: number | null; campana: string | null }
-export interface LibItem { id: number; carpetaId: number | null; tipo: ItemKind; nombre: string; resumen: string | null; tamano: number; actualizado: string }
+export interface LibItem { id: number; carpetaId: number | null; tipo: ItemKind; nombre: string; resumen: string | null; tamano: number; actualizado: string; miniatura: string | null }
 export interface Library { carpetas: LibFolder[]; elementos: LibItem[]; campanas: { id: number; nombre: string }[]; maxDatos: number }
 
 type Obj = Record<string, unknown>;
@@ -29,6 +29,8 @@ export const parseItem = (r: Obj): LibItem | null => {
     id, tipo, carpetaId: optNum(r.carpeta_id), nombre: str(r.nombre, 120) || "Sin nombre",
     resumen: typeof r.resumen === "string" ? r.resumen.slice(0, 200) : null, tamano: num(r.tamano),
     actualizado: typeof r.actualizado === "string" ? r.actualizado : "",
+    // Solo imágenes en data URL (nunca una dirección que el navegador vaya a pedir fuera).
+    miniatura: typeof r.miniatura === "string" && /^data:image\/(webp|jpeg|png);base64,/.test(r.miniatura) ? r.miniatura : null,
   };
 };
 
@@ -65,13 +67,13 @@ export const deleteFolder = (id: number, withContent: boolean) =>
 /** Subir puede tardar con mapas grandes: se da más margen que al resto. */
 const UPLOAD_MS = 90_000;
 
-export const saveItem = (p: { tipo: ItemKind; nombre: string; resumen: string; carpetaId: number | null; datos: string }) =>
+export const saveItem = (p: { tipo: ItemKind; nombre: string; resumen: string; carpetaId: number | null; datos: string; miniatura?: string | null }) =>
   authed(async (b, t) => one(await request(b, "/biblioteca/elementos", {
     method: "POST", token: t, timeoutMs: UPLOAD_MS,
-    body: { tipo: p.tipo, nombre: p.nombre, resumen: p.resumen, carpeta_id: p.carpetaId, datos: p.datos },
+    body: { tipo: p.tipo, nombre: p.nombre, resumen: p.resumen, carpeta_id: p.carpetaId, datos: p.datos, miniatura: p.miniatura ?? null },
   }), "elemento", parseItem));
 
-export const updateItem = (id: number, patch: { nombre?: string; resumen?: string; carpeta_id?: number | null; datos?: string }) =>
+export const updateItem = (id: number, patch: { nombre?: string; resumen?: string; carpeta_id?: number | null; datos?: string; miniatura?: string | null }) =>
   authed(async (b, t) => one(await request(b, `/biblioteca/elementos/${id}`, { method: "PUT", token: t, body: patch, timeoutMs: patch.datos ? UPLOAD_MS : undefined, notFound: "Ese elemento ya no existe." }), "elemento", parseItem));
 
 export const openItem = (id: number): Promise<string> =>

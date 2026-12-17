@@ -4,6 +4,7 @@ import { useEncounters } from "./encounters";
 import { useScenes } from "./scenes";
 import { applyImport, currentSource, exportText, type LibraryResult } from "./transferIO";
 import { parseImport, type ExportSource, type Scope } from "./transfer";
+import { thumbFor } from "./thumbnail";
 
 /** Qué parte del estado guarda cada tipo de elemento de la biblioteca. */
 export const SCOPE_OF: Record<ItemKind, Scope> = { partida: "all", mapa: "maps", encuentros: "encounters", escenas: "scenes" };
@@ -50,10 +51,10 @@ export function nothingToSave(kind: ItemKind, mapId?: string | null): string | n
 }
 
 /** Lo que se sube a la biblioteca: el mismo archivo que exporta la app, más su resumen. */
-export async function packItem(kind: ItemKind, mapId?: string | null): Promise<{ datos: string; resumen: string }> {
+export async function packItem(kind: ItemKind, mapId?: string | null): Promise<{ datos: string; resumen: string; miniatura: string | null }> {
   let src = currentSource();
   if (kind === "mapa") src = mapSource(src, mapId ?? src.activeMapId ?? "");
-  return { datos: await exportText(SCOPE_OF[kind], src), resumen: summarize(kind, src) };
+  return { datos: await exportText(SCOPE_OF[kind], src), resumen: summarize(kind, src), miniatura: await thumbFor(kind, src) };
 }
 
 /**

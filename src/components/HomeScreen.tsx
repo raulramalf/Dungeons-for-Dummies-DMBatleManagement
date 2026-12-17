@@ -10,6 +10,7 @@ import { nothingToSave, packItem, unpackItem } from "../state/libraryIO";
 import { useShallow } from "zustand/react/shallow";
 import { useBattle } from "../state/store";
 import { imageSize, saveImage } from "../state/images";
+import { thumbFromFile } from "../state/thumbnail";
 import { Icon } from "./Icon";
 
 const errText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : "Ocurrió un error inesperado.");
@@ -18,6 +19,9 @@ const SKIP_KEY = "dfd-home-skip";
 export const homeOnStart = () => localStorage.getItem(SKIP_KEY) !== "1";
 
 type Msg = { kind: "ok" | "error"; text: string } | null;
+/** Miniaturas que faltan: qué elementos ya se intentaron en esta visita y si la web no las admite. */
+const thumbTried = new Set<number>();
+let thumbsOff = false;
 /** «all» = todo; «none» = sin carpeta; número = esa carpeta. */
 type Sel = "all" | "none" | number;
 
@@ -213,9 +217,9 @@ function LibraryView({ onEnter }: { onEnter: () => void }) {
       const cols = 24;
       const name = file.name.replace(/\.[^.]+$/, "").slice(0, 80) || "Mapa";
       const id = useBattle.getState().addMap({ name, imageKey: key, cols, rows: Math.round((cols * height) / width) });
-      const { datos, resumen } = await packItem("mapa", id);
+      const { datos, resumen, miniatura } = await packItem("mapa", id);
       if (lib && datos.length > lib.maxDatos) throw new Error(`La imagen pesa demasiado (${fmtBytes(datos.length)}; máximo ${fmtBytes(lib.maxDatos)}). El mapa se ha creado en la app, pero no se ha subido: usa una imagen más ligera (JPG o WebP).`);
-      await saveItem({ tipo: "mapa", nombre: name, resumen, carpetaId: folderId, datos });
+      await saveItem({ tipo: "mapa", nombre: name, resumen, carpetaId: folderId, datos, miniatura });
       return `Mapa «${name}» subido a ${folder ? `«${folder.nombre}»` : "«Sin carpeta»"} y abierto en la app. Ajusta su cuadrícula en Mapa → Ajustar la cuadrícula.`;
     });
   };
@@ -225,6 +229,25 @@ function LibraryView({ onEnter }: { onEnter: () => void }) {
     try { setLib(await fetchLibrary()); setLoadErr(null); } catch (e) { setLoadErr(errText(e)); }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+
+  // Los elementos guardados sin miniatura (de antes de que existieran) la reciben aquí, de uno en uno y una sola vez.
+  useEffect(() => {
+    if (!lib || thumbsOff) return;
+    const next = lib.elementos.find((e) => !e.miniatura && !thumbTried.has(e.id));
+    if (!next) return;
+    thumbTried.add(next.id);
+    let alive = true;
+    void (async () => {
+      try {
+        const mini = await thumbFromFile(next.tipo, await openItem(next.id));
+        if (!mini || !alive) return;
+        const saved = await updateItem(next.id, { miniatura: mini });
+        if (!saved.miniatura) { thumbsOff = true; return; } // la web aún no guarda miniaturas (falta migrar): no se insiste
+        setLib((l) => l && { ...l, elementos: l.elementos.map((e) => (e.id === saved.id ? { ...e, miniatura: saved.miniatura } : e)) });
+      } catch { /* sin miniatura no pasa nada */ }
+    })();
+    return () => { alive = false; };
+  }, [lib]);
 
   const folderId = typeof sel === "number" ? sel : null;
   const folder = lib?.carpetas.find((c) => c.id === folderId) ?? null;
@@ -251,9 +274,9 @@ function LibraryView({ onEnter }: { onEnter: () => void }) {
     setSaving({ tipo: t, nombre: defaultName(t, mapId), mapId });
   };
   const doSave = (s: NonNullable<typeof saving>) => run("save", async () => {
-    const { datos, resumen } = await packItem(s.tipo, s.mapId);
+    const { datos, resumen, miniatura } = await packItem(s.tipo, s.mapId);
     if (lib && datos.length > lib.maxDatos) throw new Error(`Pesa ${fmtBytes(datos.length)} y el máximo es ${fmtBytes(lib.maxDatos)}. Usa imágenes más ligeras o guarda los mapas por separado.`);
-    await saveItem({ tipo: s.tipo, nombre: s.nombre.trim() || defaultName(s.tipo, s.mapId), resumen, carpetaId: folderId, datos });
+    await saveItem({ tipo: s.tipo, nombre: s.nombre.trim() || defaultName(s.tipo, s.mapId), resumen, carpetaId: folderId, datos, miniatura });
     setSaving(null);
     return `Guardado en ${folder ? `«${folder.nombre}»` : "tu biblioteca"}.`;
   });
@@ -273,9 +296,9 @@ function LibraryView({ onEnter }: { onEnter: () => void }) {
     if (why) { setMsg({ kind: "error", text: why }); return; }
     if (!confirm(`¿Sustituir «${it.nombre}» por ${it.tipo === "mapa" ? "el mapa abierto" : it.tipo === "partida" ? "la partida actual" : `tus ${it.tipo} actuales`}?`)) return;
     void run(`over-${it.id}`, async () => {
-      const { datos, resumen } = await packItem(it.tipo, mapId);
+      const { datos, resumen, miniatura } = await packItem(it.tipo, mapId);
       if (lib && datos.length > lib.maxDatos) throw new Error(`Pesa ${fmtBytes(datos.length)} y el máximo es ${fmtBytes(lib.maxDatos)}.`);
-      await updateItem(it.id, { datos, resumen });
+      await updateItem(it.id, { datos, resumen, miniatura });
       return `«${it.nombre}» actualizado.`;
     });
   };
@@ -399,6 +422,9 @@ function LibraryView({ onEnter }: { onEnter: () => void }) {
           <ul className="home-items">
             {items.map((it) => (
               <li key={it.id} className="home-item">
+                <button className={`home-thumb${it.miniatura ? "" : " empty"}`} onClick={() => open(it)} disabled={!!busy} aria-label={`${it.tipo === "partida" ? "Abrir" : "Añadir"} ${it.nombre}`} tabIndex={-1}>
+                  {it.miniatura ? <img src={it.miniatura} alt="" loading="lazy" /> : <Icon n={KIND_ICON[it.tipo]} size={34} />}
+                </button>
                 <div className="home-item-top">
                   <span className={`kind kind-${it.tipo}`}><Icon n={KIND_ICON[it.tipo]} size={15} /> {KIND_LABEL[it.tipo]}</span>
                   <small>{it.actualizado ? new Date(it.actualizado).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" }) : ""} · {fmtBytes(it.tamano)}</small>

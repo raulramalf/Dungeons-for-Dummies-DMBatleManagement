@@ -22,16 +22,8 @@ export const GUIDE: GuideChapter[] = [
         ],
       },
       {
-        h: "La pantalla de inicio y tu biblioteca",
-        steps: [
-          "Al abrir la app sale el **inicio**: entra con el correo y la contraseña de tu cuenta de **Dungeons for Dummies**, o pulsa **Sin cuenta** para jugar solo en este dispositivo.",
-          "Tu nombre sale arriba a la derecha de la barra: púlsalo para volver al inicio y a tu biblioteca. Sin sesión pone **Entrar**.",
-          "Con la sesión iniciada ves tu **biblioteca**: crea carpetas con **Nueva carpeta** (puedes ligarlas a una de tus campañas) y guarda en la carpeta elegida la **partida actual**, **un mapa**, **tus encuentros** o **tus escenas**.",
-          "Para subir un mapa nuevo a una carpeta: ábrela y pulsa **Subir imagen de mapa**. La imagen se guarda en la carpeta y se abre en la app; luego ajusta su cuadrícula en **Mapa → Ajustar la cuadrícula**. Con **Un mapa de la app** subes uno que ya tengas creado.",
-          "**Abrir** una partida sustituye la batalla y los mapas de este dispositivo; un mapa, encuentros o escenas se **añaden** a lo que tienes. **Guardar encima** la actualiza con lo de ahora.",
-          "Lo guardado está en tu cuenta: entra desde otro dispositivo y lo tienes ahí. Cada elemento puede pesar hasta 4 MB (las imágenes de los mapas cuentan).",
-          "Vuelve al inicio cuando quieras con **Archivo → Inicio y biblioteca**. Si prefieres ir directo a la batalla, marca **No mostrar esta pantalla al abrir la app**.",
-        ],
+        h: "La pantalla de inicio",
+        p: "Al abrir la app sale el **inicio**: entra con tu cuenta de Dungeons for Dummies para tener tu **biblioteca** con carpetas, o pulsa **Probar sin cuenta** para jugar solo en este dispositivo. Todo lo explica el capítulo **Inicio, cuenta y biblioteca**.",
       },
       {
         h: "Cómo está organizada la pantalla",
@@ -46,6 +38,87 @@ export const GUIDE: GuideChapter[] = [
         h: "Dónde se guarda todo",
         p: "Todo se guarda solo en este navegador (no hace falta cuenta). Si cambias de dispositivo o quieres una copia, usa **Archivo → Exportar / importar…**. La app se puede instalar y funciona sin conexión.",
         tips: ["Borrar los datos del navegador borra tus batallas: exporta una copia de vez en cuando."],
+      },
+    ],
+  },
+  {
+    id: "library", title: "Inicio, cuenta y biblioteca", icon: "home",
+    intro: "Con tu cuenta de Dungeons for Dummies guardas partidas, mapas, encuentros y escenas en carpetas que tienes en cualquier dispositivo. Sin cuenta, la app funciona igual, pero todo se queda en este navegador.",
+    sections: [
+      {
+        h: "Entrar con tu cuenta",
+        steps: [
+          "Abre la app: sale la portada. Pulsa **Entrar con mi cuenta** (o baja hasta **Empieza ahora**).",
+          "Escribe el **correo** y la **contraseña** de la web de Dungeons for Dummies y pulsa **Iniciar sesión**.",
+          "Si usas otra web (una copia de pruebas, por ejemplo), cámbiala en **Dirección de la web** antes de entrar.",
+          "Ya dentro ves tu **biblioteca**. Tu nombre sale arriba a la derecha y en la barra de la batalla.",
+        ],
+        tips: [
+          "La contraseña no se guarda: la app recibe un permiso que caduca. **Cerrar sesión** lo anula en este dispositivo.",
+          "Con la misma sesión se importan personajes, enemigos y campañas (**Archivo → Conectar con la web…**).",
+        ],
+      },
+      {
+        h: "Ir y volver entre el inicio y la batalla",
+        steps: [
+          "**Volver a la batalla** (arriba a la derecha del inicio) o la tecla `Esc` cierran el inicio sin tocar nada.",
+          "Desde la batalla, pulsa **tu nombre** en la barra superior (o **Entrar** si no has iniciado sesión), o usa **Archivo → Inicio y biblioteca**.",
+          "Dentro de una carpeta, **‹ Todas las carpetas** te devuelve a la vista con todo.",
+          "Si prefieres ir directo a la batalla al abrir la app, marca **No mostrar esta pantalla al abrir la app** al pie del inicio.",
+        ],
+      },
+      {
+        h: "Carpetas",
+        steps: [
+          "Pulsa **Nueva carpeta**, ponle un nombre y, si quieres, elige una de tus **campañas**: la carpeta saldrá con el icono de la corona y el nombre de la campaña debajo.",
+          "**Todo** muestra todo lo que tienes; **Sin carpeta**, lo que no está en ninguna.",
+          "Con una carpeta abierta: **Renombrar**, cambiar su **campaña** con el desplegable, o **Borrar carpeta**. Al borrarla, lo que tenía dentro pasa a **Sin carpeta** (no se pierde).",
+        ],
+        tips: ["Una forma cómoda de ordenarte: una carpeta por campaña, o una por sesión con sus mapas y encuentros."],
+      },
+      {
+        h: "Subir un mapa a una carpeta",
+        steps: [
+          "Abre la carpeta y pulsa **Subir imagen de mapa**. Elige la imagen (JPG, PNG o WebP).",
+          "La imagen se guarda en la carpeta **y** se abre como mapa en la app, lista para usar.",
+          "Ajusta sus casillas para que cuadren con el dibujo en **Mapa → Ajustar la cuadrícula y los metros…**. Después, **Guardar encima** en su tarjeta guarda el mapa ya ajustado.",
+          "Si el mapa ya está en la app (de ejemplo, del editor o ya preparado), usa **Un mapa de la app**, elige cuál y ponle nombre.",
+        ],
+        tips: ["Cada elemento puede pesar hasta **4 MB**, imágenes incluidas. Si una imagen pesa más, el mapa se crea en la app pero no se sube: usa una versión más ligera (JPG o WebP)."],
+      },
+      {
+        h: "Guardar en la biblioteca",
+        p: "Con la carpeta elegida, la barra **Guardar aquí** sube lo que tienes ahora en la app:",
+        steps: [
+          "**Partida actual:** combatientes, turno y ronda, registro, narración y todos los mapas con sus fichas y su niebla, más tus encuentros y escenas guardados.",
+          "**Un mapa de la app:** solo ese mapa, con sus fichas, áreas, puertas y objetos.",
+          "**Mis encuentros:** todos tus encuentros guardados.",
+          "**Mis escenas:** todas tus escenas de narración guardadas, con sus imágenes.",
+        ],
+        tips: ["Si no hay carpeta abierta (estás en **Todo**), se guarda en **Sin carpeta**; luego lo puedes mover."],
+      },
+      {
+        h: "Cada elemento guardado",
+        steps: [
+          "**Miniatura:** cada tarjeta enseña una imagen pequeña del mapa (o de la primera escena con imagen). Pulsarla es lo mismo que **Abrir** o **Añadir**. Lo que guardaste antes de que hubiera miniaturas la recibe solo la primera vez que abres la biblioteca.",
+          "**Abrir** (partidas): sustituye la batalla y los mapas de este dispositivo por la partida guardada. Pide confirmación.",
+          "**Añadir** (mapas, encuentros y escenas): se suman a lo que ya tienes, sin borrar nada.",
+          "**Guardar encima:** actualiza ese elemento con lo que tienes ahora (la partida actual, el mapa abierto, o tus encuentros o escenas).",
+          "El **lápiz** lo renombra, el **desplegable** lo mueve a otra carpeta y la **papelera** lo borra (eso no se puede deshacer).",
+          "Los botones **Todos · Partida · Mapa · Encuentros · Escenas** filtran lo que ves.",
+        ],
+      },
+      {
+        h: "Sin cuenta",
+        p: "**Probar sin cuenta** (o **Seguir con mi batalla**) entra directo. Todo funciona, pero lo guardado vive solo en este navegador: para llevarlo a otro dispositivo usa **Archivo → Exportar / importar…**, o entra con tu cuenta y súbelo a la biblioteca.",
+      },
+      {
+        h: "Si la biblioteca da un error",
+        steps: [
+          "**«La biblioteca aún no está activada en la web»** o un **error 500**: falta ejecutar `php artisan migrate` en la base de datos de la web.",
+          "**«No estás conectado» / sesión caducada:** vuelve a iniciar sesión desde la portada.",
+          "**Las miniaturas no salen:** la web necesita su última migración; sin ella todo funciona, pero sin imágenes.",
+        ],
       },
     ],
   },

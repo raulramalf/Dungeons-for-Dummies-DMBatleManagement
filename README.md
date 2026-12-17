@@ -32,6 +32,8 @@ Al abrir la app sale una pantalla de inicio. Con la cuenta de Dungeons for Dummi
 carpetas (opcionalmente ligadas a una campaña) con partidas, mapas, encuentros y escenas guardados en la cuenta, que se abren desde
 cualquier dispositivo. Sin cuenta, todo sigue funcionando solo en el dispositivo. Se vuelve con **Archivo → Inicio y biblioteca**.
 
+Cada elemento lleva una miniatura (el mapa o la primera escena con imagen); los guardados antes de que existieran la reciben solos al abrir la biblioteca. Para las miniaturas la web necesita también la migración `add_miniatura_to_biblioteca_elementos`.
+
 Lo guardado es el mismo archivo que «Exportar» (con sus imágenes dentro), hasta 4 MB por elemento. La web necesita la ruta
 `/api/v1/biblioteca` (rama de la web con la migración `create_biblioteca_tables`: hay que ejecutar `php artisan migrate`).
 

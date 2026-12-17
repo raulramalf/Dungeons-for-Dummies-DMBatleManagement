@@ -553,3 +553,8 @@ dialog .table-wrap, dialog pre { overflow-x: auto; }
 .user-chip .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-back { justify-self: start; }
 @media (max-width: 720px) { .user-chip .user-name { display: none; } .user-chip { padding-inline: .35rem; } }
+.home-thumb { display: grid; place-items: center; margin: -.85rem -.85rem .1rem; aspect-ratio: 16 / 9; overflow: hidden; border: 0; border-bottom: 1px solid var(--linea); border-radius: var(--radio) var(--radio) 0 0; background: repeating-linear-gradient(45deg, var(--c-superficie-2) 0 10px, var(--c-superficie) 10px 20px); color: var(--t-tenue); cursor: pointer; padding: 0; }
+.home-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s; }
+.home-thumb:hover img { transform: scale(1.04); }
+.home-thumb:disabled { cursor: wait; }
+@media (prefers-reduced-motion: reduce) { .home-thumb img { transition: none; } }
