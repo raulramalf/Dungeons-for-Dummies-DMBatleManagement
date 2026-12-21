@@ -420,3 +420,7 @@ dialog .dialog-head { margin-bottom: .25rem; }
 .maps-list li.is-shelved .maps-info { opacity: .55; }
 .maps-list li.is-active strong { color: var(--c-oro-claro); }
 .map-shelved-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; margin: 0 0 1rem; color: var(--t-secundario); }
+
+/* Terreno editable: lienzo vivo (se repinta solo lo que cambia) */
+.board-terrain { position: absolute; inset: 0; pointer-events: none; z-index: 0; border-radius: inherit; overflow: hidden; }
+.board-terrain .terrain-cv, .board-over .terrain-cv { display: block; width: 100%; height: 100%; }

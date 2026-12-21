@@ -8,7 +8,7 @@ describe("terreno", () => {
     expect(t.mat[0]).toBe(1); expect(u.mat[0]).toBe(3); expect(u.h[5]).toBe(2);
     expect(patchTerrain(t, [0], { h: 99 }).h[0]).toBe(MAX_H);
     expect(patchTerrain(t, [0], { h: -99 }).h[0]).toBe(MIN_H);
-    expect(patchTerrain(t, [0], { mat: 999 }).mat[0]).toBe(1);   // material inexistente: se ignora
+    expect(patchTerrain(t, [0], { mat: 99999 }).mat[0]).toBe(1);   // material inexistente: se ignora
     expect(patchTerrain(t, [-1, 100], { mat: 2 }).mat.every((m) => m === 1)).toBe(true);
   });
   it("rectángulo, contorno y bote de pintura", () => {

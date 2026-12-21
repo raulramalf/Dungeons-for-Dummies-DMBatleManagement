@@ -377,7 +377,7 @@ export const useBattle = create<BattleStore>()(
             const mat = m.terrain.mat.map((v) => (v === VOID ? 2 : v === BARRIER ? WALL : v)); // la barrera invisible pasa a muro de verdad
             const h = m.terrain.mat.map((v) => (isWallMat(v) ? WALL_HEIGHT : 0));
             const { overlay: _o, ...rest } = m; void _o;
-            return { ...rest, terrain: { mat, h }, underlay: 0.5 };
+            return { ...rest, terrain: { ...m.terrain, mat, h }, underlay: 0.5 };
           }),
         })),
 

@@ -148,7 +148,16 @@ export interface Feature {
 }
 
 /** Terreno editable: un material y una altura por casilla (fila a fila, `cols × rows`). */
-export interface Terrain { mat: number[]; h: number[] }
+export interface Terrain {
+  mat: number[]; h: number[];
+  /** Muros finos (en el borde de las casillas, no ocupan casilla): estilo (`THIN` de terrain.ts) de cada borde horizontal; 0 = ninguno.
+   *  `eh[y * cols + x]` es el borde de arriba de la casilla (x, y); hay `rows + 1` filas de bordes. */
+  eh?: number[];
+  /** Ídem para los bordes verticales: `ev[y * (cols + 1) + x]` es el borde de la izquierda de la casilla (x, y); hay `cols + 1` columnas de bordes. */
+  ev?: number[];
+  /** Capas 2 y 3 (como en RPG Maker): un material por casilla que se dibuja ENCIMA del suelo, sin autotile; 0 = vacía. Solo decoran (no cambian altura, muros ni visión). */
+  l2?: number[]; l3?: number[];
+}
 /** Planta de un edificio: las plantas de un mismo edificio comparten `id` y se ordenan por `level` (0 = planta baja, negativo = sótano). */
 export interface Building { id: string; level: number }
 

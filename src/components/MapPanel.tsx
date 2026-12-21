@@ -4,11 +4,13 @@ import { useBattle } from "../state/store";
 import { imageSize, loadImage, saveImage } from "../state/images";
 import { releaseMapImages } from "../state/mapImages";
 import {
-  AREA_COLORS, PRESETS, areaInCells, brushCells, cellAt, formatDistance, fromFeet, handlePos, pointInArea,
+  AREA_COLORS, PRESETS, areaInCells, cellAt, formatDistance, fromFeet, handlePos, pointInArea,
   type Area, type Cell,
 } from "../state/geometry";
 import { Portrait } from "./Portrait";
 import { DefaultMapsDialog } from "./DefaultMapsDialog";
+import { TilesetDialog } from "./TilesetDialog";
+import { PrintDialog } from "./PrintDialog";
 import { sampleToEditable } from "../state/sampleToEditable";
 import { DEFAULT_MAPS, roomCellSet, roomCellsOf, seenThroughFog, type Room } from "../state/defaultMaps";
 import { DECOR_KINDS, FEATURE_ICON, FEATURE_LABEL, MAX_DECOR_SIDE, MAX_FEATURE_LEN, OPEN_KINDS, defaultFeatureName, featureAt, hasLength, isOpenable, isResizable, mapFeatures, placeRect } from "../state/features";
@@ -22,9 +24,12 @@ import { ZOOM_MAX, ZOOM_MIN, clampZoom, useUi, type MeasureMode, type Tool } fro
 import { cellOfToken, measure } from "../state/measure";
 import { sizeOf, snapCenter } from "../state/look";
 import { floorLabel, floorsOf } from "../state/floors";
-import { BARRIER, WALL_HEIGHT, VOID, floodIdx, idx, patchTerrain, rectBorderIdx, rectIdx } from "../state/terrain";
-import { drawTerrain } from "../state/terrainDraw";
-import { TerrainBar, FloorsBar } from "./MapEditor";
+import { BARRIER, idx, matOf } from "../state/terrain";
+import { applyStroke, newStroke, type EditSnapshot, type Stroke } from "../state/terrainEdit";
+import { StampGhost } from "./StampGhost";
+import { copyRegion, oriented, prefabById } from "../state/prefabs";
+import { TerrainLayer } from "./TerrainLayer";
+import { TerrainBar, TilePalette, FloorsBar } from "./MapEditor";
 import { NewMapDialog } from "./NewMapDialog";
 import type { WallMode } from "../state/ui";
 import type { Combatant, ImageAdjust, Feature, FeatureKind, MapDef, Shape, Template, Terrain, Token } from "../state/types";
@@ -69,24 +74,6 @@ function useMapImage(key: string | null, cols = 0, rows = 0, adj?: ImageAdjust) 
   return url;
 }
 
-/** Imagen plana del terreno editable (para la vista 2D); se regenera al cambiar el terreno. */
-function useTerrainImage(map: MapDef | null, hideBarriers = false): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  const t = map?.terrain;
-  const numbers = useSettings((s) => s.heightNumbers);
-  useEffect(() => {
-    if (!map || !t) { setUrl(null); return; }
-    let alive = true, made: string | null = null;
-    const id = window.setTimeout(() => {
-      // Más píxeles por casilla que antes: así el zoom no pixela. El lienzo no pasa de ~3000 px de lado.
-      const px = Math.max(10, Math.min(64, Math.floor(3000 / Math.max(map.cols, map.rows))));
-      drawTerrain(t, map.cols, map.rows, px, { numbers, overlay: map.overlay, hideBarriers }).toBlob((b) => { if (!b || !alive) return; made = URL.createObjectURL(b); setUrl(made); });
-    }, 40);
-    return () => { alive = false; window.clearTimeout(id); if (made) URL.revokeObjectURL(made); };
-  }, [t, map?.cols, map?.rows, numbers, map?.overlay, hideBarriers]); // eslint-disable-line react-hooks/exhaustive-deps
-  return url;
-}
-
 /**
  * `presenting`: la pantalla se enseña a los jugadores. Se ocultan todas las herramientas y ajustes del mapa y la
  * bandeja de fichas, la herramienta queda en «mover», la niebla se ve como la verían ellos (opaca, sin lo que oculta) y
@@ -120,11 +107,9 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
   const addArea = (x: number, y: number) => (areaCtl ? areaCtl.add(x, y) : addTemplate({ ...draft, x, y, angle: 0 }));
   const updateArea = areaCtl ? areaCtl.update : updateTemplate;
   const bgImage = useMapImage(map?.imageKey ?? null, map?.cols, map?.rows, map?.imgAdj);
-  const terrainImage = useTerrainImage(map, presenting);
-  const imageUrl = map?.terrain && !map.overlay ? terrainImage : bgImage;
-  const overUrl = map?.overlay ? terrainImage : null;     // dibujo sobre la imagen: va encima de ella
+  const imageUrl = map?.terrain && !map.overlay ? null : bgImage; // con terreno editable el suelo es un lienzo vivo (TerrainLayer)
   const underUrl = map?.terrain && !map.overlay && map.imageKey && !presenting ? bgImage : null; // plantilla para calcar (solo el DM, solo en el editor)
-  const { tool, brush, playerView, snap, view, walls, samples, newMap, measureMode, gridPanel } = useUi();
+  const { tool, brush, playerView, snap, view, walls, samples, newMap, measureMode, gridPanel, tilesets, printMap } = useUi();
   const ui = useUi.getState;
   const setSnap = (v: boolean) => ui().set({ snap: v });
   // El pincel dibuja en el mapa 2D: al elegirlo se pasa a esa vista.
@@ -204,28 +189,37 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
     });
   };
 
-  /** Editor de terreno: aplica la herramienta elegida a las casillas tocadas (con rectángulo y marco se recalcula desde el estado de antes del trazo). */
-  const stroke = useRef<{ base: Terrain; ax: number; ay: number } | null>(null);
-  const onTerrain = (phase: "down" | "move" | "up", cx: number, cy: number) => {
+  /**
+   * Editor de terreno: aplica la herramienta elegida a lo tocado. El pincel acumula en `pending` y se guarda una vez por fotograma
+   * (no en cada movimiento del puntero): así pintar no satura la interfaz. Rectángulo, marco y línea se recalculan desde el terreno de antes del trazo.
+   */
+  const stroke = useRef<Stroke | null>(null);
+  const pending = useRef<{ id: string; t: Terrain } | null>(null), raf = useRef(0);
+  const flush = () => { if (raf.current) { cancelAnimationFrame(raf.current); raf.current = 0; } const p = pending.current; pending.current = null; if (p) setTerrain(p.id, p.t); };
+  useEffect(() => () => { if (raf.current) cancelAnimationFrame(raf.current); }, []);
+  const terrErase = useRef(false);
+  const onTerrain = (phase: "down" | "move" | "up", cx: number, cy: number, fx = cx + 0.5, fy = cy + 0.5, erase = false) => {
+    if (phase === "down") terrErase.current = erase;
     const m = useBattle.getState().maps.find((x) => x.id === map?.id);
     if (!m?.terrain) return;
-    const e = useEditor.getState();
-    const patch = e.tool === "paint" ? { mat: e.mat } : e.tool === "wall" ? { mat: e.wallMat, h: WALL_HEIGHT } : e.tool === "erase" ? { mat: VOID, h: 0 } : { h: e.level };
-    if (phase === "down") {
-      stroke.current = { base: m.terrain, ax: cx, ay: cy };
-      if (e.shape === "fill") { setTerrain(m.id, patchTerrain(m.terrain, floodIdx(m.terrain, m.cols, m.rows, cx, cy), patch)); return; }
+    const ed0 = useEditor.getState();
+    const e: EditSnapshot = { ...ed0, stamp: ed0.tool === "stamp" ? (ed0.prefab === "copiado" ? ed0.clip : prefabById(ed0.prefab)) && oriented((ed0.prefab === "copiado" ? ed0.clip : prefabById(ed0.prefab))!, ed0.rot, ed0.mirror) : null };
+    if (phase === "down" && e.tool === "pick") {            // cuentagotas: coge el material de la casilla y vuelve a pintar
+      const i0 = idx(m.cols, cx, cy), id = (ed0.layer === 2 ? m.terrain.l2?.[i0] : ed0.layer === 3 ? m.terrain.l3?.[i0] : m.terrain.mat[i0]) ?? 0;
+      if (id) useEditor.getState().set(matOf(id).wall && ed0.layer === 1 ? { tool: "wall", wallMat: id } : { tool: "paint", mat: id, pat: null, cat: matOf(id).cat });
+      return;
     }
+    if (e.tool === "pick") return;
+    if (phase === "down") { flush(); stroke.current = newStroke(m.terrain, cx, cy); }
     const st = stroke.current; if (!st) return;
-    if (phase !== "up" && e.shape !== "fill") {
-      if (e.shape === "brush") {
-        const cells = brushCells(cx, cy, e.brush, m.cols, m.rows).map(([x, y]) => idx(m.cols, x, y));
-        setTerrain(m.id, patchTerrain(m.terrain, cells, patch));
-      } else {
-        const cells = e.shape === "rect" ? rectIdx(m.cols, m.rows, st.ax, st.ay, cx, cy) : rectBorderIdx(m.cols, m.rows, st.ax, st.ay, cx, cy);
-        setTerrain(m.id, patchTerrain(st.base, cells, patch));
-      }
+    if (phase !== "up") {
+      const cur = pending.current?.id === m.id ? pending.current.t : m.terrain;
+      const t = applyStroke(phase, cur, st, e, m.cols, m.rows, cx, cy, fx, fy, terrErase.current);
+      if (t) { pending.current = { id: m.id, t }; if (phase === "down" || e.shape === "fill") flush(); else if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; flush(); }); }
     }
     if (phase === "up") {
+      flush();
+      if (e.tool === "copy" && m.terrain) { const c = copyRegion(m.terrain, m.cols, m.rows, st.ax, st.ay, cx, cy); useEditor.getState().set({ clip: c, prefab: "copiado", tool: "stamp", rot: 0, mirror: false }); stroke.current = null; return; }
       const now = useBattle.getState().maps.find((x) => x.id === m.id)?.terrain;
       if (now && now !== st.base) history.push(m.id, st.base); // un trazo = un paso para deshacer
       stroke.current = null;
@@ -316,6 +310,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
       </div>}
       {samples && <DefaultMapsDialog onClose={() => setSamples(false)} />}
+      {tilesets && <TilesetDialog onClose={() => ui().set({ tilesets: false })} />}
+      {printMap && map?.terrain && <PrintDialog map={map} onClose={() => ui().set({ printMap: false })} />}
       {gridPanel && map && !presenting && <GridPanel map={map} onClose={() => ui().set({ gridPanel: false })} />}
       {newMap && <NewMapDialog onClose={() => setNewMap(false)} />}
       {!gl && !presenting && <p className="hint">Este dispositivo no admite 3D (WebGL): se usa el mapa 2D.</p>}
@@ -381,7 +377,8 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
             </ol>
           </div>
         )
-      ) : (
+      ) : (<>
+        {!presenting && effectiveTool === "terrain" && map?.terrain && <TerrainBar map={map} />}
         <div className={`map-body${presenting ? " solo" : ""}`}>
           {!presenting && map && (
             <div className="tool-rail" role="toolbar" aria-label="Herramientas del mapa" aria-orientation="vertical">
@@ -467,18 +464,18 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
               />
             </Suspense>
           ) : <MapBoard
-            map={map} imageUrl={imageUrl} underUrl={underUrl} overUrl={overUrl} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
+            map={map} imageUrl={imageUrl} underUrl={underUrl} measureMode={measureMode} snap={snap} tool={effectiveTool} brush={brush} playerView={(presenting || playerView) && fogOn} hideEnemyHp={presenting}
             tokens={shownTokens} combatants={combatants} activeId={presenting ? undefined : activeId}
             templates={mapTemplates} selectedId={presenting && !playerTools ? null : (selected?.id ?? null)} onSelect={setSelectedId}
             onAddTemplate={addArea}
             onUpdateTemplate={updateArea}
             onMove={playerCtl?.onMove ?? moveToken} onDrag={playerCtl?.onDrag} canMove={playerCtl?.canMove} onPaint={(cx, cy, reveal) => paintFog(map.id, cx, cy, brush, reveal)}
-            onToggleFeature={onToggleObj} onTerrain={onTerrain} hideHidden={presenting || (playerView && fogOn)}
+            onToggleFeature={onToggleObj} onTerrain={onTerrain} onRemoveFeature={(id) => { removeFeature(map.id, id); setSelFeature(null); }} hideHidden={presenting || (playerView && fogOn)}
             selectedFeatureId={selFeature} onSelectFeature={setSelFeature} onAddFeature={onAddFeature}
             onUpdateFeature={(id, patch) => updateFeature(map.id, id, patch)} zoomable={!presenting || isPlayerView}
           />}
           {(!presenting || (playerTools && effectiveTool !== "sketch")) && <aside className={`map-side${presenting ? " player-side" : ""}`}>
-          {effectiveTool === "terrain" && map.terrain && <TerrainBar map={map} />}
+          {effectiveTool === "terrain" && map.terrain && <TilePalette map={map} />}
           {effectiveTool === "sketch" && !presenting && <SketchBar dm onClose={() => setTool("move")} />}
 
           {effectiveTool === "measure" && (
@@ -700,13 +697,13 @@ export function MapPanel({ presenting = false }: { presenting?: boolean }) {
           )}
           </aside>}
         </div>
-      )}
+      </>)}
     </div>
   );
 }
 
 interface BoardProps {
-  map: MapDef; imageUrl: string | null; underUrl: string | null; overUrl: string | null; snap: boolean; tool: Tool; brush: number; playerView: boolean; measureMode: MeasureMode;
+  map: MapDef; imageUrl: string | null; underUrl: string | null; snap: boolean; tool: Tool; brush: number; playerView: boolean; measureMode: MeasureMode;
   /** Oculta la barra y los números de PV de los enemigos (presentación a los jugadores). */
   hideEnemyHp: boolean;
   tokens: Token[]; combatants: Combatant[]; activeId?: string;
@@ -723,7 +720,8 @@ interface BoardProps {
   onSelectFeature: (id: string | null) => void;
   onAddFeature: (px: number, py: number) => string | null;
   onUpdateFeature: (id: string, patch: { x: number; y: number }) => void;
-  onTerrain: (phase: "down" | "move" | "up", cx: number, cy: number) => void;
+  onRemoveFeature?: (id: string) => void;
+  onTerrain: (phase: "down" | "move" | "up", cx: number, cy: number, fx?: number, fy?: number, erase?: boolean) => void;
   /** Oculta a los jugadores los objetos marcados como ocultos (presentación / vista de jugadores). */
   hideHidden: boolean;
   /** El DM puede acercar, alejar y mover el mapa (no en la presentación). */
@@ -731,8 +729,8 @@ interface BoardProps {
 }
 
 function MapBoard({
-  map, imageUrl, underUrl, overUrl, snap, tool, playerView, measureMode, hideEnemyHp, tokens, combatants, activeId,
-  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onDrag, canMove, onPaint, onToggleFeature, selectedFeatureId, onSelectFeature, onAddFeature, onUpdateFeature, onTerrain, hideHidden, zoomable,
+  map, imageUrl, underUrl, snap, tool, playerView, measureMode, hideEnemyHp, tokens, combatants, activeId,
+  templates, selectedId, onSelect, onAddTemplate, onUpdateTemplate, onMove, onDrag, canMove, onPaint, onToggleFeature, selectedFeatureId, onSelectFeature, onAddFeature, onUpdateFeature, onTerrain, onRemoveFeature, hideHidden, zoomable,
 }: BoardProps) {
   const tokScale = useSettings((s) => s.tokenScale), tokName = useSettings((s) => s.tokenName), tokHp = useSettings((s) => s.tokenHp);
   const dmFog = useSettings((s) => s.dmFog);
@@ -833,6 +831,7 @@ function MapBoard({
     if (s) sk.add(s);
   };
   const lastTerr = useRef<Cell>({ cx: -1, cy: -1 });
+  const [hover, setHover] = useState<{ cx: number; cy: number } | null>(null);
   const [fdrag, setFdrag] = useState<{ id: string; dx: number; dy: number; x: number; y: number } | null>(null);
   const [tdrag, setTdrag] = useState<{ id: string; mode: "move" | "rotate"; dx: number; dy: number; x: number; y: number; angle: number } | null>(null);
 
@@ -971,8 +970,11 @@ function MapBoard({
     if (tool === "move") return;
     e.currentTarget.setPointerCapture(e.pointerId);
     if (tool === "area") { areaDown(e); return; }
-    if (tool === "feature") { featureDown(e); return; }
-    if (tool === "terrain") { const { x, y } = frac(e); const c = cellAt(map, x, y); lastTerr.current = c; onTerrain("down", c.cx, c.cy); return; }
+    if (tool === "feature") {
+      if (e.button === 2) { const { px, py } = cellPt(e); const f = featureAt(map.features ?? [], px, py); if (f) onRemoveFeature?.(f.id); return; }   // clic derecho = goma de objetos
+      featureDown(e); return;
+    }
+    if (tool === "terrain") { const { x, y } = frac(e); const c = cellAt(map, x, y); lastTerr.current = c; onTerrain("down", c.cx, c.cy, x * map.cols, y * map.rows, e.button === 2); return; }
     const { x, y } = frac(e);
     const c = cellAt(map, x, y);
     if (tool === "measure") {
@@ -990,6 +992,7 @@ function MapBoard({
       if (c.cx !== ruler.b.cx || c.cy !== ruler.b.cy) setRuler({ a: ruler.a, b: c });
       return;
     }
+    if (tool === "terrain" && useEditor.getState().tool === "stamp") { const { x, y } = frac(e); const c = cellAt(map, x, y); setHover((h) => (h && h.cx === c.cx && h.cy === c.cy ? h : c)); }
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
     if (tool === "sketch") {
       const p = live.current; if (!p) return;
@@ -1001,7 +1004,7 @@ function MapBoard({
       return;
     }
     if (tool === "area") { areaMove(e); return; }
-    if (tool === "terrain") { const { x, y } = frac(e); const c = cellAt(map, x, y); if (c.cx !== lastTerr.current.cx || c.cy !== lastTerr.current.cy) { lastTerr.current = c; onTerrain("move", c.cx, c.cy); } return; }
+    if (tool === "terrain") { const { x, y } = frac(e); const c = cellAt(map, x, y); lastTerr.current = c; onTerrain("move", c.cx, c.cy, x * map.cols, y * map.rows); return; }
     if (tool === "feature") { if (fdrag) { const { px, py } = cellPt(e); setFdrag({ ...fdrag, x: Math.round(px + fdrag.dx), y: Math.round(py + fdrag.dy) }); } return; }
     if (tool === "measure") {
       const { x, y } = frac(e);
@@ -1059,9 +1062,10 @@ function MapBoard({
         ref={boardRef}
         className={`board tool-${tool} ${map.showGrid ? "grid-on" : ""}${zoom > 1 ? " zoomed" : ""}${spacePan ? " space-pan" : ""}`}
         style={style}
-        onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerCancel={boardUp}
+        onContextMenu={(e) => { if (tool === "terrain" || tool === "feature") e.preventDefault(); }} onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerCancel={boardUp} onPointerLeave={() => setHover(null)}
       >
-        {overUrl && <div className="board-over" aria-hidden style={{ backgroundImage: `url(${overUrl})` }} />}
+        {map.terrain && <TerrainLayer terrain={map.terrain} cols={map.cols} rows={map.rows} overlay={!!map.overlay} hideBarriers={hideEnemyHp} className={map.overlay ? "board-over" : "board-terrain"} />}
+        {tool === "terrain" && hover && map.terrain && <StampGhostIf map={map} cell={hover} />}
         {underUrl && (map.underlay ?? 0.5) > 0 && <div className="board-under" aria-hidden style={{ backgroundImage: `url(${underUrl})`, opacity: map.underlay ?? 0.5 }} />}
         <SketchLayer mapId={map.id} live={liveStroke} />
         <canvas ref={fogRef} className="fog" aria-hidden />
@@ -1248,4 +1252,10 @@ function AreaShape({ a }: { a: Area }) {
     case "line": return <rect x={0} y={-a.width / 2} width={a.size} height={a.width} {...common} />;
     case "cone": return <polygon points={`0,0 ${a.size},${-a.size / 2} ${a.size},${a.size / 2}`} {...common} />;
   }
+}
+
+/** La vista previa solo aparece con la herramienta de maquetas. */
+function StampGhostIf({ map, cell }: { map: MapDef; cell: { cx: number; cy: number } }) {
+  const tool = useEditor((s) => s.tool);
+  return tool === "stamp" ? <StampGhost cols={map.cols} rows={map.rows} cell={cell} /> : null;
 }

@@ -1,14 +1,16 @@
 import type { Material } from "./terrain";
+import { customCanvas, customCrisp } from "./customTiles";
 
 /**
  * Arte procedural de los suelos: cada material se dibuja en una baldosa con varias variantes, para que el suelo
  * no repita siempre el mismo dibujo. Lo usan el 3D (texturas) y el 2D (miniaturas y vista plana).
  */
-export const TILE_VARIANTS = 4;
+export const TILE_VARIANTS = 8;
 
 const rngOf = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 type RGB = [number, number, number];
+const mix2 = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 const toRgb = (hex: string): RGB => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const mix = (c: RGB, k: number, a = 1) => `rgba(${Math.max(0, Math.min(255, Math.round(c[0] * k)))},${Math.max(0, Math.min(255, Math.round(c[1] * k)))},${Math.max(0, Math.min(255, Math.round(c[2] * k)))},${a})`;
 
@@ -161,6 +163,87 @@ export function paintTile(g: CanvasRenderingContext2D, mt: Material, variant: nu
       if (r() < 0.5) for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(70,105,60,${0.16 + r() * 0.16})`; g.beginPath(); g.ellipse(r() * S, r() * S, (3 + r() * 6) * u, (2 + r() * 3) * u, r() * 3, 0, 7); g.fill(); }
       break;
     }
+    case "custom": { // tile subido por el usuario (ya escalado a una casilla)
+      const cv = customCanvas(mt.id);
+      if (cv) { g.imageSmoothingEnabled = !customCrisp(mt.id); g.drawImage(cv, 0, 0, S, S); }
+      break;
+    }
+    case "path": { // camino de tierra pisada: surcos de carro, guijarros y hierbajos sueltos
+      mottle(g, c, S, r, 16, 0.42); speckle(g, c, S, r, 500 * u * u, 0.7, 1.2, 2 * u);
+      g.lineCap = "round"; g.lineWidth = 6 * u; g.strokeStyle = mix(c, 0.78, 0.35);
+      for (const y of [S * 0.3, S * 0.7]) { g.beginPath(); g.moveTo(-4, y + (r() - 0.5) * 6); g.bezierCurveTo(S * 0.3, y + (r() - 0.5) * 14, S * 0.7, y + (r() - 0.5) * 14, S + 4, y + (r() - 0.5) * 6); g.stroke(); }
+      for (let i = 0; i < 14; i++) { const x = r() * S, y = r() * S, w = (1.5 + r() * 3.5) * u; g.fillStyle = mix(c, 0.6 + r() * 0.7); g.beginPath(); g.ellipse(x, y, w, w * 0.7, r() * 3, 0, 7); g.fill(); }
+      for (let i = 0; i < (variant % 2 ? 6 : 2); i++) { const x = r() * S, y = r() * S; g.strokeStyle = "rgba(90,130,60,.7)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 4, y - 3 - r() * 4); g.stroke(); }
+      break;
+    }
+    case "gravel": {
+      mottle(g, c, S, r, 10, 0.3);
+      for (let i = 0; i < 260 * u * u; i++) { const x = r() * S, y = r() * S, w = (1.2 + r() * 3.2) * u, k = 0.6 + r() * 0.8; g.fillStyle = mix(c, k, 0.95); g.beginPath(); g.ellipse(x, y, w, w * (0.6 + r() * 0.3), r() * 3, 0, 7); g.fill(); g.fillStyle = "rgba(0,0,0,.2)"; g.fillRect(x - w * 0.4, y + w * 0.4, w * 0.9, 1); }
+      break;
+    }
+    case "checker": {
+      const n = 4, w = S / n;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) slab(g, (i + j) % 2 ? mix2(c, 0.42) : c, i * w, j * w, w, w, 0.95 + r() * 0.1, Math.max(1, 1.5 * u));
+      break;
+    }
+    case "mud": {
+      mottle(g, c, S, r, 18, 0.5);
+      for (let i = 0; i < 7; i++) { const x = r() * S, y = r() * S, rw = (6 + r() * 12) * u; const gr = g.createRadialGradient(x, y, 0, x, y, rw); gr.addColorStop(0, "rgba(110,150,170,.55)"); gr.addColorStop(1, "rgba(110,150,170,0)"); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rw, rw * 0.6, r() * 3, 0, 7); g.fill(); }
+      speckle(g, c, S, r, 220 * u * u, 0.6, 1.1, 2 * u);
+      break;
+    }
+    case "leaves": {
+      mottle(g, c, S, r, 12, 0.4);
+      const cols = [[150, 90, 40], [176, 120, 48], [120, 70, 30], [190, 150, 60]] as RGB[];
+      for (let i = 0; i < 110 * u * u; i++) { const x = r() * S, y = r() * S, a = r() * 6.28; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = mix(cols[Math.floor(r() * cols.length)], 0.8 + r() * 0.4, 0.95); g.beginPath(); g.ellipse(0, 0, (3 + r() * 3) * u, (1.5 + r() * 1.5) * u, 0, 0, 7); g.fill(); g.restore(); }
+      break;
+    }
+    case "ice": {
+      const gr = g.createLinearGradient(0, 0, S, S); gr.addColorStop(0, mix(c, 1.12)); gr.addColorStop(1, mix(c, 0.86)); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+      mottle(g, c, S, r, 8, 0.3);
+      g.lineWidth = 1.2; for (let i = 0; i < 7; i++) { g.strokeStyle = `rgba(255,255,255,${0.35 + r() * 0.4})`; g.beginPath(); let x = r() * S, y = r() * S; g.moveTo(x, y); for (let j = 0; j < 4; j++) { x += (r() - 0.5) * 40 * u; y += (r() - 0.5) * 40 * u; g.lineTo(x, y); } g.stroke(); }
+      g.strokeStyle = "rgba(70,110,150,.3)"; for (let i = 0; i < 3; i++) crack(g, S, r, r() * S, r() * S, 4, 0.3);
+      break;
+    }
+    case "moss": {
+      mottle(g, c, S, r, 18, 0.55);
+      for (let i = 0; i < 160 * u * u; i++) { const x = r() * S, y = r() * S; g.fillStyle = mix(c, 0.7 + r() * 0.8, 0.8); g.beginPath(); g.arc(x, y, (1 + r() * 2.4) * u, 0, 7); g.fill(); }
+      speckle(g, [120, 150, 70], S, r, 60 * u, 0.9, 1.3, 2 * u);
+      break;
+    }
+    case "ash": {
+      mottle(g, c, S, r, 14, 0.5); speckle(g, c, S, r, 520 * u * u, 0.55, 1.5, 2 * u);
+      for (let i = 0; i < 10; i++) { g.fillStyle = "rgba(210,90,30,.5)"; g.fillRect(r() * S, r() * S, 1.5 * u + 1, 1.5 * u + 1); }
+      crack(g, S, r, r() * S, r() * S, 6, 0.5);
+      break;
+    }
+    case "tallgrass": {
+      mottle(g, c, S, r, 16, 0.5);
+      for (let i = 0; i < 420 * u * u; i++) {
+        const x = r() * S, y = r() * S, len = (7 + r() * 11) * u, a = -1.57 + (r() - 0.5) * 0.9, k = 0.55 + r() * 0.9;
+        g.strokeStyle = mix(c, k, 0.95); g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * len * 0.5 + (r() - 0.5) * 3, y + Math.sin(a) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+      }
+      break;
+    }
+    case "swamp": {
+      mottle(g, c, S, r, 14, 0.5);
+      g.lineWidth = 1.4; for (let i = 0; i < 4; i++) { const y = (i + r()) * S / 4; g.strokeStyle = "rgba(255,255,255,.12)"; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(S * 0.3, y - 5, S * 0.6, y + 5, S, y); g.stroke(); }
+      for (let i = 0; i < 9; i++) { const x = r() * S, y = r() * S, w = (4 + r() * 8) * u; g.fillStyle = `rgba(${70 + r() * 30},${120 + r() * 40},${50},.75)`; g.beginPath(); g.ellipse(x, y, w, w * 0.6, r() * 3, 0, 7); g.fill(); g.strokeStyle = "rgba(0,0,0,.25)"; g.stroke(); }
+      break;
+    }
+    case "hedge": {
+      mottle(g, c, S, r, 22, 0.7);
+      for (let i = 0; i < 360 * u * u; i++) { const x = r() * S, y = r() * S; g.fillStyle = mix(c, 0.5 + r() * 0.9, 0.9); g.beginPath(); g.arc(x, y, (2 + r() * 3.5) * u, 0, 7); g.fill(); }
+      for (let i = 0; i < 6; i++) { g.fillStyle = r() < 0.5 ? "rgba(220,60,70,.9)" : "rgba(255,230,120,.9)"; g.fillRect(r() * S, r() * S, 2 * u + 1, 2 * u + 1); }
+      break;
+    }
+    case "slate": {
+      g.fillStyle = mix(c, 0.45); g.fillRect(0, 0, S, S);
+      const n = 4, w = S / n;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const off = j % 2 ? w / 2 : 0; slab(g, c, i * w + off - (off && i === n - 1 ? w : 0), j * w, w, w, 0.8 + r() * 0.4, Math.max(1, 1.5 * u)); if (off && i === 0) slab(g, c, off - w, j * w, w, w, 0.8 + r() * 0.4, Math.max(1, 1.5 * u)); }
+      speckle(g, c, S, r, 120 * u, 0.7, 1.2, 1.6 * u);
+      break;
+    }
     default: break;
   }
   if (grid) { g.strokeStyle = mt.id === 0 ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.22)"; g.lineWidth = 2; g.strokeRect(0, 0, S, S); }
@@ -182,3 +265,55 @@ export function paintSide(g: CanvasRenderingContext2D, mt: Material, S: number):
 export const variantOf = (x: number, y: number) => (Math.imul(x * 73856093 ^ y * 19349663, 2654435761) >>> 28) % TILE_VARIANTS;
 /** Brillo individual de una casilla (0.92–1.08), para romper bordes de color entre vecinas. */
 export const tintOf = (x: number, y: number) => 0.92 + ((Math.imul(x * 83492791 ^ y * 2971215073, 2246822519) >>> 24) / 255) * 0.16;
+
+/** Textura de un muro fino (se estira sobre las caras de una caja delgada). Rejas y vallas llevan huecos transparentes. */
+export function paintThin(g: CanvasRenderingContext2D, kind: string, color: string, S: number): void {
+  const c = toRgb(color), r = rngOf(kind.length * 977 + S);
+  g.clearRect(0, 0, S, S);
+  const solid = () => { g.fillStyle = mix(c, 1); g.fillRect(0, 0, S, S); };
+  switch (kind) {
+    case "brick": {
+      g.fillStyle = mix(c, 0.4); g.fillRect(0, 0, S, S);
+      const bh = S / 8, bw = S / 3;
+      for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { const off = j % 2 ? bw / 2 : 0, x = i * bw + off, y = j * bh; g.fillStyle = mix(c, 0.8 + r() * 0.35); g.fillRect(x + 1, y + 1, bw - 2, bh - 2); }
+      break;
+    }
+    case "wood": {
+      g.fillStyle = mix(c, 0.4); g.fillRect(0, 0, S, S);
+      const n = 6, w = S / n; for (let i = 0; i < n; i++) { g.fillStyle = mix(c, 0.82 + r() * 0.3); g.fillRect(i * w + 1, 0, w - 2, S); g.strokeStyle = mix(c, 0.6, 0.4); g.beginPath(); g.moveTo(i * w + w * 0.4, 0); g.lineTo(i * w + w * 0.5, S); g.stroke(); }
+      break;
+    }
+    case "fence": { // piquetes verticales con huecos y dos travesaños
+      const n = 5, w = S / n;
+      for (let i = 0; i < n; i++) { g.fillStyle = mix(c, 0.85 + r() * 0.25); g.fillRect(i * w + w * 0.18, 0, w * 0.64, S); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(i * w + w * 0.18, 0, 1.5, S); }
+      g.fillStyle = mix(c, 0.65); g.fillRect(0, S * 0.22, S, S * 0.12); g.fillRect(0, S * 0.66, S, S * 0.12);
+      break;
+    }
+    case "bars": { // barrotes y largueros
+      const n = 8, w = S / n;
+      for (let i = 0; i < n; i++) { g.fillStyle = mix(c, 1.1); g.fillRect(i * w + w * 0.35, 0, w * 0.3, S); g.fillStyle = "rgba(255,255,255,.3)"; g.fillRect(i * w + w * 0.35, 0, 1.2, S); }
+      g.fillStyle = mix(c, 0.85); g.fillRect(0, 0, S, S * 0.1); g.fillRect(0, S * 0.9, S, S * 0.1);
+      break;
+    }
+    case "hedge": {
+      g.fillStyle = mix(c, 0.6); g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 260; i++) { g.fillStyle = mix(c, 0.55 + r() * 0.9, 0.9); g.beginPath(); g.arc(r() * S, r() * S, 2 + r() * 4, 0, 7); g.fill(); }
+      break;
+    }
+    case "curtain": {
+      const n = 7, w = S / n; for (let i = 0; i < n; i++) { const gr = g.createLinearGradient(i * w, 0, (i + 1) * w, 0); gr.addColorStop(0, mix(c, 0.65)); gr.addColorStop(0.5, mix(c, 1.2)); gr.addColorStop(1, mix(c, 0.65)); g.fillStyle = gr; g.fillRect(i * w, 0, w, S); }
+      break;
+    }
+    case "glass": {
+      g.fillStyle = mix(c, 1, 0.9); g.fillRect(0, 0, S, S);
+      g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 3; g.beginPath(); g.moveTo(S * 0.15, S * 0.9); g.lineTo(S * 0.5, S * 0.1); g.stroke();
+      break;
+    }
+    default: { // piedra y muro bajo: sillares
+      solid(); mottle(g, c, S, r, 10, 0.3);
+      g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1.5; const rows = 4;
+      for (let j = 0; j < rows; j++) { const y = (j * S) / rows; g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke(); const off = j % 2 ? S / 4 : 0; for (let x = off; x < S; x += S / 2) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + S / rows); g.stroke(); } }
+      speckle(g, c, S, r, 80, 0.7, 1.2, 2);
+    }
+  }
+}

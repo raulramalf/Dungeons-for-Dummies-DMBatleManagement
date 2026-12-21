@@ -337,7 +337,7 @@ describe("editor de mapas: exportar / importar", () => {
   it("archivo hostil: terreno del tamaño equivocado, materiales raros, edificio inválido, giro raro y enlace fuera del edificio", () => {
     mk();
     const raw = JSON.parse(JSON.stringify(buildExport(useBattle.getState(), "all", {})));
-    raw.maps[0].terrain = { mat: [1, 2, "x", 999, -5], h: [1e9, "a"] };
+    raw.maps[0].terrain = { mat: [1, 2, "x", 99999, -5], h: [1e9, "a"] };
     raw.maps[1].building = { id: "../../x", level: 9999 };
     const rawStairs = raw.maps[0].features.find((f: { kind: string }) => f.kind === "stairs"); rawStairs.rot = 7; rawStairs.link = "../../etc";
     const out = parseImport(JSON.stringify(raw)).data.maps!;

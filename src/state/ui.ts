@@ -17,7 +17,7 @@ interface Ui {
   zoom: number;
   /** Se incrementa para pedir «ajustar» (volver a zoom 1 y centrar). */
   fitTick: number;
-  newMap: boolean; samples: boolean;
+  newMap: boolean; samples: boolean; /** Diálogo para importar un tileset. */ tilesets: boolean; /** Diálogo de impresión por hojas. */ printMap: boolean;
   /** Panel flotante «Cuadrícula y metros». */
   gridPanel: boolean;
   /** Combatiente elegido al pulsar su icono: el panel de la derecha enseña su ficha en vez de la del turno. */
@@ -41,7 +41,7 @@ export const useUi = create<Ui>()((set) => ({
   brush: 2,
   walls: ((v) => (v === "low" || v === "off" ? v : "high"))(read("dfd-walls")),
   measureMode: read("dfd-measure") === "radius" ? "radius" : "line",
-  zoom: 1, fitTick: 0, newMap: false, samples: false, gridPanel: false, selectedId: null, rangeRing: null, uploadTick: 0, blankTick: 0,
+  zoom: 1, fitTick: 0, newMap: false, samples: false, tilesets: false, printMap: false, gridPanel: false, selectedId: null, rangeRing: null, uploadTick: 0, blankTick: 0,
   set: (p) => {
     if (p.view && !isPlayerView) write("dfd-map-view", p.view);
     if (p.walls) write("dfd-walls", p.walls);

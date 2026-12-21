@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useBattle } from "../state/store";
 import { useUi, type Tool } from "../state/ui";
+import { history, useEditor } from "../state/editor";
 import { Icon } from "./Icon";
 
 export const SHORTCUTS: { keys: string; what: string }[] = [
@@ -35,10 +36,23 @@ export function useShortcuts(o: { enabled: boolean; help: () => void; palette: (
       if (e.key === "?") { e.preventDefault(); help(); return; }
       if (!enabled || document.querySelector("dialog[open]")) return;
       const b = useBattle.getState(), ui = useUi.getState();
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); b.undo(); return; }
+      const mod = e.ctrlKey || e.metaKey, kz = e.key.toLowerCase();
+      if (mod && (kz === "z" || kz === "y")) {
+        const am = b.maps.find((m) => m.id === b.activeMapId);
+        if (ui.tool === "terrain" && am?.terrain) {   // editando el terreno, Ctrl+Z / Ctrl+Y (o Ctrl+Mayús+Z) deshacen y rehacen los trazos
+          e.preventDefault();
+          const redo = kz === "y" || e.shiftKey;
+          const t = redo ? history.redo(am.id, am.terrain) : history.undo(am.id, am.terrain);
+          if (t) b.setTerrain(am.id, t);
+          return;
+        }
+      }
+      if (mod && kz === "z" && !e.shiftKey) { e.preventDefault(); b.undo(); return; }
       if (e.ctrlKey || e.metaKey) return;
       const map = b.maps.find((m) => m.id === b.activeMapId);
       const k = e.key.toLowerCase();
+      const ed = useEditor.getState();
+      if (ui.tool === "terrain" && map?.terrain && ed.tool === "stamp" && (k === "r" || k === "f")) { e.preventDefault(); if (k === "r") ed.set({ rot: (ed.rot + 1) % 4 }); else ed.set({ mirror: !ed.mirror }); return; }   // maqueta: R gira, F hace espejo
       if (k === "n") { e.preventDefault(); b.nextTurn(); }
       else if (k === "p") { e.preventDefault(); b.prevTurn(); }
       else if (k === "v") { ui.set({ view: ui.view === "3d" ? "2d" : "3d" }); }

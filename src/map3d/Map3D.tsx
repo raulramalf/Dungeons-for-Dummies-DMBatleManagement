@@ -4,7 +4,10 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadImage } from "../state/images";
 import { DEFAULT_MAPS, roomCellSet, roomCellsOf, seenThroughFog, type Feature, type WallPiece } from "../state/defaultMaps";
 import { isOpenable, mapFeatures } from "../state/features";
-import { groundY, isVisibleWallMat, isWallMat, matOf, maxTop, topY, type Material } from "../state/terrain";
+import { THIN, customRevision, groundY, isVisibleWallMat, isWallMat, matOf, maxTop, topY, type Material } from "../state/terrain";
+import { useTilesReady } from "../state/customTiles";
+import { TerrainCanvas } from "../state/terrainDraw";
+import { paintThin } from "../state/matArt";
 import { areaInCells, cellAt, formatDistance, pointInArea, type Area, type Cell } from "../state/geometry";
 import { cellOfToken, measure } from "../state/measure";
 import { sizeOf, snapCenter } from "../state/look";
@@ -43,7 +46,7 @@ export interface Map3DProps {
   canMove?: (id: string) => boolean;
   onPaint: (cx: number, cy: number, reveal: boolean) => void;
   /** Editor de terreno: pulsar, arrastrar y soltar sobre casillas. */
-  onTerrain: (phase: "down" | "move" | "up", cx: number, cy: number) => void;
+  onTerrain: (phase: "down" | "move" | "up", cx: number, cy: number, fx?: number, fy?: number, erase?: boolean) => void;
   /** Abre o cierra una puerta, trampilla, cofre o reja. */
   onToggleFeature: (id: string) => void;
   /** Herramienta «Objetos»: objeto propio seleccionado, y colocar / mover uno (el punto va en casillas, con decimales). */
@@ -268,15 +271,15 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   };
   /** Cara superior: una de las variantes del dibujo del material. Los muros llevan una cornisa de losas. */
   const matTexture = (mt: Material, grid: boolean, variant = 0): THREE.CanvasTexture => {
-    const key = `${mt.id}|${grid}|${variant}`; const hit = terrTex.get(key); if (hit) return hit;
+    const key = `${mt.id}|${grid}|${variant}|${customRevision()}`; const hit = terrTex.get(key); if (hit) return hit;
     const S = 128, cv = document.createElement("canvas"); cv.width = cv.height = S;
-    const art = !mt.wall ? mt : mt.pattern === "rock" ? { ...mt, color: "#8a8174" } : { ...mt, pattern: "flags" as const, color: "#8c8a92" };
+    const art = !mt.wall || mt.pattern === "custom" ? mt : mt.pattern === "rock" ? { ...mt, color: "#8a8174" } : { ...mt, pattern: "flags" as const, color: "#8c8a92" };
     paintTile(cv.getContext("2d")!, art, variant, S, grid);
     const tex = toTexture(cv); terrTex.set(key, tex); return tex;
   };
   /** Cara lateral (tarimas, fosos, muros). */
   const sideTexture = (mt: Material): THREE.CanvasTexture => {
-    const key = `${mt.id}|side`; const hit = terrTex.get(key); if (hit) return hit;
+    const key = `${mt.id}|side|${customRevision()}`; const hit = terrTex.get(key); if (hit) return hit;
     const S = 128, cv = document.createElement("canvas"); cv.width = cv.height = S;
     paintSide(cv.getContext("2d")!, mt, S);
     const tex = toTexture(cv); tex.wrapS = THREE.RepeatWrapping; terrTex.set(key, tex); return tex;
@@ -346,14 +349,123 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   };
   const scheduleModelBuild = () => { if (modelTimer) return; modelTimer = window.setTimeout(() => { modelTimer = 0; if (curMap?.terrain) buildTerrainModels(curMap); }, 60); };
   const clearTerrain = () => { clearModelLayer(); curMap = null; for (const c of [...terrainLayer.children]) { terrainLayer.remove(c); const im = c as THREE.InstancedMesh; (Array.isArray(im.material) ? im.material : [im.material]).forEach((x) => x.dispose()); im.geometry.dispose(); im.dispose?.(); } terrainHits = []; };
+  // ---- textura de tapa del terreno (todo el mapa en un lienzo) y muros finos
+  const topCanvas = new TerrainCanvas();
+  let topTex: THREE.CanvasTexture | null = null, topSize = "";
+  const topUniform = { value: new THREE.Vector2(1, 1) };
+  /** Material de la cara de arriba: lee la textura del mapa entero según la posición en el mundo (así cada casilla toma su trozo). */
+  const topMaterial = (glow: boolean): THREE.Material => {
+    const mat = new THREE.MeshLambertMaterial({ map: topTex, emissive: glow ? new THREE.Color(0xff5a1a) : new THREE.Color(0x000000), emissiveMap: glow ? topTex : null, emissiveIntensity: glow ? 0.9 : 1 });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTerrSize = topUniform;
+      sh.vertexShader = "uniform vec2 uTerrSize;\n" + sh.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>
+        vec4 wTop = modelMatrix * instanceMatrix * vec4( position, 1.0 );
+        vec2 tUv = vec2( wTop.x / uTerrSize.x, 1.0 - wTop.z / uTerrSize.y );
+        #ifdef USE_MAP
+          vMapUv = tUv;
+        #endif
+        #ifdef USE_EMISSIVEMAP
+          vEmissiveMapUv = tUv;
+        #endif`);
+    };
+    mat.customProgramCacheKey = () => "terrain-top" + (glow ? "-glow" : "");
+    return mat;
+  };
+  const topPx = (m: MapDef) => Math.max(12, Math.min(64, Math.floor(4096 / Math.max(m.cols, m.rows))));
+  /** Pinta (solo lo que cambió) la textura de tapa y la sube a la GPU. */
+  const refreshTopTexture = (m: MapDef) => {
+    if (!m.terrain || m.overlay) return;
+    topCanvas.update(m.terrain, m.cols, m.rows, topPx(m), { shading: true, grid: m.showGrid });
+    if (topTex) topTex.needsUpdate = true;
+  };
+  const ensureTopTexture = (m: MapDef) => {
+    const size = `${m.cols}x${m.rows}@${topPx(m)}`;
+    refreshTopTexture(m);
+    if (!topTex || size !== topSize) {
+      topTex?.dispose(); topSize = size;
+      topTex = new THREE.CanvasTexture(topCanvas.canvas); topTex.colorSpace = THREE.SRGBColorSpace; topTex.anisotropy = maxAniso; topTex.generateMipmaps = true; topTex.minFilter = THREE.LinearMipmapLinearFilter;
+    }
+    topUniform.value.set(m.cols, m.rows);
+  };
+  const thinLayer = new THREE.Group(); scene.add(thinLayer);
+  const thinTex = new Map<number, THREE.CanvasTexture>();
+  const thinMaterial = (id: number): THREE.Material => {
+    const st = THIN[id]; let tex = thinTex.get(id);
+    if (!tex) { const cv = document.createElement("canvas"); cv.width = cv.height = 64; paintThin(cv.getContext("2d")!, st.kind, st.color, 64); tex = toTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; thinTex.set(id, tex); }
+    const cut = st.kind === "bars" || st.kind === "fence";
+    return new THREE.MeshLambertMaterial({ map: tex, transparent: st.kind === "glass" || st.kind === "curtain", opacity: st.kind === "glass" ? 0.55 : 1, alphaTest: cut ? 0.5 : 0, side: cut || st.kind === "glass" ? THREE.DoubleSide : THREE.FrontSide });
+  };
+  const clearThin = () => { for (const c of [...thinLayer.children]) { thinLayer.remove(c); const im = c as THREE.InstancedMesh; (im.material as THREE.Material).dispose(); im.geometry?.dispose(); im.dispose?.(); } };
+  /** Muros finos: una caja delgada por borde, alineada con la cuadrícula; sube desde el suelo más bajo de sus dos lados. */
+  const buildThin = (m: MapDef) => {
+    clearThin();
+    const t = m.terrain; if (!t || m.overlay || (!t.eh && !t.ev)) { mark(); return; }
+    const { cols, rows } = m;
+    const topAt = (x: number, y: number) => (x < 0 || y < 0 || x >= cols || y >= rows || t.mat[y * cols + x] === 0 ? 0 : topY(t.mat[y * cols + x], t.h[y * cols + x]));
+    const per = new Map<number, THREE.Matrix4[]>(), D = new THREE.Object3D();
+    const add = (id: number, cx: number, cz: number, horiz: boolean, ta: number, tb: number) => {
+      const st = THIN[id]; if (!st || id === 0) return;
+      const lo = Math.min(ta, tb), hi = Math.max(ta, tb), hgt = hi - lo + st.h;
+      D.position.set(cx, lo + hgt / 2, cz); D.rotation.set(0, 0, 0); D.scale.set(horiz ? 1 + st.th : st.th, hgt, horiz ? st.th : 1 + st.th); D.updateMatrix();
+      const a = per.get(id) ?? []; a.push(D.matrix.clone()); per.set(id, a);
+    };
+    for (let y = 0; y <= rows; y++) for (let x = 0; x < cols; x++) { const id = t.eh?.[y * cols + x] ?? 0; if (id) add(id, x + 0.5, y, true, topAt(x, y - 1), topAt(x, y)); }
+    for (let y = 0; y < rows; y++) for (let x = 0; x <= cols; x++) { const id = t.ev?.[y * (cols + 1) + x] ?? 0; if (id) add(id, x, y + 0.5, false, topAt(x - 1, y), topAt(x, y)); }
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    for (const [id, list] of per) {
+      const im = new THREE.InstancedMesh(geo, thinMaterial(id), list.length);
+      list.forEach((mx, k) => im.setMatrixAt(k, mx));
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; im.raycast = () => {};
+      thinLayer.add(im);
+    }
+    mark();
+  };
+  /**
+   * Cambio de terreno sin rehacer el mundo: la textura se actualiza al momento (se ve lo pintado) y las mallas, que cuestan más,
+   * se reconstruyen un instante después de que pare el trazo. Solo cambian de forma si cambian alturas, huecos o muros.
+   */
+  let lastCustomRev = 0;
+  let built: MapDef | null = null, rebuildTimer = 0, rebuildFirst = 0, modelsOnly = false;
+  const structural = (a: Terrain, b: Terrain): "none" | "models" | "mesh" => {
+    let out: "none" | "models" = "none";
+    for (let i = 0; i < a.mat.length; i++) {
+      if (a.h[i] !== b.h[i]) return "mesh" as const;
+      const ma = a.mat[i], mb = b.mat[i]; if (ma === mb) continue;
+      if ((ma === 0) !== (mb === 0) || isWallMat(ma) !== isWallMat(mb)) return "mesh";
+      if (a.h[i] !== 0 || matOf(ma).glow !== matOf(mb).glow || matOf(ma).id !== matOf(mb).id) out = "models";
+    }
+    return out;
+  };
+  const syncTerrain = (m: MapDef) => {
+    const prev = built;
+    if (!prev || !prev.terrain || !m.terrain || m.overlay || prev.overlay || prev.cols !== m.cols || prev.rows !== m.rows || prev.id !== m.id || prev.showGrid !== m.showGrid) { built = m; buildTerrain(m); buildThin(m); return; }
+    refreshTopTexture(m); mark();
+    if (prev.terrain!.eh !== m.terrain.eh || prev.terrain!.ev !== m.terrain.ev) buildThin(m);
+    const how = structural(prev.terrain!, m.terrain);
+    latestMap = m;
+    if (how === "none") { if (!rebuildTimer) built = m; return; }
+    if (how === "mesh") modelsOnly = false; else if (!rebuildTimer) modelsOnly = true;
+    const now = performance.now(); if (!rebuildTimer) rebuildFirst = now;
+    window.clearTimeout(rebuildTimer);
+    rebuildTimer = window.setTimeout(() => {
+      rebuildTimer = 0; const cur = latestMap ?? m;
+      if (modelsOnly) { curMap = cur; buildTerrainModels(cur); } else buildTerrain(cur);
+      built = cur; modelsOnly = false;
+    }, Math.max(0, Math.min(160, 520 - (now - rebuildFirst))));
+  };
+  let latestMap: MapDef | null = null;
   const buildTerrain = (m: MapDef) => {
     clearTerrain();
     if (!m.terrain) { mark(); return; }
     const { cols } = m, t = view3d(m)!;
-    // Una malla por material y variante de dibujo: así el suelo no repite siempre la misma baldosa.
+    // Sin imagen debajo, la cara de arriba de todas las casillas es UNA textura del mapa entero (la misma que la vista 2D: caminos y orillas
+    // redondeados incluidos). Con dibujo sobre una imagen se mantiene una malla por material y variante.
+    const useTop = !m.overlay;
+    const topMats: { plain?: THREE.Material; glow?: THREE.Material } = {};
+    if (useTop) ensureTopTexture(m);
     const buckets = new Map<string, { id: number; v: number; cells: number[] }>();
     for (let i = 0; i < t.mat.length; i++) {
-      const x = i % cols, y = (i - x) / cols, id = t.mat[i], v = id === 0 ? 0 : variantOf(x, y);
+      const x = i % cols, y = (i - x) / cols, id = t.mat[i], v = id === 0 || useTop ? 0 : variantOf(x, y);
       if (m.overlay && id === 0) continue;     // sobre una imagen no hay «vacío» que tapar
       const k = `${id}|${v}`; const b = buckets.get(k) ?? { id, v, cells: [] }; b.cells.push(i); buckets.set(k, b);
     }
@@ -361,17 +473,18 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     curMap = m;
     for (const { id, v, cells } of buckets.values()) {
       const mt = matOf(id);
-      const top = matTexture(mt, m.showGrid, v);
+      const top = useTop ? null : matTexture(mt, m.showGrid, v);
       const opts = (map: THREE.Texture, bump: THREE.Texture | null) => new THREE.MeshLambertMaterial({ map, bumpMap: bump, bumpScale: bump ? 1.6 : 0, emissive: mt.glow ? new THREE.Color(0xff5a1a) : new THREE.Color(0x000000), emissiveMap: mt.glow ? map : null, emissiveIntensity: mt.glow ? 0.9 : 1 });
-      const sideT = id === 0 ? top : sideTexture(mt);
-      const sideMat = opts(sideT, id === 0 ? null : sideBump(mt, sideT)), topMat = opts(top, topBump(mt, top, `${mt.id}|${m.showGrid}|${v}`));
+      const sideT = id === 0 ? (top ?? matTexture(mt, false, 0)) : sideTexture(mt);
+      const sideMat = opts(sideT, id === 0 ? null : sideBump(mt, sideT));
+      const topMat = useTop ? (mt.glow ? (topMats.glow ??= topMaterial(true)) : (topMats.plain ??= topMaterial(false))) : opts(top!, topBump(mt, top!, `${mt.id}|${m.showGrid}|${v}`));
       const im = new THREE.InstancedMesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat], cells.length);
       cells.forEach((ci, k) => {
         const x = ci % cols, y = (ci - x) / cols;
         const topH = id === 0 ? -0.02 : topY(id, t.h[ci]);
         const hgt = topH - CELL_BOTTOM;
         dummy.position.set(x + 0.5, CELL_BOTTOM + hgt / 2, y + 0.5); dummy.scale.set(1, hgt, 1); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix);
-        const tn = id === 0 || mt.glow ? 1 : tintOf(x, y); im.setColorAt(k, col.setRGB(tn, tn, tn));
+        const tn = id === 0 || mt.glow || useTop ? 1 : tintOf(x, y); im.setColorAt(k, col.setRGB(tn, tn, tn));
       });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.frustumCulled = false;
       im.castShadow = id !== 0; im.receiveShadow = true;
@@ -885,7 +998,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
     if (gesture.kind === "token" && drag) { const f = snapFrac(g.x, g.z, p, drag.size); drag.x = f.x; drag.y = f.y; updateTokens(p); p.onDrag?.(drag.id, f.x, f.y); }
     else if (gesture.kind === "measure" && ruler) { if (measureDown && Math.hypot(e.clientX - measureDown.x, e.clientY - measureDown.y) > 6) measureDown.moved = true; const f = toFraction(g.x, g.z, p.map); ruler = { a: ruler.a, b: cellAt(p.map, f.x, f.y) }; drawRuler(p); }
     else if (gesture.kind === "paint") paintAt(g, p);
-    else if (gesture.kind === "terrain") { const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); if (c.cx !== lastTerr.cx || c.cy !== lastTerr.cy) { lastTerr = c; p.onTerrain("move", c.cx, c.cy); } }
+    else if (gesture.kind === "terrain") { const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); lastTerr = c; p.onTerrain("move", c.cx, c.cy, g.x, g.z); }
     else if (gesture.kind === "area" && tdrag) {
       const f = snapFrac(g.x + tdrag.dx, g.z + tdrag.dy, p); tdrag = { ...tdrag, x: f.x, y: f.y }; updateTemplates(p);
     }
@@ -920,8 +1033,9 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   };
 
   const onDown = (e: PointerEvent) => {
-    if (!e.isPrimary || e.button !== 0 || gesture) return;
+    if (!e.isPrimary || gesture) return;
     const p = getProps();
+    if (e.button !== 0 && !(e.button === 2 && p.tool === "terrain")) return;
     const begin = (g: Gesture) => { gesture = g; e.stopPropagation(); window.addEventListener("pointermove", onMoveWin); window.addEventListener("pointerup", onUpWin); window.addEventListener("pointercancel", onUpWin); };
     if (p.tool === "move") {
       const id = pickToken(e);
@@ -943,7 +1057,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       ruler = { a: c, b: c }; rulerPending = false; measureDown = { x: e.clientX, y: e.clientY, moved: false }; drawRuler(p); begin({ kind: "measure" }); return;
     }
     if (p.tool === "reveal" || p.tool === "hide") { begin({ kind: "paint" }); paintAt(g, p); return; }
-    if (p.tool === "terrain") { const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); lastTerr = c; begin({ kind: "terrain" }); p.onTerrain("down", c.cx, c.cy); return; }
+    if (p.tool === "terrain") { const f = toFraction(g.x, g.z, p.map); const c = cellAt(p.map, f.x, f.y); lastTerr = c; begin({ kind: "terrain" }); p.onTerrain("down", c.cx, c.cy, g.x, g.z, e.button === 2); return; }
     if (p.tool === "feature") {
       setRay(e); const customIds = new Set((p.map.features ?? []).map((f) => f.id));
       const hit = ray.intersectObjects(featHits, false).map((h) => h.object.userData.featureId as string).find((id) => customIds.has(id));
@@ -969,6 +1083,7 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
   };
   // en captura sobre el contenedor: se ejecuta antes que OrbitControls (que escucha en el canvas)
   host.addEventListener("pointerdown", onDown, true);
+  host.addEventListener("contextmenu", (e) => { if (getProps().tool === "terrain") e.preventDefault(); });
   host.addEventListener("pointermove", onHover);
   const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && ruler) { ruler = null; rulerPending = false; drawRuler(getProps()); } };
   window.addEventListener("keydown", onKey);
@@ -1037,7 +1152,8 @@ function createEngine(host: HTMLDivElement, getProps: () => Map3DProps): Engine 
       const p = getProps(); const m = p.map;
       const key = `${m.id}|${m.imageKey ?? ""}|${m.cols}|${m.rows}|${m.showGrid}|${adjKey(m.imgAdj)}`;
       if (key !== mapKey) { const isNew = m.id !== lastMapId; mapKey = key; lastMapId = m.id; ruler = null; rulerPending = false; wallKey = ""; featKey = ""; fdrag = null; buildWorld(m, isNew); areaKey = ""; drawRuler(p); }
-      if (m.terrain !== terrainRef || m.showGrid !== terrainGrid || mapKey !== terrKey) { terrainRef = m.terrain; terrainGrid = m.showGrid; terrKey = mapKey; buildTerrain(m); }
+      const crev = customRevision();
+      if (m.terrain !== terrainRef || m.showGrid !== terrainGrid || mapKey !== terrKey || crev !== lastCustomRev) { const fresh = mapKey !== terrKey || m.showGrid !== terrainGrid || crev !== lastCustomRev; lastCustomRev = crev; terrainRef = m.terrain; terrainGrid = m.showGrid; terrKey = mapKey; latestMap = m; if (fresh) { built = m; buildTerrain(m); buildThin(m); } else syncTerrain(m); }
       if (ground) ground.visible = !m.terrain || !!m.overlay;
       if (gridLines) gridLines.visible = m.showGrid && (!m.terrain || !!m.overlay);
       if (fogMesh && (!m.terrain || m.overlay)) fogMesh.position.y = m.overlay && overlayTop > 0 ? overlayTop + 0.04 : 0;
@@ -1092,6 +1208,7 @@ export default function Map3D(props: Map3DProps) {
     engine.current.update();
     return () => { engine.current?.dispose(); engine.current = null; };
   }, []);
+  useTilesReady((s) => s.n);   // repinta el suelo cuando acaban de cargar las imágenes de los tiles propios
   useSettings((s) => `${s.tokenShape}|${s.tokenScale}|${s.tokenName}|${s.tokenHp}`); // repinta las fichas al cambiar su aspecto
   useEffect(() => { engine.current?.update(); });
 

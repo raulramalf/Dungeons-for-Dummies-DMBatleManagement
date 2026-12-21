@@ -742,3 +742,63 @@ dialog.palette { width: min(40rem, 94vw); padding: 0; margin-top: 12vh; border-r
 .palette-empty { color: var(--t-secundario); cursor: default !important; }
 .palette-foot { margin: 0; padding: .5rem 1rem; font-size: .78rem; color: var(--t-secundario); border-top: 1px solid var(--c-superficie-3); display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
 
+
+/* Paleta de materiales con vista previa */
+.mat-cats { margin-top: .4rem; }
+.mat-palette-big { grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); grid-auto-rows: max-content; align-content: start; max-height: 22rem; overflow-y: auto; padding-right: .2rem; }
+.mat-big { flex-direction: column; justify-content: flex-start; align-items: center; gap: .3rem; padding: .4rem .3rem .45rem; text-align: center; line-height: 1.15; height: auto; min-height: 0; font-size: .78rem; }
+.mat-big > span { display: block; width: 100%; overflow-wrap: anywhere; }
+.mat-prev { flex: none; width: 3.6rem; height: 3.6rem; border-radius: 4px; border: 1px solid rgba(255,255,255,.3); background: #0b0b0e; }
+.thin-swatch { width: 1.8rem; height: .5rem; align-self: center; }
+
+/* Maqueta que sigue al puntero (2D) */
+.stamp-ghost { position: absolute; pointer-events: none; opacity: .72; outline: 2px dashed var(--c-oro, #e2a63f); outline-offset: 1px; z-index: 5; }
+
+/* Cinta del editor de terreno (pestañas + grupos, como Word) */
+.ribbon { display: flex; flex-direction: column; gap: .5rem; }
+.rb-tabs { display: flex; align-items: center; gap: .2rem; border-bottom: 1px solid var(--c-borde, #1f2e2c); }
+.rb-tab { flex: 1 1 0; min-width: 0; justify-content: center; display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .3rem; background: transparent; color: inherit; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; cursor: pointer; font-size: .85rem; opacity: .75; }
+.rb-tab[aria-selected="true"] { opacity: 1; background: var(--c-superficie-2, #122220); border-color: var(--c-borde, #1f2e2c); box-shadow: inset 0 2px 0 var(--c-oro, #e2a63f); }
+.rb-spacer { flex: 1; }
+.rb-body { display: flex; flex-wrap: wrap; gap: .5rem .8rem; }
+.rb-group { display: flex; flex-direction: column; gap: .25rem; padding-right: .8rem; border-right: 1px solid var(--c-borde, #1f2e2c); }
+.rb-group:last-child { border-right: none; }
+.rb-items { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.rb-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; opacity: .55; text-align: center; }
+.rb-panel { display: flex; flex-direction: column; gap: .3rem; }
+.rb-foot { display: flex; gap: .4rem; flex-wrap: wrap; }
+.prefab-list small { opacity: .6; }
+
+/* Importar tileset */
+.tileset-dialog .dialog-body { max-width: min(960px, 94vw); }
+.tile-opts { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; margin: .5rem 0; }
+.tile-opts input[type="number"] { width: 4.5rem; }
+.tile-preview { max-height: 55vh; overflow: auto; border: 1px solid var(--c-borde, #1f2e2c); border-radius: 4px; background: #111; }
+.tiles-bar { margin-top: .4rem; }
+
+/* Imprimir por hojas */
+.print-dialog .dialog-body { max-width: min(1000px, 94vw); }
+.print-grid { display: grid; grid-template-columns: minmax(16rem, 22rem) 1fr; gap: 1rem; align-items: start; }
+.print-opts { display: flex; flex-direction: column; gap: .6rem; }
+.print-opts label:not(.toggle) { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; }
+.print-size { border: 1px solid var(--c-borde, #1f2e2c); border-radius: 4px; padding: .5rem; display: flex; flex-direction: column; gap: .4rem; }
+.print-size input[type="number"] { width: 4.8rem; }
+.print-preview { background: #0b0b0e; border: 1px solid var(--c-borde, #1f2e2c); border-radius: 4px; padding: .4rem; display: flex; justify-content: center; max-height: 60vh; overflow: auto; }
+.print-preview canvas { width: 100%; height: auto; cursor: pointer; }
+@media (max-width: 760px) { .print-grid { grid-template-columns: 1fr; } }
+
+/* Paleta de tilesets (como RPG Maker): la imagen entera, sin nombres */
+.tile-picker { display: grid; gap: 8px; margin-top: 6px; }
+.tile-zoom { align-items: center; }
+.tile-set > header { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; margin-bottom: 3px; }
+.tile-scroll { max-height: 340px; overflow: auto; border: 1px solid var(--line, #2d3138); border-radius: 6px; background: #1b1d21; }
+.tile-picture { display: block; cursor: crosshair; touch-action: none; max-width: none; }
+
+/* La barra del editor va arriba, sobre el mapa (como en RPG Maker); a la derecha queda solo la paleta de tiles */
+.ribbon-top { width: 100%; margin-bottom: .5rem; }
+.ribbon-top .rb-tabs { flex-wrap: wrap; }
+.ribbon-top .rb-tab { flex: 0 0 auto; padding: .4rem .9rem; }
+.ribbon-top .rb-foot { margin-left: auto; }
+.ribbon-top .hint { margin: 0; }
+.tile-palette { display: flex; flex-direction: column; gap: .4rem; }
+.tile-palette .tile-scroll { max-height: 60vh; }

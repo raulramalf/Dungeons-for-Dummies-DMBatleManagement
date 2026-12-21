@@ -1,5 +1,5 @@
 import type { MapDef, Token, Combatant } from "./types";
-import { VOID, idx, isWallMat } from "./terrain";
+import { THIN, VOID, idx, isWallMat, thinAt } from "./terrain";
 import { cellAt, cellKey } from "./geometry";
 
 /**
@@ -18,6 +18,23 @@ export function blocksSight(m: Pick<MapDef, "cols" | "rows" | "terrain" | "overl
   const mat = m.terrain.mat[idx(m.cols, x, y)] ?? VOID;
   if (m.overlay) return isWallMat(mat);       // sobre una imagen, lo sin dibujar es suelo libre
   return mat === VOID || isWallMat(mat);
+}
+
+/** ¿Un muro fino (de los que tapan la vista) se interpone entre dos casillas vecinas por un lado? */
+function edgeBlocks(m: Pick<MapDef, "cols" | "terrain">, x: number, y: number, dx: number, dy: number): boolean {
+  const side = dy < 0 ? 0 : dx > 0 ? 1 : dy > 0 ? 2 : 3;
+  const st = thinAt(m.terrain, m.cols, x, y, side);
+  return st > 0 && THIN[st]?.blocksSight === true;
+}
+/** Paso de una casilla a otra contigua (también en diagonal): ¿lo corta un muro fino? */
+function stepCut(m: Pick<MapDef, "cols" | "terrain">, x0: number, y0: number, x1: number, y1: number): boolean {
+  if (!m.terrain?.eh && !m.terrain?.ev) return false;
+  const dx = x1 - x0, dy = y1 - y0;
+  if (dx === 0 || dy === 0) return edgeBlocks(m, x0, y0, dx, dy);
+  // diagonal: solo pasa si algún camino en «L» está libre
+  const viaX = edgeBlocks(m, x0, y0, dx, 0) || edgeBlocks(m, x1, y0, 0, dy);
+  const viaY = edgeBlocks(m, x0, y0, 0, dy) || edgeBlocks(m, x0, y1, dx, 0);
+  return viaX && viaY;
 }
 
 /** Casillas por las que pasa la recta de (x0,y0) a (x1,y1), sin contar la primera ni la última (Bresenham). */
@@ -45,7 +62,10 @@ export function visibleCells(m: Pick<MapDef, "cols" | "rows" | "terrain" | "over
   for (let y = Math.max(0, cy - r); y <= Math.min(m.rows - 1, cy + r); y++) {
     for (let x = Math.max(0, cx - r); x <= Math.min(m.cols - 1, cx + r); x++) {
       if ((x - cx) ** 2 + (y - cy) ** 2 > r * r + r * 0.5) continue;                 // círculo algo redondeado
-      if (between(cx, cy, x, y).some(([bx, by]) => blocksSight(m, bx, by))) continue;
+      const mid = between(cx, cy, x, y);
+      if (mid.some(([bx, by]) => blocksSight(m, bx, by))) continue;
+      const path: [number, number][] = [[cx, cy], ...mid, [x, y]];
+      if (path.some((c, k) => k > 0 && stepCut(m, path[k - 1][0], path[k - 1][1], c[0], c[1]))) continue;
       out.push([x, y]);
     }
   }

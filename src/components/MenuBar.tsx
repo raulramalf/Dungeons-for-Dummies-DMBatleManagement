@@ -53,6 +53,7 @@ export function useMenus(a: MenuActions): Menu[] {
       { label: "Inicio y biblioteca…", icon: "home", run: a.home, hint: "Entrar con tu cuenta y tus carpetas de partidas, mapas y campañas" },
       { label: "Exportar / importar…", icon: "save", run: a.data, hint: "Batalla, mapas, escenas y encuentros en un archivo" },
       { label: "Encuentros guardados…", icon: "book", run: a.encounters },
+      { label: "Imprimir el mapa… (PDF por hojas)", icon: "download", disabled: !map?.terrain || !!map.overlay, run: () => ui.set({ printMap: true }), hint: "Reparte el mapa en hojas A4 (u otro papel) para imprimirlo y pegarlo" },
       { label: "Conectar con la web…", icon: "link", run: a.web, hint: "Importar bestiario y campañas; enviar la crónica" },
       { sep: true },
       { label: "Vaciar batalla", icon: "trash", run: confirmReset, hint: "Quita combatientes y fichas; conserva los mapas" },
@@ -61,6 +62,7 @@ export function useMenus(a: MenuActions): Menu[] {
       { label: "Nuevo mapa editable…", icon: "wand", run: () => ui.set({ newMap: true }), hint: "Mazmorra, cueva, castillo… del tamaño que quieras" },
       { label: "Mapas de ejemplo…", icon: "map", run: () => ui.set({ samples: true }) },
       { label: "Ajustar la cuadrícula y los metros…", icon: "grid", checked: ui.gridPanel, disabled: !map, run: () => ui.set({ gridPanel: !ui.gridPanel }), hint: "Columnas, filas, metros por casilla y alinear la rejilla con la imagen" },
+      { label: "Importar tileset…", icon: "upload", run: () => ui.set({ tilesets: true }), hint: "Sube una imagen con tiles (como RPG Maker): se escalan solos a una casilla" },
       { label: "Subir una imagen…", icon: "image", run: () => ui.set({ uploadTick: ui.uploadTick + 1 }) },
       { label: "Tablero vacío", icon: "grid", run: () => ui.set({ blankTick: ui.blankTick + 1 }) },
       map?.terrain
